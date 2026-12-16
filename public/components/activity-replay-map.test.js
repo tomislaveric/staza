@@ -169,7 +169,7 @@ describe("mountReplayMap replay lifecycle", () => {
     const finalFrameId = [...frames.keys()].at(-1);
     const finalFrame = frames.get(finalFrameId);
     frames.delete(finalFrameId);
-    finalFrame(6_000);
+    finalFrame(120_000); // well past the end: pacing adds hold time to the base length
     expect(onReplayComplete).toHaveBeenCalledTimes(1);
 
     player.play();
@@ -179,5 +179,24 @@ describe("mountReplayMap replay lifecycle", () => {
     expect(onReplayStart).toHaveBeenCalledTimes(3);
     expect(onReplayComplete).toHaveBeenCalledTimes(1);
     player.destroy();
+  });
+});
+
+describe("replayFocusMoments", () => {
+  it("lingers longest on new collectibles, less on revisits and Flowlines, a little at start and finish", async () => {
+    const { replayFocusMoments } = await import("./activity-replay-map.js");
+    const moments = replayFocusMoments(
+      { startedAt: 0, endedAt: 10_000 },
+      {
+        events: [{ activityTimestamp: 2_000 }, { activityTimestamp: 4_000, repeat: true }],
+        fartlekCompletions: [{ completedAtTimestampMs: 6_000 }]
+      }
+    );
+    const hold = (timestampMs) => moments.find((moment) => moment.timestampMs === timestampMs).holdSeconds;
+
+    expect(moments.map((moment) => moment.timestampMs)).toEqual([0, 2_000, 4_000, 6_000, 10_000]);
+    expect(hold(2_000)).toBeGreaterThan(hold(4_000));
+    expect(hold(4_000)).toBeGreaterThan(hold(6_000));
+    expect(hold(6_000)).toBeGreaterThan(0);
   });
 });

@@ -8,10 +8,10 @@ import {
 } from "./shared/map/staza-collectible-layers.js";
 import { collectiblesToFeatureCollection } from "./shared/map/staza-collectible-features.js";
 import { lineFeature, pointFeature, pointsToBounds } from "./shared/map/staza-map-utils.js";
-import { interpolatePosition, markerState, replayDurationSeconds, replayMarkers } from "../replay.js";
+import { REPLAY_PLAYBACK_RATE, interpolatePosition, markerState, replayDurationSeconds, replayMarkers } from "../replay.js";
 import { STAZA_MAP_PALETTE } from "./shared/map/staza-map-palette.js";
+import { followCamera, introOutroBlend, mixCamera, replayPacing } from "../replay-camera.js";
 
-const REPLAY_PLAYBACK_RATE = 2;
 const ROUTE_BACKGROUND_SOURCE = "staza-activity-route-background";
 const ROUTE_PROGRESS_SOURCE = "staza-activity-route";
 const POSITION_SOURCE = "staza-activity-position";
@@ -23,6 +23,29 @@ const POSITION_LAYER = "staza-activity-position";
 const ACTIVITY_ROUTE_ACCENT = STAZA_MAP_PALETTE.activityRoute;
 const POSITION_ACCENT = STAZA_MAP_PALETTE.position;
 const FIT_PADDING = 48;
+
+/** Extra wall-clock seconds the replay lingers on each kind of moment (see replay-camera.js). */
+const HOLD_SECONDS = { collectible: 4, revisit: 2, flowline: 1.5, start: 1.5, finish: 1 };
+const MAX_REPLAY_SECONDS = 240;
+const FOLLOW_PITCH = 35;
+const FOCUS_PITCH = 20;
+const FOCUS_ZOOM = 1;
+const CAMERA_SMOOTHING_SECONDS = 0.35;
+const LEAD_ROOM = 0.3;
+
+/** The moments the replay slows down for, in activity time, with their hold in playback units. */
+export const replayFocusMoments = (activity, activityResult) => [
+  { timestampMs: activity.startedAt, holdSeconds: HOLD_SECONDS.start },
+  ...(activityResult.events ?? []).map((event) => ({
+    timestampMs: event.activityTimestamp,
+    holdSeconds: event.repeat ? HOLD_SECONDS.revisit : HOLD_SECONDS.collectible
+  })),
+  ...(activityResult.fartlekCompletions ?? []).map((completion) => ({
+    timestampMs: completion.completedAtTimestampMs,
+    holdSeconds: HOLD_SECONDS.flowline
+  })),
+  { timestampMs: activity.endedAt, holdSeconds: HOLD_SECONDS.finish }
+].map((moment) => ({ ...moment, holdSeconds: moment.holdSeconds * REPLAY_PLAYBACK_RATE }));
 
 /** Absolute activity timestamp for a 0..1 playback progress. */
 export const replayTimestamp = (activity, progress) =>
@@ -121,6 +144,13 @@ export const mountReplayStill = async ({ container, activity, activityResult, ba
   return { destroy: () => staza.destroy() };
 };
 
+const distanceBetween = (a, b) => {
+  const radians = Math.PI / 180;
+  const dLat = (b.latitude - a.latitude) * radians, dLon = (b.longitude - a.longitude) * radians;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.latitude * radians) * Math.cos(b.latitude * radians) * Math.sin(dLon / 2) ** 2;
+  return 2 * 6_371_000 * Math.asin(Math.sqrt(h));
+};
+
 const positionLayers = () => [
   {
     id: POSITION_HALO_LAYER,
@@ -167,9 +197,15 @@ export const mountReplayMap = async ({
   onReady = () => {}
 }) => {
   const { route } = activity;
-  const duration = replayDurationSeconds(
-    activityResult.duration ?? (activity.endedAt - activity.startedAt) / 1000
-  );
+  // Event-based pacing: rush through empty stretches, linger on collectibles and Flowlines.
+  const pacing = replayPacing({
+    startedAt: activity.startedAt,
+    endedAt: activity.endedAt,
+    baseSeconds: replayDurationSeconds(activityResult.duration ?? (activity.endedAt - activity.startedAt) / 1000),
+    focus: replayFocusMoments(activity, activityResult),
+    maxSeconds: MAX_REPLAY_SECONDS * REPLAY_PLAYBACK_RATE
+  });
+  const duration = pacing.durationSeconds;
   const sources = replayMarkers(activityResult);
   const routeCoordinates = route.map((point) => [point.longitude, point.latitude]);
 
@@ -196,13 +232,63 @@ export const mountReplayMap = async ({
   for (const layer of positionLayers()) map.addLayer(layer);
 
   const bounds = pointsToBounds([...route, ...sources]);
+  let overviewPadding = FIT_PADDING;
   const fitRoute = (padding = FIT_PADDING, { duration = 0 } = {}) => {
+    overviewPadding = padding;
     if (bounds) map.fitBounds(bounds, { padding, maxZoom: 15, duration });
   };
   fitRoute();
 
-  const render = (progress) => {
-    const timestamp = replayTimestamp(activity, progress);
+  // Follow camera. Stops following once the person moves the map themselves, until the next replay.
+  let followSuspended = false;
+  let smoothed;
+  let lastBearing = 0;
+  let lastFrameAt;
+  for (const type of ["dragstart", "zoomstart", "rotatestart", "pitchstart"]) {
+    map.on?.(type, (event) => { if (event?.originalEvent) followSuspended = true; });
+  }
+  const overviewCamera = () => {
+    const fit = map.cameraForBounds?.(bounds, { padding: overviewPadding, maxZoom: 15 });
+    if (!fit) return undefined;
+    const center = Array.isArray(fit.center) ? fit.center : [fit.center.lng, fit.center.lat];
+    return { center, zoom: fit.zoom, bearing: 0, pitch: 0 };
+  };
+  const moveCamera = (progress, timestamp) => {
+    if (!bounds || followSuspended || !map.jumpTo) return;
+    const overview = overviewCamera();
+    if (!overview) return;
+    const playSeconds = progress * duration / REPLAY_PLAYBACK_RATE;
+    const blend = introOutroBlend(playSeconds, duration / REPLAY_PLAYBACK_RATE);
+    // Activity time that passes per wall-clock second right now: sets windows and zoom.
+    const activityMsPerSecond = pacing.activityMsPerSecondAt(progress) * REPLAY_PLAYBACK_RATE;
+    const ahead = interpolatePosition(route, timestamp + activityMsPerSecond);
+    const behind = interpolatePosition(route, timestamp - activityMsPerSecond);
+    const metresPerSecond = Math.max(15, distanceBetween(behind, ahead) / 2);
+    const follow = followCamera(route, timestamp, {
+      centerWindowMs: activityMsPerSecond * 0.4,
+      headingWindowMs: activityMsPerSecond * 1.5,
+      metresPerPlaySecond: metresPerSecond
+    });
+    if (distanceBetween(behind, ahead) < 30) follow.bearing = lastBearing; // standing still: keep facing
+    lastBearing = follow.bearing;
+    const focus = pacing.focusAt(timestamp);
+    const target = { ...follow, zoom: follow.zoom + FOCUS_ZOOM * focus, pitch: FOLLOW_PITCH + FOCUS_PITCH * focus };
+    // Smooth zoom and bearing over a fraction of a second so speed changes never jolt the camera.
+    const now = performance.now();
+    const dt = lastFrameAt === undefined ? 1 : Math.min(1, (now - lastFrameAt) / 1000);
+    lastFrameAt = now;
+    smoothed = smoothed ? mixCamera(smoothed, target, 1 - Math.exp(-dt / CAMERA_SMOOTHING_SECONDS)) : target;
+    smoothed.center = target.center;
+    const camera = mixCamera(overview, smoothed, blend);
+    // Lead room: the rider sits in the lower third while following, so the road ahead shows.
+    const leadRoom = Math.round((container.clientHeight ?? 0) * LEAD_ROOM * blend);
+    map.jumpTo({ center: camera.center, zoom: camera.zoom, bearing: camera.bearing, pitch: camera.pitch, padding: { top: leadRoom, bottom: 0, left: 0, right: 0 } });
+  };
+  const resetCamera = () => { followSuspended = false; smoothed = undefined; lastFrameAt = undefined; };
+
+  const render = (progress, { camera = false } = {}) => {
+    const timestamp = pacing.timestampAt(progress);
+    if (camera) moveCamera(progress, timestamp);
     map.getSource(ROUTE_PROGRESS_SOURCE)?.setData(lineFeature(traveledCoordinates(route, timestamp)));
     const rider = interpolatePosition(route, timestamp);
     map.getSource(POSITION_SOURCE)?.setData(
@@ -230,7 +316,7 @@ export const mountReplayMap = async ({
   const play = (now) => {
     if (startedAt === undefined) startedAt = now - elapsed * 1000 / REPLAY_PLAYBACK_RATE;
     elapsed = Math.min(duration, (now - startedAt) / 1000 * REPLAY_PLAYBACK_RATE);
-    render(elapsed / duration);
+    render(elapsed / duration, { camera: true });
     if (elapsed < duration) frame = requestAnimationFrame(play);
     else {
       frame = undefined;
@@ -257,7 +343,9 @@ export const mountReplayMap = async ({
         elapsed = 0;
         startedAt = undefined;
         replayStarted = false;
+        resetCamera();
       }
+      lastFrameAt = undefined;
       if (!replayStarted) {
         replayStarted = true;
         onReplayStart();
@@ -271,6 +359,7 @@ export const mountReplayMap = async ({
       pause();
       elapsed = 0;
       replayStarted = false;
+      resetCamera();
       onReplayStart();
       replayStarted = true;
       render(0);

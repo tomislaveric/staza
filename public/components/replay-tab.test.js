@@ -216,11 +216,12 @@ describe("replayRewardItems / replayRewardStateAt", () => {
     });
   });
 
-  it("maps the 1,500 ms presentation window onto the compressed activity timeline", () => {
+  it("maps the 1,500 ms on-screen window onto the compressed activity timeline", () => {
+    // One hour plays in 30 replay units = 150 wall-clock seconds, so 1.5 s covers 36 s of activity.
     expect(replayRewardWindowMs({
       activity: { startedAt: 0, endedAt: 3_600_000 },
       activityResult: { duration: 3_600 }
-    })).toBe(180_000);
+    })).toBe(36_000);
   });
 });
 

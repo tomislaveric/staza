@@ -2,6 +2,15 @@ const FEEDBACK_DURATION_MS = 1_500;
 
 const replayDurationSeconds = (duration) => Math.min(30, Math.max(12, duration / 120));
 
+/**
+ * Replay units advanced per wall-clock second. The base length above is in replay units, so a
+ * rate of 0.2 plays a long ride's 30 units in 150 s (before collectibles and Flowlines add hold time).
+ */
+const REPLAY_PLAYBACK_RATE = 0.2;
+
+/** Wall-clock seconds of the replay's base length (without hold time). */
+const replayWallSeconds = (duration) => replayDurationSeconds(duration) / REPLAY_PLAYBACK_RATE;
+
 const replayCollectibles = (activityResult) => activityResult.collectibles;
 
 const interpolatePosition = (route, timestampMs) => {
@@ -103,6 +112,8 @@ export const replayMarkers = (activityResult) => {
 };
 
 export {
+  REPLAY_PLAYBACK_RATE,
+  replayWallSeconds,
   interpolatePosition,
   replayCollectibles,
   replayDurationSeconds

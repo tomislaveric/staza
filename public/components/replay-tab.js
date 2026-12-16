@@ -3,7 +3,7 @@ import { CollectionPanel, collectionStateLabel } from "./shared/collection-panel
 import { escapeHtml } from "./collected-list.js";
 import { formatDistance, formatElapsed, formatSpeed } from "./world/route-format.js";
 import { getAppLocale } from "../app-locales.js";
-import { replayDurationSeconds } from "../replay.js";
+import { replayWallSeconds } from "../replay.js";
 import { levelStateAt } from "./activity-outcome.js";
 import { activityDistanceLabel, activityDurationLabel } from "./activity-summary.js";
 
@@ -185,10 +185,8 @@ export const replayRewardItems = (replay, persistedXp) => {
 export const replayRewardWindowMs = (replay) => {
   const activityDurationMs = replay.activity.endedAt - replay.activity.startedAt;
   if (!Number.isFinite(activityDurationMs) || activityDurationMs <= 0) return REWARD_WINDOW_MS;
-  const playbackDuration = replayDurationSeconds(
-    replay.activityResult.duration ?? activityDurationMs / 1000
-  );
-  return REWARD_WINDOW_MS * activityDurationMs / (playbackDuration * 1000);
+  const playbackSeconds = replayWallSeconds(replay.activityResult.duration ?? activityDurationMs / 1000);
+  return REWARD_WINDOW_MS * activityDurationMs / (playbackSeconds * 1000);
 };
 
 /** Reward visibility and cumulative XP at an absolute activity timestamp. */
