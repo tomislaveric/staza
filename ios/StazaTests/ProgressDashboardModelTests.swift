@@ -69,4 +69,30 @@ final class ProgressDashboardModelTests: XCTestCase {
         XCTAssertTrue(model.activeQuests.isEmpty)
         XCTAssertNil(model.capabilities)
     }
+
+    func testPlaceholderShowsOnlyUntilTheFirstDashboard() async {
+        let model = ProgressDashboardModel(api: APIClient(baseURL: baseURL, transport: RecordingTransport()))
+        XCTAssertTrue(model.showsPlaceholder)
+        await model.load()
+        XCTAssertFalse(model.showsPlaceholder)
+        // A refresh keeps the loaded dashboard on screen.
+        let refresh = Task { await model.load() }
+        XCTAssertFalse(model.showsPlaceholder)
+        await refresh.value
+        XCTAssertFalse(model.showsPlaceholder)
+    }
+
+    func testFailedFirstLoadShowsErrorNotPlaceholder() async {
+        // The dashboard request is held, then fails with the stub transport's default 500.
+        let transport = GatedTransport(gatedPath: "/api/player/progress-dashboard", [])
+        let model = ProgressDashboardModel(api: APIClient(baseURL: baseURL, transport: transport))
+        let load = Task { await model.load() }
+        while !transport.isHolding { await Task.yield() }
+        XCTAssertTrue(model.isLoading)
+        XCTAssertTrue(model.showsPlaceholder)
+        transport.open()
+        await load.value
+        XCTAssertTrue(model.failed)
+        XCTAssertFalse(model.showsPlaceholder)
+    }
 }

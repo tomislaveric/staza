@@ -331,6 +331,18 @@ struct StazaLoadingView: View {
     }
 }
 
+extension View {
+    /// Shows a layout filled with sample content as a redacted loading placeholder: not
+    /// interactive, and one "loading" element for VoiceOver instead of the sample text.
+    func stazaLoadingPlaceholder(_ label: LocalizedStringKey) -> some View {
+        redacted(reason: .placeholder)
+            .disabled(true)
+            .allowsHitTesting(false)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(label))
+    }
+}
+
 /// Centred icon, title, message and optional action, used for empty and error states.
 struct StazaStateView<Actions: View>: View {
     var systemImage: String

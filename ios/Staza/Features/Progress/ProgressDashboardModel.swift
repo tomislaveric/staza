@@ -18,6 +18,10 @@ final class ProgressDashboardModel {
     /// Whether the banner for freshly completed quests should show.
     var showsNewRewards: Bool { rewards?.hasNewProgress == true }
 
+    /// Whether the screen shows redacted sample content: only until the first dashboard arrives
+    /// (or while a retry after a failure runs). Later refreshes keep the loaded content visible.
+    var showsPlaceholder: Bool { dashboard == nil && (isLoading || !failed) }
+
     var activeQuests: [AuthoredQuest] { quests.filter { $0.state == .active } }
     var lockedQuests: [AuthoredQuest] { quests.filter { $0.state == .locked } }
     var finishedQuests: [AuthoredQuest] { quests.filter { $0.state == .completed } }

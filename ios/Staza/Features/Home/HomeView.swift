@@ -12,30 +12,18 @@ struct HomeView: View {
             VStack(alignment: .leading, spacing: StazaSpacing.md) {
                 switch model?.state ?? .loading {
                 case .loading:
-                    StazaLoadingView(title: "home.loading")
+                    // Only the first load (or a retry after a failure) gets here; refreshes keep
+                    // the loaded content in place.
+                    VStack(alignment: .leading, spacing: StazaSpacing.md) {
+                        loaded(.placeholder)
+                    }
+                    .stazaLoadingPlaceholder("home.loading")
                 case .failed(let message):
                     StazaErrorView(title: "home.error.title", message: message) {
                         Task { await model?.load() }
                     }
                 case .loaded(let content):
-                    LevelHeroCard(progress: content.progress)
-                    let highlights = content.highlights
-                    if content.latest == nil {
-                        OnboardingCard(onAddActivity: onAddActivity)
-                    } else {
-                        UpNextSection(highlights: highlights, perform: open)
-                    }
-                    if content.latest != nil {
-                        // The onboarding card already covers the empty case.
-                        recentActivity(content)
-                    }
-                    if highlights.showsSkills {
-                        SkillHighlightsSection(highlights: highlights) { onSelectTab(.skillAtlas) }
-                    }
-                    HomeAchievementsSection(
-                        achievements: content.achievements,
-                        onOpenSkillAtlas: { onSelectTab(.skillAtlas) }
-                    )
+                    loaded(content)
                 }
             }
             .padding(.horizontal, StazaSpacing.md)
@@ -50,6 +38,28 @@ struct HomeView: View {
             await model.load()
         }
         .refreshable { await model?.load() }
+    }
+
+    @ViewBuilder
+    private func loaded(_ content: HomeContent) -> some View {
+        LevelHeroCard(progress: content.progress)
+        let highlights = content.highlights
+        if content.latest == nil {
+            OnboardingCard(onAddActivity: onAddActivity)
+        } else {
+            UpNextSection(highlights: highlights, perform: open)
+        }
+        if content.latest != nil {
+            // The onboarding card already covers the empty case.
+            recentActivity(content)
+        }
+        if highlights.showsSkills {
+            SkillHighlightsSection(highlights: highlights) { onSelectTab(.skillAtlas) }
+        }
+        HomeAchievementsSection(
+            achievements: content.achievements,
+            onOpenSkillAtlas: { onSelectTab(.skillAtlas) }
+        )
     }
 
     private func open(_ target: UpNextSection.Target) {

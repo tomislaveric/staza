@@ -28,6 +28,11 @@ struct ProgressDashboard: Decodable, Equatable, Sendable {
         let xpPercentOfBest: Double
         var id: String { activity.id }
 
+        init(activity: ActivityHistoryItem, xpPercentOfBest: Double) {
+            self.activity = activity
+            self.xpPercentOfBest = xpPercentOfBest
+        }
+
         init(from decoder: Decoder) throws {
             activity = try ActivityHistoryItem(from: decoder)
             xpPercentOfBest = try decoder.container(keyedBy: CodingKeys.self).decode(Double.self, forKey: .xpPercentOfBest)

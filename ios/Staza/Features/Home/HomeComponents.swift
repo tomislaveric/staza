@@ -476,6 +476,7 @@ struct RecentActivityCard: View {
     let replay: ReplayTimeline?
     let basemap: Basemap?
     @Environment(\.locale) private var locale
+    @Environment(\.redactionReasons) private var redactionReasons
 
     private var events: [ActivityDetailEvent] { detail?.events ?? [] }
 
@@ -486,6 +487,11 @@ struct RecentActivityCard: View {
                 ReplayMapView(styleURL: url, timeline: replay, currentMs: replay.endMs, revealed: replay.reveals, isInteractive: false, palette: basemap.mapPalette)
                     .frame(height: 240)
                     .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            } else if redactionReasons.contains(.placeholder) {
+                // Loading placeholder: hold the map's place without loading a map.
+                StazaColor.map
+                    .frame(height: 240)
                     .accessibilityHidden(true)
             }
             detailLine

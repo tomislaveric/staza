@@ -11,7 +11,7 @@ struct ProgressView_: View {
 
     var body: some View {
         Group {
-            if let model { content(model) } else { StazaLoadingView(title: "home.loading") }
+            if let model, !model.showsPlaceholder { content(model) } else { placeholder }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .stazaScreen()
@@ -27,28 +27,11 @@ struct ProgressView_: View {
     private func content(_ model: ProgressDashboardModel) -> some View {
         if let dashboard = model.dashboard {
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: StazaSpacing.md) {
-                    if model.showsNewRewards { rewardsBanner }
-                    LevelHeroCard(progress: dashboard.progress, showsTotalXp: true)
-                    if !model.activeQuests.isEmpty || !model.lockedQuests.isEmpty {
-                        questsSection(active: model.activeQuests, locked: model.lockedQuests)
-                    }
-                    if !model.finishedQuests.isEmpty { finishedQuestsSection(model.finishedQuests) }
-                    lifetimeSection(dashboard)
-                    if let capabilities = model.capabilities, !capabilities.badges.isEmpty || !capabilities.titles.isEmpty {
-                        badgesTitlesSection(capabilities)
-                    }
-                    milestonesSection(dashboard.milestones)
-                    if !dashboard.sportRecords.isEmpty { recordsSection(dashboard.sportRecords) }
-                    if !dashboard.recentActivities.isEmpty { recentSection(dashboard.recentActivities) }
-                    allActivitiesLink
-                }
-                .padding(.horizontal, StazaSpacing.md)
-                .padding(.vertical, StazaSpacing.sm)
+                list(dashboard: dashboard, active: model.activeQuests, locked: model.lockedQuests,
+                     finished: model.finishedQuests, capabilities: model.capabilities,
+                     showsNewRewards: model.showsNewRewards)
             }
             .refreshable { await model.load() }
-        } else if model.isLoading || !model.failed {
-            StazaLoadingView(title: "home.loading")
         } else {
             ScrollView {
                 StazaStateView(systemImage: "exclamationmark.triangle.fill", tint: StazaColor.danger, title: Text("progress.error")) {
@@ -58,6 +41,43 @@ struct ProgressView_: View {
             }
             .refreshable { await model.load() }
         }
+    }
+
+    /// The loaded layout with sample content, shown redacted until the first dashboard arrives.
+    private var placeholder: some View {
+        let quests = AuthoredQuest.placeholders
+        return ScrollView {
+            list(dashboard: .placeholder,
+                 active: quests.filter { $0.state == .active },
+                 locked: quests.filter { $0.state == .locked },
+                 finished: quests.filter { $0.state == .completed },
+                 capabilities: .placeholder,
+                 showsNewRewards: false)
+                .stazaLoadingPlaceholder("home.loading")
+        }
+        .scrollDisabled(true)
+    }
+
+    private func list(dashboard: ProgressDashboard, active: [AuthoredQuest], locked: [AuthoredQuest],
+                      finished: [AuthoredQuest], capabilities: PlayerCapabilities?, showsNewRewards: Bool) -> some View {
+        LazyVStack(alignment: .leading, spacing: StazaSpacing.md) {
+            if showsNewRewards { rewardsBanner }
+            LevelHeroCard(progress: dashboard.progress, showsTotalXp: true)
+            if !active.isEmpty || !locked.isEmpty {
+                questsSection(active: active, locked: locked)
+            }
+            if !finished.isEmpty { finishedQuestsSection(finished) }
+            lifetimeSection(dashboard)
+            if let capabilities, !capabilities.badges.isEmpty || !capabilities.titles.isEmpty {
+                badgesTitlesSection(capabilities)
+            }
+            milestonesSection(dashboard.milestones)
+            if !dashboard.sportRecords.isEmpty { recordsSection(dashboard.sportRecords) }
+            if !dashboard.recentActivities.isEmpty { recentSection(dashboard.recentActivities) }
+            allActivitiesLink
+        }
+        .padding(.horizontal, StazaSpacing.md)
+        .padding(.vertical, StazaSpacing.sm)
     }
 
     private var rewardsBanner: some View {
