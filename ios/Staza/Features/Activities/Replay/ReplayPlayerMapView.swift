@@ -409,7 +409,7 @@ struct ReplayPlayerMapView: UIViewRepresentable {
             let pitch = CGFloat(camera.pitch)
             let zoom = camera.zoom - zoomCorrection
             let altitude = MLNAltitudeForZoomLevel(zoom, pitch, camera.center.latitude, size)
-            let mapCamera = MLNMapCamera(lookingAtCenter: camera.center.clCoordinate, altitude: altitude, pitch: pitch, heading: camera.bearing)
+            let mapCamera = MLNMapCamera(lookingAtCenter: camera.center.clCoordinate, altitude: altitude, pitch: pitch, heading: ReplayCamera.compassHeading(camera.bearing))
             settingCamera = true
             map.setCamera(mapCamera, withDuration: 0, animationTimingFunction: nil,
                           edgePadding: UIEdgeInsets(top: topPadding, left: 0, bottom: 0, right: 0), completionHandler: nil)

@@ -108,6 +108,14 @@ final class ReplayPacingTests: XCTestCase {
 }
 
 final class ReplayCameraTests: XCTestCase {
+    func testCompassHeadingWrapsIntoZeroToThreeSixty() {
+        XCTAssertEqual(ReplayCamera.compassHeading(-90), 270, accuracy: 1e-9)
+        XCTAssertEqual(ReplayCamera.compassHeading(-10), 350, accuracy: 1e-9)
+        XCTAssertEqual(ReplayCamera.compassHeading(400), 40, accuracy: 1e-9)
+        XCTAssertEqual(ReplayCamera.compassHeading(-720), 0, accuracy: 1e-9)
+        XCTAssertEqual(ReplayCamera.compassHeading(135), 135, accuracy: 1e-9)
+    }
+
     private let straightNorth = (0...60).map { point(lat: 49 + Double($0) * 0.001, lon: 8, t: Double($0) * 60_000) }
 
     func testCentresOnRiderAndLooksAlongTravel() {

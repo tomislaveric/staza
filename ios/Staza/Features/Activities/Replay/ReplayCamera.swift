@@ -58,6 +58,13 @@ enum ReplayCamera {
         )
     }
 
+    /// The bearing as 0..<360. MapLibre ignores a negative camera heading and keeps the old one,
+    /// so a rider heading anywhere between west and north would leave the map turned the wrong way.
+    static func compassHeading(_ bearing: Double) -> Double {
+        let wrapped = bearing.truncatingRemainder(dividingBy: 360)
+        return wrapped < 0 ? wrapped + 360 : wrapped
+    }
+
     /// 0 = route overview, 1 = follow camera. Flies in after the start and back out before the end.
     static func introOutroBlend(playSeconds: Double, durationSeconds: Double) -> Double {
         ReplayMath.smoothstep(0.3, 2.2, playSeconds)
