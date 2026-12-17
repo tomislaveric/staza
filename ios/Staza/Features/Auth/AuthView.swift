@@ -23,13 +23,6 @@ private struct AuthForm: View {
             VStack(alignment: .leading, spacing: StazaSpacing.lg) {
                 header
 
-                Picker("auth.mode", selection: $model.mode) {
-                    Text("auth.signIn").tag(AuthFlowModel.Mode.signIn)
-                    Text("auth.register").tag(AuthFlowModel.Mode.register)
-                }
-                .pickerStyle(.segmented)
-                .disabled(model.isBusy)
-
                 if model.mode == .signIn {
                     Button { Task { await model.signInWithPasskey() } } label: {
                         Label("auth.passkey.signIn", systemImage: "person.badge.key.fill")
@@ -46,10 +39,19 @@ private struct AuthForm: View {
                 case .enterCode(let email): codeStep(email: email)
                 }
 
+                if model.notice == .noAccountFound {
+                    Text("auth.noAccountFound")
+                        .font(StazaFont.subheadline)
+                        .foregroundStyle(StazaColor.textMuted)
+                        .accessibilityIdentifier("authNotice")
+                }
+
                 if let message = model.errorMessage {
                     AuthErrorRow(message: message)
                         .accessibilityIdentifier("authError")
                 }
+
+                modeSwitch
             }
             .padding(.horizontal, StazaSpacing.md)
             .padding(.top, StazaSpacing.xl)
@@ -61,16 +63,45 @@ private struct AuthForm: View {
     }
 
     private var header: some View {
-        VStack(alignment: .leading, spacing: StazaSpacing.md) {
+        VStack(alignment: .leading, spacing: StazaSpacing.lg) {
             AuthLogoMark()
-            VStack(alignment: .leading, spacing: StazaSpacing.xs) {
-                Text("auth.title")
+            VStack(alignment: .leading, spacing: StazaSpacing.sm) {
+                Text(model.mode == .register ? "auth.register.title" : "auth.title")
                     .font(StazaFont.display)
                     .foregroundStyle(StazaColor.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
-                Text("auth.subtitle").font(StazaFont.body).foregroundStyle(StazaColor.textMuted)
+                Text(model.mode == .register ? "auth.register.subtitle" : "auth.subtitle")
+                    .font(StazaFont.body)
+                    .foregroundStyle(StazaColor.textMuted)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
+    }
+
+    /// "New to Staza? Create an account" under the sign-in options, and the way back from registration.
+    private var modeSwitch: some View {
+        let isSignIn = model.mode == .signIn
+        return ViewThatFits(in: .horizontal) {
+            HStack(spacing: StazaSpacing.xs) { modeSwitchContent(isSignIn: isSignIn) }
+            VStack(spacing: StazaSpacing.xxs) { modeSwitchContent(isSignIn: isSignIn) }
+        }
+        .font(StazaFont.subheadline)
+        .frame(maxWidth: .infinity)
+        .padding(.top, StazaSpacing.sm)
+    }
+
+    @ViewBuilder
+    private func modeSwitchContent(isSignIn: Bool) -> some View {
+        Text(isSignIn ? "auth.newToStaza" : "auth.haveAccount")
+            .foregroundStyle(StazaColor.textMuted)
+        Button(isSignIn ? "auth.createAccountLink" : "auth.signIn") {
+            model.mode = isSignIn ? .register : .signIn
+        }
+        .font(StazaFont.subheadline.weight(.semibold))
+        .foregroundStyle(StazaColor.accent)
+        .disabled(model.isBusy)
+        .accessibilityIdentifier(isSignIn ? "showRegisterButton" : "showSignInButton")
     }
 
     private var emailStep: some View {
@@ -123,17 +154,55 @@ private struct AuthForm: View {
     }
 }
 
-/// Yellow rounded-square brand mark shown above the welcome title.
+/// The Staza S-trail mark and wordmark, as on the web sign-in page (`public/assets/logo-full.svg`).
 private struct AuthLogoMark: View {
-    @ScaledMetric(relativeTo: .largeTitle) private var size: CGFloat = 64
+    @ScaledMetric(relativeTo: .largeTitle) private var height: CGFloat = 44
 
     var body: some View {
-        Image(systemName: "mountain.2.fill")
-            .font(.system(size: size * 0.45, weight: .bold))
-            .foregroundStyle(StazaColor.onAccent)
-            .frame(width: size, height: size)
-            .background(StazaColor.accent, in: RoundedRectangle(cornerRadius: size * 0.28, style: .continuous))
-            .accessibilityHidden(true)
+        HStack(spacing: height * 0.3) {
+            StazaTrailMark()
+                .fill(StazaColor.accent)
+                .frame(width: height * StazaTrailMark.aspectRatio, height: height)
+            Text(verbatim: "Staza")
+                .font(StazaFont.title.weight(.heavy))
+                .tracking(0.5)
+                .foregroundStyle(StazaColor.textPrimary)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: "Staza"))
+    }
+}
+
+/// The S-shaped trail with a waypoint at each end, from `public/assets/favicon.svg`
+/// (80 × 80 viewBox), cropped to the drawing so it fills its frame.
+struct StazaTrailMark: Shape {
+    /// Bounds of the drawing inside the SVG viewBox: the trail's ends plus the waypoint radius.
+    private static let bounds = CGRect(x: 17, y: 10.3333, width: 46, height: 66)
+    static let aspectRatio = bounds.width / bounds.height
+
+    func path(in rect: CGRect) -> Path {
+        let scale = min(rect.width / Self.bounds.width, rect.height / Self.bounds.height)
+        let origin = CGPoint(
+            x: rect.midX - Self.bounds.width * scale / 2,
+            y: rect.midY - Self.bounds.height * scale / 2
+        )
+        func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
+            CGPoint(x: origin.x + (x - Self.bounds.minX) * scale, y: origin.y + (y - Self.bounds.minY) * scale)
+        }
+
+        var trail = Path()
+        trail.move(to: p(56.6667, 16.6667))
+        trail.addCurve(to: p(23.3333, 30), control1: p(56.6667, 16.6667), control2: p(23.3333, 16.6667))
+        trail.addCurve(to: p(56.6667, 56.6667), control1: p(23.3333, 43.3333), control2: p(56.6667, 43.3333))
+        trail.addCurve(to: p(23.3333, 70), control1: p(56.6667, 70), control2: p(23.3333, 70))
+        let stroke = trail.strokedPath(StrokeStyle(lineWidth: 5.33333 * scale, lineCap: .round))
+
+        let radius = 6.3333 * scale
+        var waypoints = Path()
+        for center in [p(56.6667, 16.6667), p(23.3333, 70)] {
+            waypoints.addEllipse(in: CGRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2))
+        }
+        return stroke.union(waypoints)
     }
 }
 

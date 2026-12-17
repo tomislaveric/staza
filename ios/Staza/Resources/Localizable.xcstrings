@@ -871,6 +871,22 @@
         }
       }
     },
+    "auth.createAccountLink" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Konto erstellen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create an account"
+          }
+        }
+      }
+    },
     "auth.email" : {
       "localizations" : {
         "de" : {
@@ -887,18 +903,50 @@
         }
       }
     },
-    "auth.mode" : {
+    "auth.haveAccount" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Modus"
+            "value" : "Du hast schon ein Konto?"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mode"
+            "value" : "Already have an account?"
+          }
+        }
+      }
+    },
+    "auth.newToStaza" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neu bei Staza?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New to Staza?"
+          }
+        }
+      }
+    },
+    "auth.noAccountFound" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für diese E-Mail wurde kein Konto gefunden. Erstelle mit einem neuen Bestätigungscode ein Konto."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No account was found for this email. Create one with a new verification code."
           }
         }
       }
@@ -924,29 +972,45 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mit Passkey anmelden"
+            "value" : "Mit Passkey fortfahren"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sign in with passkey"
+            "value" : "Continue with passkey"
           }
         }
       }
     },
-    "auth.register" : {
+    "auth.register.subtitle" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Registrieren"
+            "value" : "Wir senden dir einen einmaligen Code."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Register"
+            "value" : "We'll send you a one-time code."
+          }
+        }
+      }
+    },
+    "auth.register.title" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Konto erstellen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create your account"
           }
         }
       }
@@ -1004,13 +1068,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Melde dich an oder erstelle ein Konto, um fortzufahren."
+            "value" : "Mit Staza werden echte Pässe, Gipfel, Burgen, Wasserfälle und Aussichtspunkte zu Sammelobjekten. Lade eine Rad-, Lauf- oder Wandertour hoch und sichere dir die Orte, die du passiert hast."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sign in or create an account to continue."
+            "value" : "Staza turns real mountain passes, summits, castles, waterfalls and viewpoints into collectibles. Upload a ride, a run or a hike and claim every place you crossed."
           }
         }
       }
@@ -1020,13 +1084,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Willkommen bei Staza"
+            "value" : "Entdecke Orte, die es wert sind."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Welcome to Staza"
+            "value" : "Go somewhere worth discovering."
           }
         }
       }

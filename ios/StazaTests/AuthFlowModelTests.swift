@@ -57,4 +57,53 @@ final class AuthFlowModelTests: XCTestCase {
         XCTAssertNotNil(flow.errorMessage)
         XCTAssertNotEqual(state.status, .signedIn)
     }
+
+    func testSignInCodeForUnknownEmailSwitchesToRegistrationKeepingTheEmail() async {
+        let (flow, transport, state) = makeFlow([
+            .init(status: 202, body: "{}"),
+            .init(status: 200, body: #"{"authenticated":false}"#),
+            .init(status: 202, body: "{}")
+        ])
+        await flow.requestCode()
+        flow.code = "123456"
+        await flow.verifyCode()
+        XCTAssertEqual(flow.mode, .register)
+        XCTAssertEqual(flow.step, .enterEmail)
+        XCTAssertEqual(flow.email, "a@b.c")
+        XCTAssertEqual(flow.code, "")
+        XCTAssertEqual(flow.notice, .noAccountFound)
+        XCTAssertNil(flow.errorMessage)
+        XCTAssertNotEqual(state.status, .signedIn)
+
+        await flow.requestCode()
+        XCTAssertNil(flow.notice)
+        XCTAssertEqual(flow.step, .enterCode(email: "a@b.c"))
+        XCTAssertEqual(transport.requests.map { $0.url?.path }, [
+            "/api/auth/email-code/request", "/api/auth/email-code/verify", "/api/auth/register/code"
+        ])
+    }
+
+    func testRegisterModeUsesTheRegistrationEndpointsAndSignsIn() async {
+        let (flow, transport, state) = makeFlow([
+            .init(status: 202, body: "{}"),
+            .init(status: 201, body: credentialsJSON(access: "acc", refresh: "ref"))
+        ])
+        flow.mode = .register
+        await flow.requestCode()
+        flow.code = "123456"
+        await flow.verifyCode()
+        XCTAssertNil(flow.errorMessage)
+        XCTAssertEqual(state.status, .signedIn)
+        XCTAssertEqual(transport.requests.map { $0.url?.path }, ["/api/auth/register/code", "/api/auth/register/verify"])
+    }
+
+    func testSwitchingModeReturnsToTheEmailStepAndKeepsTheEmail() async {
+        let (flow, _, _) = makeFlow([.init(status: 202, body: "{}")])
+        await flow.requestCode()
+        flow.code = "1234"
+        flow.mode = .register
+        XCTAssertEqual(flow.step, .enterEmail)
+        XCTAssertEqual(flow.code, "")
+        XCTAssertEqual(flow.email, " A@B.c ")
+    }
 }

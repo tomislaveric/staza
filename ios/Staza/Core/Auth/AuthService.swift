@@ -6,7 +6,11 @@ import Observation
 @MainActor
 @Observable
 final class AuthService {
-    enum AuthFlowError: Error, Equatable { case missingCredentials }
+    enum AuthFlowError: Error, Equatable {
+        case missingCredentials
+        /// The sign-in code was valid, but no account uses the address (`{"authenticated": false}`).
+        case noAccount
+    }
 
     private let api: APIClient
     private let session: SessionManager
@@ -33,6 +37,7 @@ final class AuthService {
         let response: SignInResponse = try await api.post(
             path, body: EmailCodeVerifyRequest(email: email, code: code), authenticated: false
         )
+        if !registering, response.authenticated == false, response.credentials == nil { throw AuthFlowError.noAccount }
         guard let credentials = response.credentials else { throw AuthFlowError.missingCredentials }
         try await session.signIn(credentials: credentials, user: response.user ?? SessionUser(email: email, emailVerified: true))
         passkeySetupPending = registering

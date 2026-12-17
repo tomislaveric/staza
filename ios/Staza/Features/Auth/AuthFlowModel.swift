@@ -10,6 +10,11 @@ final class AuthFlowModel {
         case enterEmail
         case enterCode(email: String)
     }
+    /// Informational message, shown apart from errors.
+    enum Notice: Equatable {
+        /// The sign-in code was right but no account uses the address; the flow switched to registration.
+        case noAccountFound
+    }
 
     private let service: AuthService
 
@@ -19,6 +24,7 @@ final class AuthFlowModel {
     private(set) var step: Step = .enterEmail
     private(set) var isBusy = false
     private(set) var errorMessage: String?
+    private(set) var notice: Notice?
 
     init(service: AuthService) { self.service = service }
 
@@ -38,11 +44,19 @@ final class AuthFlowModel {
     func verifyCode() async {
         guard case .enterCode(let email) = step, canVerify else { return }
         await run {
-            try await self.service.verifyCode(
-                email: email,
-                code: self.code.trimmingCharacters(in: .whitespaces),
-                registering: self.mode == .register
-            )
+            do {
+                try await self.service.verifyCode(
+                    email: email,
+                    code: self.code.trimmingCharacters(in: .whitespaces),
+                    registering: self.mode == .register
+                )
+            } catch AuthService.AuthFlowError.noAccount where self.mode == .signIn {
+                // The login endpoint verified the code but found no account for the address.
+                // Registration needs its own code, so go back to the email step in register mode.
+                self.mode = .register
+                self.email = email
+                self.notice = .noAccountFound
+            }
         }
     }
 
@@ -61,17 +75,20 @@ final class AuthFlowModel {
         step = .enterEmail
         code = ""
         errorMessage = nil
+        notice = nil
     }
 
     private func reset() {
         step = .enterEmail
         code = ""
         errorMessage = nil
+        notice = nil
     }
 
     private func run(_ work: () async throws -> Void) async {
         isBusy = true
         errorMessage = nil
+        notice = nil
         defer { isBusy = false }
         do { try await work() } catch { errorMessage = error.localizedDescription }
     }
