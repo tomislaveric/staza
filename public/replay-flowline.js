@@ -8,15 +8,21 @@
  */
 
 /** Wall-clock seconds the gate shows before the start, and the result stays after the finish. */
-export const RUN_APPROACH_SECONDS = 1.4;
+export const RUN_APPROACH_SECONDS = 2.4;
 export const RUN_RESULT_SECONDS = 2.4;
 /** Extra wall-clock seconds the replay slows down for right at the start line. */
-export const RUN_START_HOLD_SECONDS = 1.2;
+export const RUN_START_HOLD_SECONDS = 0;
 
 /**
  * The short stretch of ride time right at the start line that the replay slows down for: from
  * just before the line to about the first 8 % of the run (10–25 s of riding).
  */
+/**
+ * Ride time after the finish over which playback speeds back up to normal, so the map doesn't
+ * suddenly race away once the run is done (1.5 to 4 min of riding).
+ */
+export const runEaseOutMs = (run) => clamp(run.elapsedS * 1000, 90_000, 240_000);
+
 export const runStartWindow = (run) => {
   const afterMs = clamp(run.elapsedS * 1000 * 0.08, 10_000, 25_000);
   return { startMs: run.startMs - 2_000, endMs: Math.min(run.endMs, run.startMs + afterMs) };

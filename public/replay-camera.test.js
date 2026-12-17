@@ -51,6 +51,19 @@ describe("replayPacing", () => {
     expect(cappedPlayed).toBeCloseTo(3, 1);
   });
 
+  it("eases playback back up after a stretch instead of jumping to full speed", () => {
+    const stretches = [{ startMs: 1_800_000, endMs: 1_980_000, playSeconds: 5, easeOutMs: 180_000 }];
+    const pacing = replayPacing({ startedAt, endedAt, baseSeconds: 20, stretches });
+    const rateAt = (timestampMs) => pacing.activityMsPerSecondAt(pacing.progressAt(timestampMs));
+    const inside = rateAt(1_950_000), base = rateAt(3_000_000);
+    const steps = [1_990_000, 2_040_000, 2_090_000, 2_140_000].map(rateAt);
+    // Climbs steadily from the stretch's rate to the ordinary one.
+    expect(steps[0]).toBeLessThan(base * 0.5);
+    steps.forEach((rate, i) => i > 0 && expect(rate).toBeGreaterThan(steps[i - 1]));
+    expect(steps.at(-1)).toBeGreaterThan(inside);
+    expect(rateAt(2_200_000)).toBeCloseTo(base, -2);
+  });
+
   it("adds a hold to a short stretch, for a sharp slow-down", () => {
     const pacing = replayPacing({ startedAt, endedAt, baseSeconds: 20, stretches: [{ startMs: 1_800_000, endMs: 1_836_000, holdSeconds: 1 }] });
     expect(pacing.durationSeconds).toBeCloseTo(21, 1);

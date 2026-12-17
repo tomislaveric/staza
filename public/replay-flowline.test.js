@@ -11,6 +11,7 @@ import {
   formatGap,
   lineUpTo,
   pointAlongLine,
+  runEaseOutMs,
   runPlaySeconds,
   runStartWindow,
   runPresence,
@@ -58,6 +59,12 @@ describe("flowlineRuns", () => {
     expect(runStartWindow(run)).toEqual({ startMs: 58_000, endMs: 79_200 });
     const [short] = flowlineRuns({ fartlekCompletions: [completion({ elapsedTimeS: 60 })] });
     expect(runStartWindow(short).endMs - short.startMs).toBe(10_000);
+  });
+
+  it("eases back to normal speed over 1.5 to 4 minutes of riding after the finish", () => {
+    expect(runEaseOutMs({ elapsedS: 60 })).toBe(90_000);
+    expect(runEaseOutMs({ elapsedS: 150 })).toBe(150_000);
+    expect(runEaseOutMs({ elapsedS: 900 })).toBe(240_000);
   });
 
   it("plays longer Flowlines for longer, within 4 to 8 seconds", () => {

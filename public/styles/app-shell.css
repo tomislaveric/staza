@@ -2417,9 +2417,12 @@ button.home-tile {
 }
 /* Replay HUD: live numbers on the map while the replay plays (replay-tab.js). */
 .replay-hud {
+    align-items: flex-start;
     display: flex;
+    flex-wrap: wrap;
     gap: 8px;
     left: 12px;
+    right: 56px;
     pointer-events: none;
     position: absolute;
     top: 12px;
@@ -2486,7 +2489,7 @@ button.home-tile {
     font-variant-numeric: tabular-nums;
     font-weight: 500;
 }
-/* Flowline run: the HUD swaps to the run's live numbers (replay-tab.js, FlowlineRunHud). */
+/* Flowline run: its own HUD beside the XP HUD while a run is ridden (replay-tab.js, FlowlineRunHud). */
 .replay-hud-run {
     background: rgb(11 12 15 / 88%);
     border: 1px solid rgb(159 211 228 / 28%);
@@ -2496,10 +2499,6 @@ button.home-tile {
     gap: 6px;
     min-width: 200px;
     padding: 8px 12px 9px;
-}
-.activity-replay-map.is-run .replay-hud-xp,
-.activity-replay-map.is-run .replay-hud-clock {
-    display: none;
 }
 .activity-replay-map.is-run .replay-hud-run {
     animation: replay-run-in 260ms ease-out;
@@ -2592,9 +2591,6 @@ button.home-tile {
 .replay-hud-run-time small.is-behind,
 .replay-hud-run-result strong.is-slower {
     color: #e8735f;
-}
-.replay-hud-run.is-approach .replay-hud-run-live {
-    opacity: 0.45;
 }
 .replay-hud-run-result {
     animation: replay-run-in 260ms ease-out;

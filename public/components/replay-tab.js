@@ -581,11 +581,12 @@ export const mountReplayTab = (mountPoint, replay, basemap, activity) => {
     if (timelineFill) timelineFill.style.width = `${fraction * 100}%`;
     timeline?.setAttribute("aria-valuenow", String(Math.round(fraction * 100)));
   };
-  // During a Flowline run the HUD swaps to the run's live numbers, then its result.
+  // While a Flowline is ridden (from the start line to the end of its result), its own HUD shows
+  // beside the XP HUD.
   let shownRunId;
   const updateRunHud = (frame) => {
     const presence = frame?.presence ?? 0;
-    const active = presence > 0.05;
+    const active = presence > 0.05 && frame.active.phase !== "approach";
     section?.classList.toggle("is-run", active);
     section?.style.setProperty("--replay-action", String(frame?.action ?? 0));
     if (!run || !active) {
@@ -603,7 +604,6 @@ export const mountReplayTab = (mountPoint, replay, basemap, activity) => {
       if (profile) run.profile.setAttribute("points", profilePoints(profile, PROFILE_WIDTH, PROFILE_HEIGHT));
     }
     const finished = phase === "result";
-    runHud.classList.toggle("is-approach", phase === "approach");
     run.live.hidden = finished;
     run.result.hidden = !finished;
     run.speed.textContent = decimalFormatter(phase === "approach" ? 0 : stats.speedMps * 3.6, 0);

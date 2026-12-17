@@ -19,6 +19,7 @@ import { getAppLocale } from "../app-locales.js";
 import {
   RUN_START_HOLD_SECONDS,
   actionBlend,
+  runEaseOutMs,
   runStartWindow,
   activeFlowlineRun,
   bearingAlongLine,
@@ -56,8 +57,13 @@ const FOCUS_PITCH = 20;
 const FOCUS_ZOOM = 1;
 const CAMERA_SMOOTHING_SECONDS = 0.35;
 const LEAD_ROOM = 0.3;
-/** Action mode on a Flowline run: closer, lower, more road ahead, quicker to react. */
-const ACTION = { zoom: 1.3, pitch: 60, leadRoom: 0.4, smoothingSeconds: 0.2, maxZoom: 17 };
+/**
+ * Action mode on a Flowline run: lower, more road ahead, quicker to react. The zoom follows the
+ * run's slower playback so the map moves a little faster on screen than ordinary riding
+ * (`pxPerSecond`, vs 110), instead of looking like slow motion.
+ */
+const ACTION = { pxPerSecond: 250, pitch: 60, leadRoom: 0.4, smoothingSeconds: 0.2, maxZoom: 17 };
+const FOLLOW_MAX_ZOOM = 15.5;
 
 /** The moments the replay slows down for, in activity time, with their hold in playback units. */
 export const replayFocusMoments = (activity, activityResult) => [
@@ -299,7 +305,7 @@ export const mountReplayMap = async ({
     focus: replayFocusMoments(activity, activityResult),
     stops: stops.map((stop) => ({ ...stop, holdSeconds: STOP_SECONDS[stop.kind] * REPLAY_PLAYBACK_RATE })),
     stretches: runs.flatMap((run) => [
-      { startMs: run.startMs, endMs: run.endMs, playSeconds: run.playSeconds * REPLAY_PLAYBACK_RATE },
+      { startMs: run.startMs, endMs: run.endMs, playSeconds: run.playSeconds * REPLAY_PLAYBACK_RATE, easeOutMs: runEaseOutMs(run) },
       // A sharp slow-down right at the start line ("GO"), then the run picks up its pace.
       { ...runStartWindow(run), holdSeconds: RUN_START_HOLD_SECONDS * REPLAY_PLAYBACK_RATE }
     ]),
@@ -397,10 +403,13 @@ export const mountReplayMap = async ({
     const ahead = interpolatePosition(route, timestamp + activityMsPerSecond);
     const behind = interpolatePosition(route, timestamp - activityMsPerSecond);
     const metresPerSecond = Math.max(15, distanceBetween(behind, ahead) / 2);
+    const action = runFrame?.action ?? 0;
     const follow = followCamera(route, timestamp, {
       centerWindowMs: activityMsPerSecond * 0.4,
       headingWindowMs: activityMsPerSecond * 1.5,
       metresPerPlaySecond: metresPerSecond,
+      pxPerSecond: 110 + (ACTION.pxPerSecond - 110) * action,
+      maxZoom: FOLLOW_MAX_ZOOM + (ACTION.maxZoom - FOLLOW_MAX_ZOOM) * action,
       headingRange: ridingRange(timestamp)
     });
     // Standing still (or in a stop, where GPS jitter fakes a heading): keep facing the same way.
@@ -409,13 +418,13 @@ export const mountReplayMap = async ({
     const focus = pacing.focusAt(timestamp);
     let target = { ...follow, zoom: follow.zoom + FOCUS_ZOOM * focus, pitch: FOLLOW_PITCH + FOCUS_PITCH * focus };
     // Action mode on a Flowline: chase-cam, heading taken from the segment instead of GPS.
-    const action = runFrame?.action ?? 0;
     if (action > 0) {
       const runBearing = bearingAlongLine(runFrame.active.run.coordinates, runFrame.stats.fraction);
       const chase = {
         ...target,
         bearing: runBearing ?? target.bearing,
-        zoom: Math.min(ACTION.maxZoom, follow.zoom + ACTION.zoom),
+        // The zoom already follows the run's pace (see `ACTION.pxPerSecond`); no extra focus zoom.
+        zoom: follow.zoom,
         pitch: ACTION.pitch
       };
       target = { ...mixCamera(target, chase, action), center: target.center };

@@ -30,11 +30,11 @@ const smoothstep = (edge0, edge1, x) => {
  * @param {number} [options.maxSeconds] cap for the total length; holds shrink to fit
  * @param {{ startMs: number, endMs: number, holdSeconds: number }[]} [options.stops] stretches
  *   that take a fixed playback time instead of their real share (stops fold into a short beat)
- * @param {{ startMs: number, endMs: number, playSeconds?: number, holdSeconds?: number }[]} [options.stretches] the
+ * @param {{ startMs: number, endMs: number, playSeconds?: number, holdSeconds?: number, easeOutMs?: number }[]} [options.stretches] the
  *   opposite: stretches that get at least this playback time (Flowline runs), or `holdSeconds`
  *   more than their share (a sharp slow-down at a start line, where a focus bump would be too
  *   wide). Like the focus holds, the extra time shrinks when the replay would get longer than
- *   `maxSeconds`.
+ *   `maxSeconds`. `easeOutMs` lets playback speed back up gradually after the stretch.
  */
 export const replayPacing = ({ startedAt, endedAt, baseSeconds, focus = [], stops = [], stretches = [], maxSeconds = Infinity, sigma = DEFAULT_SIGMA }) => {
   const span = Math.max(1, endedAt - startedAt);
@@ -64,14 +64,23 @@ export const replayPacing = ({ startedAt, endedAt, baseSeconds, focus = [], stop
       from: clamp((stretch.startMs - startedAt) / span, 0, 1),
       to: clamp((stretch.endMs - startedAt) / span, 0, 1),
       playSeconds: stretch.playSeconds ?? 0,
-      holdSeconds: stretch.holdSeconds ?? 0
+      holdSeconds: stretch.holdSeconds ?? 0,
+      tail: Math.max(0, (stretch.easeOutMs ?? 0) / span)
     }))
     .filter((slow) => slow.to > slow.from && (slow.playSeconds > 0 || slow.holdSeconds > 0))
     .map((slow) => ({ ...slow, extra: Math.max(0, slow.playSeconds / (baseSeconds * (slow.to - slow.from)) - 1) + (slow.holdSeconds ?? 0) / (baseSeconds * (slow.to - slow.from)) }))
     .filter((slow) => slow.extra > 0);
   const slowSum = (p, scale) => {
     let sum = 0;
-    for (const slow of slows) if (p >= slow.from && p <= slow.to) sum += scale * slow.extra;
+    for (const slow of slows) {
+      if (p >= slow.from && p <= slow.to) sum += scale * slow.extra;
+      else if (p > slow.to && p < slow.to + slow.tail) {
+        // Ease out: the playback rate (1 / weight) climbs back to normal smoothly, no jump.
+        const rateInside = 1 / (1 + scale * slow.extra);
+        const rate = rateInside + (1 - rateInside) * smoothstep(0, 1, (p - slow.to) / slow.tail);
+        sum += 1 / rate - 1;
+      }
+    }
     return sum;
   };
 
@@ -142,7 +151,7 @@ const positionAt = (route, timestampMs) => interpolatePosition(route, timestampM
  * window, and zoomed so the rider covers roughly `pxPerSecond` of screen per playback second.
  * `headingRange` ([fromMs, toMs]) limits the heading window, for example to the riding between stops.
  */
-export const followCamera = (route, timestampMs, { centerWindowMs, headingWindowMs, metresPerPlaySecond, pxPerSecond = 110, headingRange = [-Infinity, Infinity] }) => {
+export const followCamera = (route, timestampMs, { centerWindowMs, headingWindowMs, metresPerPlaySecond, pxPerSecond = 110, maxZoom = 15.5, headingRange = [-Infinity, Infinity] }) => {
   let longitude = 0, latitude = 0;
   const samples = 9;
   for (let i = 0; i < samples; i++) {
@@ -159,7 +168,7 @@ export const followCamera = (route, timestampMs, { centerWindowMs, headingWindow
   const bearing = east === 0 && north === 0 ? 0 : (Math.atan2(east, north) * 180) / Math.PI;
 
   const metresPerPixel = Math.max(0.05, metresPerPlaySecond / pxPerSecond);
-  const zoom = clamp(Math.log2((156_543.03 * cosLat) / metresPerPixel), 10, 15.5);
+  const zoom = clamp(Math.log2((156_543.03 * cosLat) / metresPerPixel), 10, maxZoom);
   return { center: [longitude, latitude], bearing, zoom };
 };
 
