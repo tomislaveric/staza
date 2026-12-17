@@ -2,17 +2,6 @@ import SwiftUI
 
 /// Presentation helpers shared by the Rides list, activity detail and replay.
 enum ActivityStyle {
-    /// Rarity-like tint derived from the XP value, since the API no longer carries rarity.
-    static func tint(xp: Double, isRepeat: Bool = false) -> Color {
-        if isRepeat { return StazaColor.textMuted }
-        switch xp {
-        case 500...: return StazaColor.rarityLegendary
-        case 250..<500: return StazaColor.rarityEpic
-        case 100..<250: return StazaColor.rarityRare
-        default: return StazaColor.rarityCommon
-        }
-    }
-
     static func icon(collectibleType type: String) -> String {
         switch type {
         case "viewpoint": "binoculars.fill"

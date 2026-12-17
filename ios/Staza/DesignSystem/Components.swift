@@ -252,10 +252,13 @@ struct TrailProgress: View {
 }
 
 /// Small capsule tag (Figma `Chip`). Used for rarity, status and categories.
+/// Tinted fill only (no border). A rarity chip adds pips, so it doesn't rely on colour alone.
 struct StazaChip: View {
     let text: Text
     var systemImage: String? = nil
     var tint: Color = StazaColor.textMuted
+    var rarity: StazaRarity? = nil
+    private var speaksRarity = false
 
     init(_ key: LocalizedStringKey, systemImage: String? = nil, tint: Color = StazaColor.textMuted) {
         text = Text(key); self.systemImage = systemImage; self.tint = tint
@@ -265,8 +268,22 @@ struct StazaChip: View {
         text = Text(verbatim: verbatim); self.systemImage = systemImage; self.tint = tint
     }
 
+    /// Rarity chip: the rarity's colour, pips and name.
+    init(rarity: StazaRarity) {
+        text = Text(rarity.name); tint = rarity.color; self.rarity = rarity
+    }
+
+    /// A named item of a given rarity, e.g. a collectible. VoiceOver reads the name, then the rarity.
+    init(verbatim: String, systemImage: String? = nil, rarity: StazaRarity) {
+        text = Text(verbatim: verbatim); self.systemImage = systemImage; tint = rarity.color; self.rarity = rarity
+        speaksRarity = true
+    }
+
     var body: some View {
         HStack(spacing: 5) {
+            if let rarity {
+                StazaRarityPips(rarity: rarity)
+            }
             if let systemImage {
                 Image(systemName: systemImage).font(.caption2.weight(.semibold)).accessibilityHidden(true)
             }
@@ -275,8 +292,15 @@ struct StazaChip: View {
         .foregroundStyle(tint)
         .padding(.horizontal, 10)
         .padding(.vertical, 5)
-        .background(tint.opacity(0.16), in: Capsule())
-        .overlay(Capsule().strokeBorder(tint.opacity(0.45), lineWidth: 1))
+        .background(tint.opacity(0.18), in: Capsule())
+        .accessibilityElement(children: .combine)
+        .accessibilityValue(rarityValue)
+    }
+
+    /// Named items add the rarity after their name; a rarity chip already says it in its text.
+    private var rarityValue: Text {
+        guard let rarity, speaksRarity else { return Text(verbatim: "") }
+        return Text(rarity.name)
     }
 }
 
@@ -420,9 +444,10 @@ struct PlaceholderScreen: View {
             }
             HStack { StatTile(label: "home.quests.header", value: "18.450"); StatTile(label: "home.quests.header", value: "4 days") }
             HStack {
-                StazaChip(verbatim: "Castle Gate", systemImage: "building.columns.fill", tint: StazaColor.rarityRare)
-                StazaChip(verbatim: "Epic", tint: StazaColor.rarityEpic)
+                StazaChip(verbatim: "Castle Gate", systemImage: "building.columns.fill", rarity: .rare)
+                StazaChip(rarity: .epic)
             }
+            HStack { ForEach(StazaRarity.allCases, id: \.self) { StazaChip(rarity: $0) } }
             StazaCard(tint: StazaColor.rarityEpic) { Text(verbatim: "Turmberg Summit").font(StazaFont.headline) }
             Button("action.addActivity", systemImage: "plus") {}.buttonStyle(.stazaPrimaryWide)
             Button("home.error.retry") {}.buttonStyle(.stazaSecondary)

@@ -3,6 +3,8 @@ import UIKit
 
 /// Category icons for collectibles on MapLibre maps, mirroring the web's collectible symbol layer:
 /// gold when found, muted when not, and plain circles for categories without an icon (e.g. coins).
+/// Gold and the muted blue are nearly the same grey, so the ring also differs: solid when found,
+/// dashed when not (the same "circle.dashed" idea as the detail sheet's "Not found" chip).
 enum CollectibleMapIcons {
     static let categories = ["castle", "mountain", "mountain_pass", "peak", "place", "viewpoint", "waterfall"]
 
@@ -21,7 +23,7 @@ enum CollectibleMapIcons {
             let symbol = WorldCategory.systemImage(category)
             for found in [true, false] {
                 guard let name = imageName(category: category, found: found),
-                      let image = badge(symbol: symbol, color: found ? foundColor : mutedColor) else { continue }
+                      let image = badge(symbol: symbol, color: found ? foundColor : mutedColor, found: found) else { continue }
                 style.setImage(image, forName: name)
             }
         }
@@ -41,7 +43,8 @@ enum CollectibleMapIcons {
     }
 
     /// A dark disc with a colored ring and glyph, so icons stay legible on the dark basemap.
-    private static func badge(symbol: String, color: UIColor) -> UIImage? {
+    /// Found: solid 2 pt ring. Not found: dashed 1.5 pt ring.
+    static func badge(symbol: String, color: UIColor, found: Bool) -> UIImage? {
         let config = UIImage.SymbolConfiguration(pointSize: 13, weight: .semibold)
         guard let glyph = UIImage(systemName: symbol, withConfiguration: config)?
             .withTintColor(color, renderingMode: .alwaysOriginal) else { return nil }
@@ -50,9 +53,18 @@ enum CollectibleMapIcons {
             let disc = UIBezierPath(ovalIn: CGRect(origin: .zero, size: size).insetBy(dx: 1, dy: 1))
             UIColor(StazaColor.map).withAlphaComponent(0.9).setFill()
             disc.fill()
+            let ring = UIBezierPath(ovalIn: CGRect(origin: .zero, size: size).insetBy(dx: 1.25, dy: 1.25))
             color.setStroke()
-            disc.lineWidth = 1.5
-            disc.stroke()
+            if found {
+                ring.lineWidth = 2
+            } else {
+                ring.lineWidth = 1.5
+                // 12 dashes around the ring (circumference ≈ 80 pt).
+                let circumference = CGFloat.pi * (size.width - 2.5)
+                let segment = circumference / 12
+                ring.setLineDash([segment * 0.55, segment * 0.45], count: 2, phase: 0)
+            }
+            ring.stroke()
             let fit = min(16 / glyph.size.width, 16 / glyph.size.height, 1)
             let glyphSize = CGSize(width: glyph.size.width * fit, height: glyph.size.height * fit)
             glyph.draw(in: CGRect(
