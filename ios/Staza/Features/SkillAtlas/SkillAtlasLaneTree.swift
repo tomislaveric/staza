@@ -208,7 +208,9 @@ struct SkillAtlasNodeGlyph: View {
         .overlay(alignment: .bottom) {
             if !compact, node.state == .unlockable {
                 Text(verbatim: "\(node.cost) SP")
-                    .font(.system(size: 10, weight: .bold).monospacedDigit())
+                    .font(StazaFont.metricTiny.weight(.bold))
+                    // The tree has fixed node geometry; past xxxLarge the pill would cover the node.
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                     .foregroundStyle(StazaColor.onAccent)
                     .padding(.horizontal, 6)
                     .padding(.vertical, 1)

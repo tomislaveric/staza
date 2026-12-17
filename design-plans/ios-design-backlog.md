@@ -44,6 +44,7 @@ folder (same format as `load-app-fonts.md`) once it is picked up. GitHub trackin
     keep SF Pro Condensed. Either way, every metric style (`metric`, `metricSmall`, XP values)
     uses the same condensed face.
   - Depends on: `load-app-fonts.md` (the web doesn't load its fonts yet either).
+  - Decided (#76): SF Pro Condensed (`.width(.condensed)` on text styles, tabular digits); the repo only has Barlow Condensed as split-subset WOFF2, which iOS can't load.
 
 - [ ] **XP payoff moment after an import** (#77)
   - Where: the end of the Add Activity / import flow (look at the flow first).

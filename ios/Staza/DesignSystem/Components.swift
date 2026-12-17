@@ -178,7 +178,7 @@ struct StatTile: View {
         VStack(alignment: .leading, spacing: StazaSpacing.xs) {
             OverlineText(label)
             Text(verbatim: value)
-                .font(StazaFont.title3.monospacedDigit())
+                .font(StazaFont.metricMedium)
                 .foregroundStyle(tint)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)

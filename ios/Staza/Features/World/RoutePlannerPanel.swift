@@ -525,7 +525,7 @@ struct RoutePlannerPanel: View {
             Button { planner.focus(stop) } label: {
                 HStack(spacing: StazaSpacing.sm) {
                     Text(verbatim: "\(index + 1)")
-                        .font(StazaFont.caption.monospacedDigit().weight(.bold))
+                        .font(StazaFont.metricSmall.weight(.bold))
                         .foregroundStyle(StazaColor.onAccent)
                         .frame(width: 22, height: 22)
                         .background(dropped ? StazaColor.textSubtle : StazaColor.accent, in: Circle())

@@ -57,7 +57,7 @@ enum StazaRadius {
 }
 
 /// Text styles map to system text styles so they scale with Dynamic Type.
-/// Metric styles use tabular digits so changing numbers don't jitter.
+/// Metric styles are condensed with tabular digits so changing numbers don't jitter.
 enum StazaFont {
     static let display = Font.largeTitle.weight(.bold)
     static let title = Font.title2.weight(.bold)
@@ -72,8 +72,15 @@ enum StazaFont {
     static let overline = Font.caption.weight(.semibold)
     /// Section titles on scrolling screens.
     static let section = Font.title3.weight(.bold)
-    static let hero = Font.system(size: 72, weight: .bold).width(.condensed).monospacedDigit()
-    static let metricLarge = Font.system(.largeTitle).weight(.semibold).width(.condensed).monospacedDigit()
-    static let metric = Font.subheadline.weight(.medium).monospacedDigit()
-    static let metricSmall = Font.caption.weight(.medium).monospacedDigit()
+
+    // Numbers: one voice, SF Pro Condensed with tabular digits, on text styles so every size
+    // scales with Dynamic Type. The level hero is `HeroNumber` (72 pt, scaled relative to
+    // largeTitle). Matches the web's condensed display face (Barlow Condensed) in spirit.
+    static let metricLarge = Font.largeTitle.weight(.semibold).width(.condensed).monospacedDigit()
+    /// Stat tiles, XP rewards and the level XP count.
+    static let metricMedium = Font.title3.weight(.semibold).width(.condensed).monospacedDigit()
+    static let metric = Font.subheadline.weight(.medium).width(.condensed).monospacedDigit()
+    static let metricSmall = Font.caption.weight(.medium).width(.condensed).monospacedDigit()
+    /// Smallest readouts, such as badge counts and HUD labels.
+    static let metricTiny = Font.caption2.weight(.medium).width(.condensed).monospacedDigit()
 }

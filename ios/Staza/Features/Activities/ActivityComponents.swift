@@ -57,7 +57,7 @@ struct ActivityDistanceLine: View {
 struct XPValue: View {
     @Environment(\.locale) private var locale
     let xp: Double
-    var font: Font = StazaFont.title3.monospacedDigit()
+    var font: Font = StazaFont.metricMedium
 
     var body: some View {
         Text("activities.row.xp \(StazaFormat.number(xp, locale: locale))")

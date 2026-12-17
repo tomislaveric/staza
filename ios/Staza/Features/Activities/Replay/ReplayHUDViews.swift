@@ -11,6 +11,14 @@ private enum HUDStyle {
     static let flowline = Color(red: 0x6b / 255, green: 0x9e / 255, blue: 0xac / 255)
     static let revisit = Color(red: 0xc9 / 255, green: 0xb4 / 255, blue: 0x6a / 255)
     static let stop = Color(red: 0x9a / 255, green: 0xa0 / 255, blue: 0xaa / 255)
+
+    // Fonts sit on text styles so the HUD scales with Dynamic Type; numbers use the condensed
+    // metric voice (`StazaFont.metric*`).
+    static let xp = Font.title2.weight(.bold).width(.condensed).monospacedDigit()
+    static let speed = Font.largeTitle.weight(.bold).width(.condensed).monospacedDigit()
+    static let readout = Font.footnote.weight(.medium).width(.condensed).monospacedDigit()
+    /// The uppercase "FLOWLINE" tag keeps the web HUD's mono label look.
+    static let tag = Font.system(.caption2, design: .monospaced).weight(.medium)
 }
 
 /// "4:12" or "1:04:12".
@@ -73,6 +81,7 @@ struct ReplayHUDOverlay: View {
             }
         }
         .animation(.easeOut(duration: 0.26), value: hud.run?.id)
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
@@ -81,13 +90,13 @@ struct ReplayHUDOverlay: View {
         HUDPanel {
             VStack(alignment: .leading, spacing: 3) {
                 Text("replay.xp \(StazaFormat.number(hud.xp, locale: locale))")
-                    .font(.system(size: 22, weight: .bold).width(.condensed).monospacedDigit())
+                    .font(HUDStyle.xp)
                     .foregroundStyle(StazaColor.accent)
                     .lineLimit(1)
                 if let level = hud.level {
                     ThinBar(fraction: hud.levelProgress).frame(width: 112)
                     Text("replay.level \(StazaFormat.number(Double(level), locale: locale))")
-                        .font(.system(size: 11, weight: .medium, design: .monospaced))
+                        .font(StazaFont.metricTiny)
                         .foregroundStyle(StazaColor.textMuted)
                         .contentTransition(.numericText())
                         .animation(.snappy, value: level)
@@ -101,10 +110,10 @@ struct ReplayHUDOverlay: View {
         HUDPanel {
             VStack(alignment: .trailing, spacing: 3) {
                 Text(verbatim: ReplayHUD.distanceLabel(hud.distanceMeters, locale: locale))
-                    .font(.system(size: 13, weight: .medium, design: .monospaced))
+                    .font(HUDStyle.readout)
                     .foregroundStyle(StazaColor.textPrimary)
                 Text(Date(timeIntervalSince1970: hud.timestampMs / 1000), format: .dateTime.hour().minute())
-                    .font(.system(size: 11, weight: .medium, design: .monospaced))
+                    .font(StazaFont.metricTiny)
                     .foregroundStyle(StazaColor.textMuted)
             }
             .fixedSize()
@@ -123,24 +132,24 @@ struct ReplayRunHUD: View {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(alignment: .firstTextBaseline, spacing: StazaSpacing.sm) {
                     Text("replay.run.kind")
-                        .font(.system(size: 10, weight: .medium, design: .monospaced))
+                        .font(HUDStyle.tag)
                         .textCase(.uppercase)
                         .foregroundStyle(HUDStyle.flowTeal)
                     Text(run.name)
-                        .font(.system(size: 16, weight: .semibold))
+                        .font(StazaFont.callout.weight(.semibold))
                         .foregroundStyle(StazaColor.textPrimary)
                         .lineLimit(1)
                         .frame(maxWidth: 180, alignment: .leading)
                         .fixedSize(horizontal: false, vertical: true)
                     if run.isNew {
-                        Text("replay.run.new").font(.system(size: 11, weight: .semibold)).foregroundStyle(StazaColor.accent)
+                        Text("replay.run.new").font(Font.caption2.weight(.semibold)).foregroundStyle(StazaColor.accent)
                     }
                 }
                 if run.finished { result } else { live }
                 HStack(spacing: StazaSpacing.sm) {
                     ThinBar(fraction: run.fraction)
                     Text("replay.run.of \(StazaFormat.number(run.distanceMeters / 1000, locale: locale, fractionDigits: 1)) \(StazaFormat.number(run.lengthMeters / 1000, locale: locale, fractionDigits: 1))")
-                        .font(.system(size: 11, weight: .medium, design: .monospaced))
+                        .font(StazaFont.metricTiny)
                         .foregroundStyle(StazaColor.textMuted)
                         .fixedSize()
                 }
@@ -155,15 +164,15 @@ struct ReplayRunHUD: View {
         HStack(alignment: .bottom, spacing: 18) {
             HStack(alignment: .firstTextBaseline, spacing: 4) {
                 Text(verbatim: StazaFormat.number(run.speedKmh, locale: locale))
-                    .font(.system(size: 34, weight: .bold).width(.condensed).monospacedDigit())
+                    .font(HUDStyle.speed)
                     .foregroundStyle(StazaColor.textPrimary)
                     .frame(minWidth: 36, alignment: .leading)
-                Text("replay.run.kmh").font(.system(size: 11, weight: .medium, design: .monospaced)).foregroundStyle(StazaColor.textMuted)
+                Text("replay.run.kmh").font(StazaFont.metricTiny).foregroundStyle(StazaColor.textMuted)
             }
             Spacer(minLength: 0)
             VStack(alignment: .trailing, spacing: 2) {
                 Text(verbatim: replayClock(run.elapsedS))
-                    .font(.system(size: 15, weight: .medium, design: .monospaced))
+                    .font(StazaFont.metric)
                     .foregroundStyle(StazaColor.textPrimary)
                 gapLine
             }
@@ -174,11 +183,11 @@ struct ReplayRunHUD: View {
         if run.showGap, let gap = run.gapS {
             let rounded = (gap + 0.5).rounded(.down)
             Text("replay.run.vsBest \(ReplayFlowlineRuns.formatGap(gap))")
-                .font(.system(size: 11, weight: .medium, design: .monospaced))
+                .font(StazaFont.metricTiny)
                 .foregroundStyle(rounded < 0 ? StazaColor.success : rounded > 0 ? HUDStyle.behind : StazaColor.textMuted)
         } else if let best = run.previousBestS {
             Text("replay.run.best \(replayClock(best))")
-                .font(.system(size: 11, weight: .medium, design: .monospaced))
+                .font(StazaFont.metricTiny)
                 .foregroundStyle(StazaColor.textMuted)
         }
     }
@@ -186,10 +195,10 @@ struct ReplayRunHUD: View {
     private var result: some View {
         VStack(alignment: .leading, spacing: 3) {
             Text(verbatim: ReplayFlowlineRuns.verdictLabel(elapsedS: run.runElapsedS, previousBestS: run.previousBestS))
-                .font(.system(size: 22, weight: .bold).width(.condensed))
+                .font(HUDStyle.xp)
                 .foregroundStyle(run.verdictKind == .best ? StazaColor.success : run.verdictKind == .slower ? HUDStyle.behind : StazaColor.textPrimary)
             Text(verbatim: summary)
-                .font(.system(size: 11, weight: .medium, design: .monospaced))
+                .font(StazaFont.metricTiny)
                 .foregroundStyle(StazaColor.textMuted)
         }
         .transition(.opacity.combined(with: .move(edge: .bottom)))
@@ -227,7 +236,7 @@ struct ReplayRunHUD: View {
                     Text(verbatim: "+\(StazaFormat.number(gain.rounded(), locale: locale)) m")
                 }
             }
-            .font(.system(size: 11, weight: .medium, design: .monospaced))
+            .font(StazaFont.metricTiny)
             .foregroundStyle(StazaColor.textMuted)
             .fixedSize()
         }
@@ -294,6 +303,7 @@ struct ReplayResultBar: View {
     let detail: ActivityDetail
     let hasCollection: Bool
     var onSeeCollection: () -> Void = {}
+    @ScaledMetric(relativeTo: .title2) private var xpSize: CGFloat = 24
 
     var body: some View {
         let outcome = model.script.outcome
@@ -305,7 +315,7 @@ struct ReplayResultBar: View {
             VStack(alignment: .leading, spacing: StazaSpacing.xs + 2) {
                 HStack(alignment: .center, spacing: StazaSpacing.md) {
                     Text("replay.xp \(StazaFormat.number(earned, locale: locale))")
-                        .font(.system(size: 24, weight: .bold).width(.condensed).monospacedDigit())
+                        .font(.system(size: xpSize, weight: .bold).width(.condensed).monospacedDigit())
                         .foregroundStyle(StazaColor.accent)
                         .lineLimit(1)
                         .fixedSize()

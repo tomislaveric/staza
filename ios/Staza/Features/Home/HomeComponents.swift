@@ -54,7 +54,7 @@ struct LevelHeroCard: View {
     private func xpColumn(alignment: HorizontalAlignment) -> some View {
         VStack(alignment: alignment, spacing: StazaSpacing.xxs) {
             Text("home.xp \(StazaFormat.number(progress.currentLevelXp, locale: locale)) \(StazaFormat.number(progress.nextLevelXp, locale: locale))")
-                .font(StazaFont.title3.monospacedDigit())
+                .font(StazaFont.metricMedium)
                 .foregroundStyle(StazaColor.textPrimary)
             Text("home.remaining \(StazaFormat.number(progress.remainingXp, locale: locale)) \(StazaFormat.number(Double(progress.level + 1), locale: locale))")
                 .font(StazaFont.caption)
@@ -166,7 +166,7 @@ struct UpNextSection: View {
                 Spacer(minLength: 0)
                 if let xp {
                     Text("home.quest.reward \(StazaFormat.number(xp, locale: locale))")
-                        .font(StazaFont.title3.monospacedDigit())
+                        .font(StazaFont.metricMedium)
                         .foregroundStyle(StazaColor.accent)
                         .lineLimit(1)
                         .fixedSize()

@@ -16,6 +16,18 @@ enum ReplayOverlayColor {
 
 /// A rounded dark label box ("Col du Pigeonnier · 432 m", "Break · 38 min").
 final class ReplayLabelBox: UIView {
+    /// The condensed metric voice (`StazaFont.metricSmall`) for the number after the title, scaled
+    /// with Dynamic Type but capped at the title's 16 pt so the map label stays one line.
+    static let metricFont: UIFont = {
+        let base = UIFont.systemFont(ofSize: 12, weight: .medium, width: .condensed)
+        let descriptor = base.fontDescriptor.addingAttributes([
+            .featureSettings: [[UIFontDescriptor.FeatureKey.type: kNumberSpacingType,
+                                UIFontDescriptor.FeatureKey.selector: kMonospacedNumbersSelector]],
+        ])
+        return UIFontMetrics(forTextStyle: .caption1)
+            .scaledFont(for: UIFont(descriptor: descriptor, size: 12), maximumPointSize: 16)
+    }()
+
     let title = UILabel()
     let meta = UILabel()
     let detail = UILabel()
@@ -30,7 +42,8 @@ final class ReplayLabelBox: UIView {
         layer.borderColor = borderColor.cgColor
         title.font = .systemFont(ofSize: 16, weight: .semibold)
         title.textColor = ReplayOverlayColor.text
-        meta.font = .monospacedDigitSystemFont(ofSize: 12, weight: .medium)
+        meta.font = ReplayLabelBox.metricFont
+        meta.adjustsFontForContentSizeCategory = true
         meta.textColor = ReplayOverlayColor.muted
         detail.font = .systemFont(ofSize: 12)
         detail.textColor = ReplayOverlayColor.text.withAlphaComponent(0.82)
