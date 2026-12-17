@@ -166,38 +166,6 @@
         }
       }
     },
-    "activityDetail.collected.empty" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bei dieser Aktivität wurde nichts gesammelt."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nothing collected on this activity."
-          }
-        }
-      }
-    },
-    "activityDetail.collected.revisit" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Erneut besucht"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Revisited"
-          }
-        }
-      }
-    },
     "activityDetail.error.title" : {
       "localizations" : {
         "de" : {
@@ -226,22 +194,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Loading activity…"
-          }
-        }
-      }
-    },
-    "activityDetail.nearMisses.empty" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Keine knapp verpassten Ziele."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No near misses."
           }
         }
       }
@@ -322,86 +274,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No route data available for replay."
-          }
-        }
-      }
-    },
-    "activityDetail.sections" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bereiche"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sections"
-          }
-        }
-      }
-    },
-    "activityDetail.tab.collected" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gesammelt"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Collected"
-          }
-        }
-      }
-    },
-    "activityDetail.tab.nearMisses" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Knapp verpasst"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Near Misses"
-          }
-        }
-      }
-    },
-    "activityDetail.tab.replay" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Replay"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Replay"
-          }
-        }
-      }
-    },
-    "activityDetail.xpEarned" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "XP verdient"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "XP earned"
           }
         }
       }

@@ -11,7 +11,6 @@ final class ActivityDetailModel {
     }
 
     private(set) var state: State = .loading
-    var section: ActivityDetailSection = .replay
     private let api: APIClient
     private let activityId: String
 

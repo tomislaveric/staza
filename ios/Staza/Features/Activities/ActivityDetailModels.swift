@@ -126,7 +126,3 @@ struct ActivityDetail: Decodable, Equatable, Identifiable, Sendable {
         return fractional.date(from: startedAt) ?? ISO8601DateFormatter().date(from: startedAt)
     }
 }
-
-enum ActivityDetailSection: Hashable, CaseIterable {
-    case replay, collected, nearMisses
-}
