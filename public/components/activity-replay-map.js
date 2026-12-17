@@ -11,6 +11,8 @@ import { lineFeature, pointFeature, pointsToBounds } from "./shared/map/staza-ma
 import { REPLAY_PLAYBACK_RATE, interpolatePosition, markerState, replayDurationSeconds, replayMarkers } from "../replay.js";
 import { STAZA_MAP_PALETTE } from "./shared/map/staza-map-palette.js";
 import { followCamera, introOutroBlend, mixCamera, replayPacing } from "../replay-camera.js";
+import { activeCollectibleMoment, collectibleMoments } from "../replay-moment.js";
+import { createMomentOverlay } from "./replay-moment-overlay.js";
 
 const ROUTE_BACKGROUND_SOURCE = "staza-activity-route-background";
 const ROUTE_PROGRESS_SOURCE = "staza-activity-route";
@@ -233,6 +235,15 @@ export const mountReplayMap = async ({
 
   const bounds = pointsToBounds([...route, ...sources]);
   let overviewPadding = FIT_PADDING;
+  // The collectible moment: drawn over the map at the collectible, timed in wall-clock seconds.
+  const moments = collectibleMoments(activityResult);
+  const momentOverlay = createMomentOverlay(container, map, {
+    reduceMotion: globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false,
+    formatNumber: (value) => new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 }).format(value)
+  });
+  const playSecondsFromCollect = (progress) => (timestampMs) =>
+    (progress - pacing.progressAt(timestampMs)) * duration / REPLAY_PLAYBACK_RATE;
+
   const fitRoute = (padding = FIT_PADDING, { duration = 0 } = {}) => {
     overviewPadding = padding;
     if (bounds) map.fitBounds(bounds, { padding, maxZoom: 15, duration });
@@ -305,6 +316,7 @@ export const mountReplayMap = async ({
         timestamp
       ))
     );
+    momentOverlay.update(activeCollectibleMoment(moments, playSecondsFromCollect(progress)));
     onProgress(timestamp, progress);
   };
 
@@ -367,6 +379,7 @@ export const mountReplayMap = async ({
     fitRoute,
     destroy: () => {
       if (frame !== undefined) cancelAnimationFrame(frame);
+      momentOverlay.destroy();
       staza.destroy();
     }
   };

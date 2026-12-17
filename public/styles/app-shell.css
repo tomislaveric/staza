@@ -2455,6 +2455,83 @@ button.home-tile {
     height: 100%;
     width: 100%;
 }
+/* Collectible moment: positioned at the collectible by replay-moment-overlay.js each frame. */
+.replay-moment {
+    left: 0;
+    pointer-events: none;
+    position: absolute;
+    top: 0;
+    z-index: 1;
+    --moment-accent: #7fbad0;
+}
+.replay-moment.is-collected {
+    --moment-accent: var(--accent-yellow);
+}
+.replay-moment.is-revisit.is-collected {
+    --moment-accent: #c9b46a;
+}
+.replay-moment-ring,
+.replay-moment-medallion {
+    border-radius: 50%;
+    height: 28px;
+    left: 0;
+    position: absolute;
+    top: 0;
+    width: 28px;
+}
+.replay-moment-ring {
+    border: 2px solid var(--moment-accent);
+    box-shadow: 0 0 12px var(--moment-accent);
+}
+.replay-moment-medallion {
+    align-items: center;
+    background: #0b0c0f;
+    border: 1.5px solid var(--moment-accent);
+    box-shadow: 0 2px 10px rgb(0 0 0 / 55%);
+    display: flex;
+    justify-content: center;
+}
+.replay-moment.is-collected:not(.is-revisit) .replay-moment-medallion {
+    box-shadow: 0 0 14px rgb(232 184 10 / 45%), 0 2px 10px rgb(0 0 0 / 55%);
+}
+.replay-moment-label {
+    background: rgb(11 12 15 / 88%);
+    border: 1px solid var(--border-subtle);
+    border-radius: 6px;
+    color: var(--text-primary);
+    left: 0;
+    padding: 5px 9px;
+    position: absolute;
+    top: 0;
+    white-space: nowrap;
+}
+.replay-moment-label strong {
+    font-family: var(--font-display);
+    font-size: 17px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+}
+.replay-moment-label small {
+    color: var(--text-muted);
+    font-family: var(--font-mono);
+    font-size: 12px;
+}
+.replay-moment-xp {
+    color: var(--moment-accent);
+    font-family: var(--font-display);
+    font-size: 22px;
+    font-weight: 700;
+    left: 0;
+    position: absolute;
+    text-shadow: 0 1px 6px rgb(0 0 0 / 80%);
+    top: 0;
+    white-space: nowrap;
+}
+.replay-moment.is-revisit .replay-moment-xp {
+    font-size: 15px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
 .activity-replay-map .activity-replay-play {
     bottom: 0;
     left: 0;
