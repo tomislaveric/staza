@@ -13,6 +13,7 @@ import { STAZA_MAP_PALETTE } from "./shared/map/staza-map-palette.js";
 import { followCamera, introOutroBlend, mixCamera, replayPacing } from "../replay-camera.js";
 import { activeCollectibleMoment, collectibleMoments } from "../replay-moment.js";
 import { createMomentOverlay } from "./replay-moment-overlay.js";
+import { getAppLocale } from "../app-locales.js";
 
 const ROUTE_BACKGROUND_SOURCE = "staza-activity-route-background";
 const ROUTE_PROGRESS_SOURCE = "staza-activity-route";
@@ -236,7 +237,7 @@ export const mountReplayMap = async ({
   const bounds = pointsToBounds([...route, ...sources]);
   let overviewPadding = FIT_PADDING;
   // The collectible moment: drawn over the map at the collectible, timed in wall-clock seconds.
-  const moments = collectibleMoments(activityResult);
+  const moments = collectibleMoments(activityResult, { locale: getAppLocale() });
   const momentOverlay = createMomentOverlay(container, map, {
     reduceMotion: globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false,
     formatNumber: (value) => new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 }).format(value)

@@ -27,7 +27,7 @@ export const createMomentOverlay = (container, map, { reduceMotion = false, form
   root.innerHTML = `
     <span class="replay-moment-ring"></span>
     <span class="replay-moment-medallion"><img alt="" width="18" height="18"></span>
-    <span class="replay-moment-label"><strong></strong><small></small></span>
+    <span class="replay-moment-label"><strong></strong><small></small><span class="replay-moment-description" hidden></span></span>
     <span class="replay-moment-xp"></span>
   `;
   container.append(root);
@@ -37,6 +37,7 @@ export const createMomentOverlay = (container, map, { reduceMotion = false, form
   const labelName = root.querySelector(".replay-moment-label strong");
   const labelMeta = root.querySelector(".replay-moment-label small");
   const label = root.querySelector(".replay-moment-label");
+  const description = root.querySelector(".replay-moment-description");
   const xp = root.querySelector(".replay-moment-xp");
 
   let current;
@@ -75,6 +76,7 @@ export const createMomentOverlay = (container, map, { reduceMotion = false, form
       labelName.textContent = moment.name;
       const full = momentLabel(moment.name, moment.elevationMeters, formatNumber);
       labelMeta.textContent = full === moment.name ? "" : full.slice(moment.name.length);
+      description.textContent = moment.description ?? "";
       xp.textContent = moment.repeat ? "Revisited" : `+${formatNumber(moment.xp)} XP`;
       root.classList.toggle("is-revisit", moment.repeat);
     }
@@ -90,6 +92,9 @@ export const createMomentOverlay = (container, map, { reduceMotion = false, form
     ring.style.opacity = String(visuals.ringOpacity);
     // The label stays clear of the medallion as it grows.
     label.style.opacity = String(visuals.labelOpacity);
+    // The place card line joins the label during the collect beat; place() measures it below.
+    description.hidden = !moment.description || visuals.descriptionOpacity <= 0.001;
+    description.style.opacity = String(visuals.descriptionOpacity);
     labelOffset = 14 * visuals.iconScale + 8;
     xp.style.opacity = String(visuals.xpOpacity);
     xp.style.transform = `translate(-50%, calc(-100% - ${14 * visuals.iconScale + 6 + 34 * visuals.xpRise}px))`;

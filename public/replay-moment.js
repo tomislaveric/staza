@@ -30,10 +30,22 @@ export const momentLabel = (name, elevationMeters, formatNumber = (value) => Str
   Number.isFinite(elevationMeters) ? `${name} · ${formatNumber(Math.round(elevationMeters))} m` : name;
 
 /**
+ * The place card line: the collectible's Wikidata description in the app locale, else in the
+ * other supported language, else undefined. `wikidataDescriptions` is added by the server.
+ */
+export const momentDescription = (descriptions, locale = "en") => {
+  for (const language of [locale, "en", "de"]) {
+    const value = descriptions?.[language];
+    if (typeof value === "string" && value.trim()) return value.trim();
+  }
+  return undefined;
+};
+
+/**
  * Everything the moment needs per collectible event, joined once from the activity result.
  * Prefers the collectible's own position over the event's, which is where the rider was.
  */
-export const collectibleMoments = (activityResult) => {
+export const collectibleMoments = (activityResult, { locale = "en" } = {}) => {
   const collectibles = new Map((activityResult.collectibles ?? []).map((collectible) => [collectible.id, collectible]));
   return (activityResult.events ?? [])
     .filter((event) => Number.isFinite(event.activityTimestamp))
@@ -48,6 +60,7 @@ export const collectibleMoments = (activityResult) => {
         name: collectible?.name ?? event.collectible?.name ?? event.sourceId,
         category: collectible?.primaryCategory ?? event.collectible?.type ?? "coin",
         elevationMeters: collectible?.elevationMeters,
+        description: momentDescription(collectible?.wikidataDescriptions, locale),
         xp: Number.isFinite(event.value) ? event.value : 0,
         repeat: Boolean(event.repeat)
       };
@@ -81,6 +94,7 @@ export const activeCollectibleMoment = (moments, secondsFromCollect) => {
  *  - collected: false before the collection (teal, muted icon), true from it on (gold, full colour)
  *  - ringScale / ringOpacity: the pulse while approaching, one burst outward on collection
  *  - labelOpacity, xpOpacity, xpRise (0 at the spot, 1 at the top of its rise)
+ *  - descriptionOpacity: the place card line, shown only from just after the collection on
  */
 export const momentVisuals = ({ seconds }, { reduceMotion = false } = {}) => {
   const collected = seconds >= 0;
@@ -98,6 +112,7 @@ export const momentVisuals = ({ seconds }, { reduceMotion = false } = {}) => {
       ringScale: reduceMotion ? 1.3 : 1 + 0.8 * easeOut(pulse),
       ringOpacity: presence * (reduceMotion ? 0.6 : 0.85 * (1 - pulse)),
       labelOpacity: presence * 0.85 * smoothstep(-1.6, -0.6, seconds),
+      descriptionOpacity: 0,
       xpOpacity: 0,
       xpRise: 0
     };
@@ -115,6 +130,7 @@ export const momentVisuals = ({ seconds }, { reduceMotion = false } = {}) => {
     ringScale: reduceMotion ? 1.3 : 1 + 2.2 * easeOut(burst),
     ringOpacity: presence * (reduceMotion ? 0.8 * (1 - settle) : 0.95 * (1 - burst)),
     labelOpacity: presence * (1 - settle),
+    descriptionOpacity: presence * (reduceMotion ? 1 : smoothstep(0.2, 0.5, seconds)) * (1 - settle),
     xpOpacity: presence * smoothstep(0, 0.2, seconds) * (1 - smoothstep(COLLECT_SECONDS * 0.7, COLLECT_SECONDS, seconds)),
     xpRise: reduceMotion ? 0.5 : easeOut(xpProgress)
   };

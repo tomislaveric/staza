@@ -5,6 +5,7 @@ import {
   SETTLE_SECONDS,
   activeCollectibleMoment,
   collectibleMoments,
+  momentDescription,
   momentLabel,
   momentVisuals
 } from "./replay-moment.js";
@@ -40,6 +41,26 @@ describe("collectibleMoments", () => {
   });
 });
 
+describe("momentDescription", () => {
+  it("prefers the app locale, then English, then German", () => {
+    const descriptions = { en: "mountain pass in the Vosges", de: "Pass in den Vogesen" };
+    expect(momentDescription(descriptions, "de")).toBe("Pass in den Vogesen");
+    expect(momentDescription(descriptions, "en")).toBe("mountain pass in the Vosges");
+    expect(momentDescription({ de: " Residenz " }, "en")).toBe("Residenz");
+    expect(momentDescription(undefined, "en")).toBeUndefined();
+    expect(momentDescription({ en: "  " }, "en")).toBeUndefined();
+  });
+
+  it("is carried on the moment from the collectible's Wikidata descriptions", () => {
+    const withCard = {
+      ...activityResult,
+      collectibles: [{ ...activityResult.collectibles[0], wikidataDescriptions: { en: "pass", de: "Pass" } }]
+    };
+    expect(collectibleMoments(withCard, { locale: "de" })[0].description).toBe("Pass");
+    expect(collectibleMoments(activityResult)[0].description).toBeUndefined();
+  });
+});
+
 describe("momentLabel", () => {
   it("adds the rounded elevation when it is known", () => {
     expect(momentLabel("Col du Pigeonnier", 432.4)).toBe("Col du Pigeonnier · 432 m");
@@ -71,6 +92,13 @@ describe("activeCollectibleMoment", () => {
 });
 
 describe("momentVisuals", () => {
+  it("shows the place card line only during the collect beat", () => {
+    expect(momentVisuals({ seconds: -0.3 }).descriptionOpacity).toBe(0);
+    expect(momentVisuals({ seconds: 0.05 }).descriptionOpacity).toBe(0);
+    expect(momentVisuals({ seconds: 1.0 }).descriptionOpacity).toBeGreaterThan(0.9);
+    expect(momentVisuals({ seconds: COLLECT_SECONDS + SETTLE_SECONDS }).descriptionOpacity).toBe(0);
+  });
+
   it("grows the icon while approaching, in the uncollected state", () => {
     const early = momentVisuals({ seconds: -2.5 });
     const late = momentVisuals({ seconds: -0.2 });

@@ -55,6 +55,7 @@ import { mediaDirectoryFor } from "./persistence/mediaCleanup.js";
 import { resetPlayerData } from "./persistence/resetPlayerData.js";
 import { AuthService, AuthenticationError, EmailSender, type SessionResult, type SessionUser } from "./auth.js";
 import { androidAssetLinks, appleAppSiteAssociation } from "./nativeAssociation.js";
+import { createWikidataDescriptionReader, withPlaceCards } from "./wikidataPlaceCard.js";
 
 interface UploadRequest extends Request {
   job?: Job;
@@ -351,6 +352,8 @@ const selectedMappedEvents = (mappedEvents: MappedGameEvent[] | undefined, value
 
 const activityMediaDirectory = (activityId: string, mediaId: string): string =>
   path.join(config.mediaDir, activityId, mediaId);
+
+const readWikidataDescriptions = createWikidataDescriptionReader(config.wikidataCacheDir);
 
 const attachVideoUrls = (activity: PersistedActivity): PersistedActivity => {
   if (!activity.video) return activity;
@@ -1264,7 +1267,7 @@ app.get("/api/activities/:id", requirePlayer, async (request: UploadRequest, res
       response.status(404).json({ error: "Activity not found." });
       return;
     }
-    response.json(attachVideoUrls(activity));
+    response.json(attachVideoUrls(await withPlaceCards(activity, readWikidataDescriptions)));
   } catch (error) {
     next(error);
   }

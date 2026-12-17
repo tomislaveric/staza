@@ -2516,6 +2516,22 @@ button.home-tile {
     font-family: var(--font-mono);
     font-size: 12px;
 }
+.replay-moment-description {
+    color: color-mix(in srgb, var(--text-primary) 82%, transparent);
+    font-family: var(--font-body);
+    display: -webkit-box;
+    font-size: 12px;
+    line-height: 1.35;
+    margin-top: 2px;
+    max-width: 15rem;
+    overflow: hidden;
+    white-space: normal;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+}
+.replay-moment-description[hidden] {
+    display: none;
+}
 .replay-moment-xp {
     color: var(--moment-accent);
     font-family: var(--font-display);
