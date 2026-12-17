@@ -30,7 +30,7 @@ struct SkillAtlasView: View {
                                 get: { model.activeSport ?? "" },
                                 set: { model.selectedSport = $0 }
                             )) {
-                                ForEach(model.sports, id: \.self) { Text(verbatim: $0.capitalized).tag($0) }
+                                ForEach(model.sports, id: \.self) { Text(verbatim: SkillAtlasNodeGlyph.sportName($0)).tag($0) }
                             }
                             .pickerStyle(.segmented)
                         }

@@ -104,6 +104,8 @@ struct SkillAtlasLaneTree: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
                 .frame(width: columnWidth * 1.6)
+                // Same cap as the nodes: the lanes have fixed geometry.
+                .dynamicTypeSize(...DynamicTypeSize.xLarge)
                 .position(x: (CGFloat(lane.col) + 0.5) * columnWidth, y: rowTop(1) - Self.laneHeaderHeight / 2)
                 .accessibilityAddTraits(.isHeader)
         }
@@ -274,6 +276,16 @@ struct SkillAtlasNodeGlyph: View {
         case "running": "figure.run"
         case "hiking": "figure.hiking"
         default: "figure.outdoor.cycle"
+        }
+    }
+
+    /// Localized sport name for the sport picker and cross-sport prerequisites.
+    static func sportName(_ sport: String) -> String {
+        switch sport {
+        case "cycling": String(localized: "addActivity.sport.cycling")
+        case "running": String(localized: "addActivity.sport.running")
+        case "hiking": String(localized: "addActivity.sport.hiking")
+        default: sport.capitalized
         }
     }
 

@@ -523,13 +523,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "AUSDAUER"
+            "value" : "Ausdauer"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ENDURANCE"
+            "value" : "Endurance"
           }
         }
       }
@@ -539,13 +539,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ERKUNDEN"
+            "value" : "Erkunden"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "EXPLORE"
+            "value" : "Explore"
           }
         }
       }
@@ -555,13 +555,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "FLOW"
+            "value" : "Flow"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "FLOW"
+            "value" : "Flow"
           }
         }
       }
@@ -571,13 +571,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "TEMPO"
+            "value" : "Tempo"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "SPEED"
+            "value" : "Speed"
           }
         }
       }
@@ -587,13 +587,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "GIPFEL"
+            "value" : "Gipfel"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "SUMMIT"
+            "value" : "Summit"
           }
         }
       }
@@ -603,7 +603,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Skill-Atlas wird geladen…"
+            "value" : "Skill-Atlas wird geladen …"
           }
         },
         "en" : {

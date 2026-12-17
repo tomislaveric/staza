@@ -64,7 +64,7 @@ struct SkillAtlasNodeDetail: View {
                     let icon = prerequisite?.state == .unlocked ? "checkmark" : "lock.fill"
                     Button { model.select(id) } label: {
                         if let prerequisite, prerequisite.sport != node.sport {
-                            StazaChip("atlas.requiresNodeInSport \(prerequisite.name) \(prerequisite.sport.capitalized)", systemImage: icon, tint: tint)
+                            StazaChip("atlas.requiresNodeInSport \(prerequisite.name) \(SkillAtlasNodeGlyph.sportName(prerequisite.sport))", systemImage: icon, tint: tint)
                         } else {
                             StazaChip("atlas.requiresNode \(model.name(ofNode: id))", systemImage: icon, tint: tint)
                         }
