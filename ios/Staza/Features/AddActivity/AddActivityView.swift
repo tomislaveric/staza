@@ -16,7 +16,7 @@ struct AddActivityView: View {
         NavigationStack {
             Group {
                 if let importedActivity {
-                    ActivityDetailView(activity: importedActivity)
+                    ActivityDetailView(activity: importedActivity, showsImportPayoff: true)
                 } else if let model {
                     form(model)
                 } else {

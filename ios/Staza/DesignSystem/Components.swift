@@ -211,7 +211,7 @@ struct StazaProgressBar: View {
 
 /// Level progress drawn as a stretch of trail: the covered part is solid, the rest is dashed
 /// toward a waypoint, and a marker in the map's position style shows where the player is.
-struct TrailProgress: View {
+struct TrailProgress: View, Animatable {
     var value: Double
     var tint: Color = StazaColor.accent
     /// Fill behind the waypoint, so the dashes stop cleanly at it.
@@ -219,6 +219,12 @@ struct TrailProgress: View {
     @ScaledMetric(relativeTo: .body) private var marker: CGFloat = 18
 
     private var fraction: Double { min(max(value, 0), 1) }
+
+    /// Lets the marker travel along the trail when `value` changes inside an animation.
+    var animatableData: Double {
+        get { value }
+        set { value = newValue }
+    }
 
     var body: some View {
         GeometryReader { proxy in

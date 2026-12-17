@@ -21,6 +21,8 @@ final class AppContainer {
     var pendingImport: PendingFitImport?
     /// Bumped whenever player data changes (import, unlock, exploration confirm) so tabs can reload.
     private(set) var dataRevision = 0
+    /// Imports whose XP payoff has already played this session.
+    @ObservationIgnored let importPayoffs = ImportPayoffLedger()
 
     init(
         baseURL: URL = APIEnvironment.resolvedBaseURL(),

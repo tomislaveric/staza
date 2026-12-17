@@ -8,7 +8,7 @@ struct StravaImportView: View {
     var body: some View {
         Group {
             if let imported = model?.imported {
-                ActivityDetailView(activity: imported)
+                ActivityDetailView(activity: imported, showsImportPayoff: true)
             } else {
                 content
             }
