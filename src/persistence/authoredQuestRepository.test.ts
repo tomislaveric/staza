@@ -67,14 +67,37 @@ describePersistence("authored quests", () => {
     await unlock("endurance-i", "2026-05-01T00:00:00Z");
     await activities!.persistCompletedActivity(playerId, ride("f".repeat(48), 10_000), result("f".repeat(48)));
     const failed = await quest("distance-quests:1");
-    expect(failed).toMatchObject({ state: "active", lastFailure: { attemptCount: 1 } });
-    expect(failed.lastFailure!.criteria!.filter((criterion) => !criterion.met).map((criterion) => criterion.label)).toEqual(["Distance"]);
+    expect(failed).toMatchObject({ state: "active", bestAttempt: { attemptCount: 1 } });
+    expect(failed.bestAttempt!.criteria!.filter((criterion) => !criterion.met).map((criterion) => criterion.label)).toEqual(["Distance"]);
     expect(await totalXp()).toBe(10);
     expect((await outcomeOf("f".repeat(48))).quests[0]).toMatchObject({ result: "failed", xp: 0 });
 
     await activities!.persistCompletedActivity(playerId, ride("h".repeat(48), 60_000), result("h".repeat(48)));
     expect((await quest("distance-quests:1")).state).toBe("completed");
     expect(await totalXp()).toBe(20 + 100);
+  });
+
+  it("keeps the closest miss as the best attempt", async () => {
+    await unlock("endurance-i", "2026-05-01T00:00:00Z"); // distance-quests:1 needs a 30 km ride
+    const distanceOf = async () =>
+      (await quest("distance-quests:1")).bestAttempt!.criteria!.find((criterion) => criterion.label === "Distance")!.current;
+    const storedActivity = async () =>
+      (await pool!.query("SELECT activity_id FROM authored_quest_attempts WHERE quest_id = 'distance-quests:1'")).rows[0].activity_id;
+
+    await activities!.persistCompletedActivity(playerId, ride("k".repeat(48), 20_000), result("k".repeat(48)));
+    expect(await distanceOf()).toBe(20);
+    await activities!.persistCompletedActivity(playerId, ride("l".repeat(48), 10_000), result("l".repeat(48)));
+    expect(await distanceOf()).toBe(20);
+    expect((await quest("distance-quests:1")).bestAttempt!.attemptCount).toBe(2);
+    await activities!.persistCompletedActivity(playerId, ride("m".repeat(48), 20_000), result("m".repeat(48)));
+    expect(await storedActivity()).toBe("k".repeat(48));
+    await activities!.persistCompletedActivity(playerId, ride("n".repeat(48), 25_000), result("n".repeat(48)));
+    expect(await distanceOf()).toBe(25);
+
+    await activities!.persistCompletedActivity(playerId, ride("o".repeat(48), 31_000), result("o".repeat(48)));
+    const completed = await quest("distance-quests:1");
+    expect(completed.state).toBe("completed");
+    expect(completed.bestAttempt).toBeUndefined();
   });
 
   it("ignores an activity of the wrong sport and still counts the next matching one", async () => {

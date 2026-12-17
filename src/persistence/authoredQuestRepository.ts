@@ -10,10 +10,11 @@ import type {
 import { AUTHORED_QUEST_CHAINS, findAuthoredQuest } from "../authoredQuests/catalog.js";
 import {
   buildAuthoredQuestViews,
+  attemptCloseness,
   evaluateAuthoredQuestCriteria,
   nextAuthoredQuestAfter,
   type ActivityQuestMetrics,
-  type AuthoredQuestFailureView,
+  type AuthoredQuestBestAttemptView,
   type AuthoredQuestView
 } from "../authoredQuests/evaluator.js";
 
@@ -112,13 +113,22 @@ export const resolveAuthoredQuestAttemptsWithClient = async (
       const next = toNextSuggestion(quest.id);
       outcomes.push({ ...base, result: "completed", xp: quest.xp, criteria, ...(next ? { next } : {}) });
     } else {
+      // Keep the closest miss: a later attempt replaces the stored one only when it got strictly closer.
+      const stored = await client.query<{ result: { criteria?: QuestCriterionResult[] } | null }>(
+        "SELECT result FROM authored_quest_attempts WHERE player_id = $1 AND quest_id = $2 FOR UPDATE",
+        [playerId, quest.id]
+      );
+      const storedCriteria = stored.rows[0]?.result?.criteria ?? [];
+      const better = stored.rowCount === 0 || attemptCloseness(criteria) > attemptCloseness(storedCriteria);
       await client.query(
         `INSERT INTO authored_quest_attempts (player_id, quest_id, status, attempt_count, failed_at, activity_id, result)
          VALUES ($1, $2, 'failed', 1, now(), $3, $4)
          ON CONFLICT (player_id, quest_id) DO UPDATE SET
            attempt_count = authored_quest_attempts.attempt_count + 1,
-           failed_at = now(), activity_id = EXCLUDED.activity_id, result = EXCLUDED.result`,
-        [playerId, quest.id, activityId, JSON.stringify({ criteria })]
+           failed_at = CASE WHEN $5 THEN now() ELSE authored_quest_attempts.failed_at END,
+           activity_id = CASE WHEN $5 THEN EXCLUDED.activity_id ELSE authored_quest_attempts.activity_id END,
+           result = CASE WHEN $5 THEN EXCLUDED.result ELSE authored_quest_attempts.result END`,
+        [playerId, quest.id, activityId, JSON.stringify({ criteria }), better]
       );
       outcomes.push({ ...base, result: "failed", xp: 0, criteria });
     }
@@ -130,7 +140,7 @@ export class AuthoredQuestRepository {
   constructor(private readonly pool: Pool) {}
 
   async list(playerId: string): Promise<AuthoredQuestView[]> {
-    const [unlocked, completed, failures, seen] = await Promise.all([
+    const [unlocked, completed, attempts, seen] = await Promise.all([
       unlockedAtByNodeId(this.pool, playerId),
       completedAtByQuestId(this.pool, playerId),
       this.pool.query<{
@@ -148,9 +158,9 @@ export class AuthoredQuestRepository {
     return buildAuthoredQuestViews(
       unlocked,
       completed,
-      new Map(failures.rows.map((row): [string, AuthoredQuestFailureView] => [row.quest_id, {
+      new Map(attempts.rows.map((row): [string, AuthoredQuestBestAttemptView] => [row.quest_id, {
         attemptCount: row.attempt_count,
-        failedAt: row.failed_at.toISOString(),
+        achievedAt: row.failed_at.toISOString(),
         ...(row.result?.criteria ? { criteria: row.result.criteria } : {})
       }])),
       seen.rows[0]?.rewards_seen_at?.toISOString()

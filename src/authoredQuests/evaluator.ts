@@ -55,6 +55,13 @@ export const evaluateAuthoredQuestCriteria = (
   return results;
 };
 
+/** How close an attempt came: the average of each criterion's progress, capped at 1. Empty is 0. */
+export const attemptCloseness = (criteria: readonly QuestCriterionResult[]): number => {
+  if (criteria.length === 0) return 0;
+  const progress = criteria.map((result) => (result.required <= 0 ? 1 : Math.min(result.current / result.required, 1)));
+  return progress.reduce((sum, value) => sum + value, 0) / criteria.length;
+};
+
 export const meetsAuthoredQuestCriteria = (criteria: AuthoredQuestCriteria, metrics: ActivityQuestMetrics): boolean =>
   evaluateAuthoredQuestCriteria(criteria, metrics).every((result) => result.met);
 
@@ -69,10 +76,11 @@ export const nextAuthoredQuestAfter = (questId: string): AuthoredQuest | undefin
 
 export type AuthoredQuestState = "completed" | "active" | "locked";
 
-/** The most recent activity that fell short of an active quest; the quest stays active afterwards. */
-export interface AuthoredQuestFailureView {
+/** The closest miss so far on an active quest; the quest stays active afterwards. */
+export interface AuthoredQuestBestAttemptView {
   attemptCount: number;
-  failedAt: string;
+  /** When the stored best attempt happened. */
+  achievedAt: string;
   criteria?: QuestCriterionResult[];
 }
 
@@ -91,7 +99,7 @@ export interface AuthoredQuestView {
   availableSince?: string;
   /** Active or newly completed quests: true until the player has opened Progress. */
   isNew?: boolean;
-  lastFailure?: AuthoredQuestFailureView;
+  bestAttempt?: AuthoredQuestBestAttemptView;
   requiredNode?: { id: string; name: string; premium: boolean };
   requiredQuestTitle?: string;
   completedAt?: string;
@@ -104,7 +112,7 @@ export interface AuthoredQuestView {
 export const buildAuthoredQuestViews = (
   unlockedAtByNodeId: ReadonlyMap<string, string>,
   completedAtByQuestId: ReadonlyMap<string, string>,
-  failuresByQuestId: ReadonlyMap<string, AuthoredQuestFailureView> = new Map(),
+  bestAttemptsByQuestId: ReadonlyMap<string, AuthoredQuestBestAttemptView> = new Map(),
   rewardsSeenAt?: string
 ): AuthoredQuestView[] => AUTHORED_QUEST_CHAINS.flatMap((chain) => {
   const node = findSkillTreeNode(chain.nodeId);
@@ -143,13 +151,13 @@ export const buildAuthoredQuestViews = (
     const availableSince = previousCompletedAt && Date.parse(previousCompletedAt) > Date.parse(nodeUnlockedAt)
       ? previousCompletedAt
       : nodeUnlockedAt;
-    const lastFailure = failuresByQuestId.get(quest.id);
+    const bestAttempt = bestAttemptsByQuestId.get(quest.id);
     return {
       ...base,
       state: "active",
       availableSince,
       isNew: rewardsSeenAt === undefined || Date.parse(availableSince) > Date.parse(rewardsSeenAt),
-      ...(lastFailure ? { lastFailure } : {})
+      ...(bestAttempt ? { bestAttempt } : {})
     };
   });
 });

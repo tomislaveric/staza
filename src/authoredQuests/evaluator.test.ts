@@ -3,6 +3,7 @@ import { SKILL_TREE_NODES } from "../skillTree/catalog.js";
 import { QUEST_XP_BY_DIFFICULTY } from "../questObjectives.js";
 import { AUTHORED_QUEST_CHAINS } from "./catalog.js";
 import {
+  attemptCloseness,
   buildAuthoredQuestViews,
   evaluateAuthoredQuestCriteria,
   nextAuthoredQuestAfter,
@@ -51,6 +52,21 @@ describe("authored quest evaluation", () => {
     expect(results.filter((result) => !result.met).map((result) => result.label)).toEqual(["Average speed"]);
   });
 
+  it("attemptCloseness averages capped progress", () => {
+    expect(attemptCloseness([
+      { label: "Distance", current: 25, required: 50, met: false, unit: "km" },
+      { label: "Collectibles", current: 6, required: 3, met: true }
+    ])).toBe(0.75);
+  });
+
+  it("attemptCloseness treats a zero requirement as met", () => {
+    expect(attemptCloseness([{ label: "x", current: 0, required: 0, met: true }])).toBe(1);
+  });
+
+  it("attemptCloseness of no criteria is 0", () => {
+    expect(attemptCloseness([])).toBe(0);
+  });
+
   it("derives the XP from difficulty and offers the next step in the chain", () => {
     expect(nextAuthoredQuestAfter(firstId)?.id).toBe("flow-quests:2");
     expect(nextAuthoredQuestAfter("flow-quests:2")).toBeUndefined();
@@ -60,11 +76,11 @@ describe("authored quest evaluation", () => {
   const unlockedAt = "2026-01-01T00:00:00.000Z";
   const unlocks = new Map([[rusher, unlockedAt]]);
 
-  it("activates quests when available, with the last failure and the new flag", () => {
-    const failure = { attemptCount: 2, failedAt: "2026-01-02T00:00:00.000Z" };
-    const views = buildAuthoredQuestViews(unlocks, new Map(), new Map([[firstId, failure]]), "2025-12-01T00:00:00.000Z");
+  it("activates quests when available, with the best attempt and the new flag", () => {
+    const attempt = { attemptCount: 2, achievedAt: "2026-01-02T00:00:00.000Z" };
+    const views = buildAuthoredQuestViews(unlocks, new Map(), new Map([[firstId, attempt]]), "2025-12-01T00:00:00.000Z");
     expect(views.find((quest) => quest.id === firstId)).toMatchObject({
-      state: "active", availableSince: unlockedAt, isNew: true, lastFailure: failure
+      state: "active", availableSince: unlockedAt, isNew: true, bestAttempt: attempt
     });
     const seen = buildAuthoredQuestViews(unlocks, new Map(), new Map(), "2026-02-01T00:00:00.000Z");
     expect(seen.find((quest) => quest.id === firstId)?.isNew).toBe(false);
