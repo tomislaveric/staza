@@ -1,34 +1,46 @@
 import SwiftUI
 
+/// Activity Detail → Replay: the guided replay on the map with its live HUD, a timeline with
+/// markers, the result bar at the end, and "On this ride" under the map (`replay-tab.js`).
 struct ReplayView: View {
+    static let mapAnchor = "replayMapAnchor"
+    static let collectionAnchor = "replayCollectionAnchor"
+
     @Environment(\.locale) private var locale
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(AppContainer.self) private var container
     @State private var model: ReplayModel?
     let detail: ActivityDetail
+    /// Scrolls the enclosing screen to an anchor (`mapAnchor`, `collectionAnchor`).
+    var scrollTo: (String) -> Void = { _ in }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: StazaSpacing.md) {
+        VStack(alignment: .leading, spacing: StazaSpacing.lg) {
             if let model {
-                content(model)
+                mapPanel(model).id(Self.mapAnchor)
+                RideCollectionSection(model: model) { scrollTo(Self.mapAnchor) }
+                    .id(Self.collectionAnchor)
             }
         }
         .task {
-            guard model == nil, let timeline = ReplayTimeline(detail: detail) else { return }
-            let created = ReplayModel(api: container.apiClient, timeline: timeline)
+            guard model == nil, let script = ReplayScript(detail: detail, locale: locale.language.languageCode?.identifier ?? "en") else { return }
+            let created = ReplayModel(api: container.apiClient, script: script)
+            created.reduceMotion = reduceMotion
             model = created
             await created.loadBasemap()
         }
+        .onChange(of: reduceMotion) { _, value in model?.reduceMotion = value }
         .onDisappear { model?.pause() }
         .accessibilityIdentifier("activityDetailReplay")
     }
 
-    @ViewBuilder
-    private func content(_ model: ReplayModel) -> some View {
+    private func mapPanel(_ model: ReplayModel) -> some View {
         let shape = RoundedRectangle(cornerRadius: StazaRadius.panel, style: .continuous)
-        ZStack(alignment: .bottom) {
+        return ZStack(alignment: .bottom) {
             if let basemap = model.basemap, let url = URL(string: basemap.styleUrl) {
-                ReplayMapView(styleURL: url, timeline: model.timeline, currentMs: model.currentMs, revealed: model.revealed, palette: basemap.mapPalette)
+                ReplayPlayerMapView(styleURL: url, model: model, palette: basemap.mapPalette, reduceMotion: reduceMotion, locale: locale)
                     .accessibilityIdentifier("replayMap")
+                ActionVignette(model: model)
             } else {
                 StazaColor.map.overlay {
                     if model.basemapFailed {
@@ -38,32 +50,77 @@ struct ReplayView: View {
                     }
                 }
             }
-            controls(model)
+            ReplayHUDLayer(model: model)
+            ReplayDock(model: model, detail: detail) { scrollTo(Self.collectionAnchor) }
                 .padding(StazaSpacing.sm)
         }
-        .frame(height: 360)
+        .frame(height: 480)
         .clipShape(shape)
         .overlay(shape.strokeBorder(StazaColor.border, lineWidth: 1))
+    }
+}
 
-        let revealed = model.revealed
-        if !revealed.isEmpty {
-            VStack(alignment: .leading, spacing: 0) {
-                ForEach(Array(revealed.reversed().enumerated()), id: \.element.id) { index, item in
-                    revealRow(item, startMs: model.timeline.startMs, isLast: index == revealed.count - 1)
-                        .transition(.move(edge: .top).combined(with: .opacity))
-                }
+/// The HUD in the top-leading corner while the replay plays.
+private struct ReplayHUDLayer: View {
+    let model: ReplayModel
+
+    var body: some View {
+        VStack {
+            HStack {
+                ReplayHUDOverlay(model: model)
+                Spacer(minLength: 0)
             }
-            .animation(.snappy, value: revealed.count)
-            .accessibilityIdentifier("replayRevealed")
+            Spacer(minLength: 0)
         }
+        .padding(12)
+        .opacity(model.isEnded ? 0 : 1)
+        .animation(.easeOut(duration: 0.24), value: model.isEnded)
+    }
+}
+
+/// Darkens the edges a little in Flowline action mode.
+private struct ActionVignette: View {
+    let model: ReplayModel
+
+    var body: some View {
+        RadialGradient(colors: [.clear, .black.opacity(0.55)], center: .center, startRadius: 120, endRadius: 360)
+            .opacity(model.hud.action * 0.8)
+            .allowsHitTesting(false)
+    }
+}
+
+/// The bottom of the map: the result bar (when the replay has ended) above the play button and timeline.
+private struct ReplayDock: View {
+    let model: ReplayModel
+    let detail: ActivityDetail
+    var onSeeCollection: () -> Void
+
+    var body: some View {
+        VStack(spacing: StazaSpacing.sm) {
+            if model.isEnded && !model.resultDismissed {
+                ReplayResultBar(model: model, detail: detail,
+                                hasCollection: !model.script.moments.isEmpty || !model.script.completions.isEmpty,
+                                onSeeCollection: onSeeCollection)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+            controls
+        }
+        .animation(.snappy, value: model.isEnded && !model.resultDismissed)
+        .background(GeometryReader { proxy in
+            Color.clear.onChange(of: proxy.size.height, initial: true) { _, height in
+                // The finished route is framed above the dock.
+                model.dockHeight = height + StazaSpacing.sm
+                model.refitOverview()
+            }
+        })
     }
 
-    private func controls(_ model: ReplayModel) -> some View {
+    private var controls: some View {
         HStack(spacing: StazaSpacing.md) {
             Button {
                 model.toggle()
             } label: {
-                Image(systemName: model.isPlaying ? "pause.fill" : (model.isFinished ? "arrow.counterclockwise" : "play.fill"))
+                Image(systemName: model.isPlaying ? "pause.fill" : (model.isEnded ? "arrow.counterclockwise" : "play.fill"))
                     .font(.title3.weight(.bold))
                     .foregroundStyle(StazaColor.onAccent)
                     .frame(width: 44, height: 44)
@@ -71,62 +128,14 @@ struct ReplayView: View {
                     .contentTransition(.symbolEffect(.replace))
             }
             .buttonStyle(.plain)
+            .disabled(model.basemap == nil)
             .accessibilityLabel(model.isPlaying ? Text("activityDetail.replay.pause") : Text("activityDetail.replay.play"))
             .accessibilityIdentifier("replayPlayPause")
-            Slider(value: Binding(get: { model.progress }, set: { model.scrub(to: $0) }), in: 0...1)
-                .tint(StazaColor.accent)
-                .accessibilityLabel(Text("activityDetail.replay.scrubber"))
-                .accessibilityIdentifier("replayScrubber")
-            Text(verbatim: ActivityStyle.duration(seconds: (model.currentMs - model.timeline.startMs) / 1000, locale: locale))
-                .font(StazaFont.metricSmall)
-                .foregroundStyle(StazaColor.textPrimary)
-                .frame(minWidth: 44, alignment: .trailing)
-                .accessibilityHidden(true)
+            ReplayTimelineBar(model: model)
         }
         .padding(.leading, StazaSpacing.xs + StazaSpacing.xxs)
         .padding(.trailing, StazaSpacing.md)
         .padding(.vertical, StazaSpacing.xs + StazaSpacing.xxs)
         .stazaGlass(cornerRadius: StazaRadius.panel + StazaSpacing.xs)
-    }
-
-    private func revealRow(_ item: ReplayReveal, startMs: Double, isLast: Bool) -> some View {
-        let value = detail.events.first { $0.id == item.id }?.value
-        let tint = item.kind == .flowline ? StazaColor.accent : ActivityStyle.tint(xp: value ?? 0, isRepeat: item.isRepeat)
-        let icon = item.kind == .flowline
-            ? ActivityStyle.flowlineIcon
-            : ActivityStyle.icon(collectibleType: detail.events.first { $0.id == item.id }?.collectible.type ?? "")
-        return HStack(alignment: .top, spacing: StazaSpacing.md) {
-            VStack(spacing: 0) {
-                IconBadge(systemImage: icon, tint: tint, size: 36)
-                if !isLast {
-                    Rectangle().fill(StazaColor.border).frame(width: 1).frame(maxHeight: .infinity)
-                }
-            }
-            VStack(alignment: .leading, spacing: StazaSpacing.xxs) {
-                Text(item.name)
-                    .font(StazaFont.headline)
-                    .foregroundStyle(StazaColor.textPrimary)
-                    .lineLimit(2)
-                HStack(spacing: StazaSpacing.sm) {
-                    Text(verbatim: ActivityStyle.duration(seconds: max(0, item.timestampMs - startMs) / 1000, locale: locale))
-                        .font(StazaFont.metricSmall)
-                        .foregroundStyle(StazaColor.textSubtle)
-                    if item.isRepeat {
-                        StazaChip("activityDetail.collected.revisit", systemImage: "arrow.counterclockwise")
-                    }
-                    if item.hiddenFound {
-                        StazaChip("replay.flowline.hiddenFound", systemImage: "eye", tint: StazaColor.accent)
-                    }
-                }
-            }
-            .padding(.top, StazaSpacing.xs)
-            .padding(.bottom, isLast ? 0 : StazaSpacing.md)
-            Spacer(minLength: StazaSpacing.sm)
-            if let value, !item.isRepeat {
-                XPValue(xp: value, font: StazaFont.metric.weight(.semibold))
-                    .padding(.top, StazaSpacing.sm)
-            }
-        }
-        .accessibilityElement(children: .combine)
     }
 }

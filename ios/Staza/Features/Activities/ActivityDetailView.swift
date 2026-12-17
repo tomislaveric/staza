@@ -7,6 +7,7 @@ struct ActivityDetailView: View {
     let activity: ActivityHistoryItem
 
     var body: some View {
+        ScrollViewReader { proxy in
         ScrollView {
             LazyVStack(alignment: .leading, spacing: StazaSpacing.md) {
                 switch model?.state ?? .loading {
@@ -22,7 +23,9 @@ struct ActivityDetailView: View {
                     header(title: detail.title, date: detail.startedDate, meters: detail.distanceMeters,
                            seconds: detail.durationSeconds, xp: detail.xpEarned)
                     if let model {
-                        sections(detail, model: model)
+                        sections(detail, model: model) { anchor in
+                            withAnimation(.snappy) { proxy.scrollTo(anchor, anchor: anchor == ReplayView.mapAnchor ? .center : .top) }
+                        }
                     }
                 }
             }
@@ -38,6 +41,7 @@ struct ActivityDetailView: View {
             await model.load()
         }
         .refreshable { await model?.load() }
+        }
     }
 
     private func header(title: String, date: Date?, meters: Double?, seconds: Double?, xp: Double) -> some View {
@@ -64,7 +68,7 @@ struct ActivityDetailView: View {
     }
 
     @ViewBuilder
-    private func sections(_ detail: ActivityDetail, model: ActivityDetailModel) -> some View {
+    private func sections(_ detail: ActivityDetail, model: ActivityDetailModel, scrollTo: @escaping (String) -> Void) -> some View {
         @Bindable var model = model
         Picker("activityDetail.sections", selection: $model.section) {
             Text("activityDetail.tab.replay").tag(ActivityDetailSection.replay)
@@ -78,7 +82,7 @@ struct ActivityDetailView: View {
         switch model.section {
         case .replay:
             if ReplayTimeline(detail: detail) != nil {
-                ReplayView(detail: detail)
+                ReplayView(detail: detail, scrollTo: scrollTo)
             } else {
                 emptyState("activityDetail.replay.unavailable", systemImage: "map", id: "activityDetailReplay")
             }

@@ -23,6 +23,8 @@ final class ReplayScript {
     let moments: [CollectibleMoment]
     let runs: [FlowlineRun]
     let events: [ReplayEvent]
+    /// The ride's collectibles from the snapshot (shown pending until collected).
+    let collectibles: [ReplayCollectible]
     let completions: [ReplayFlowline]
     let marks: [ReplayTimelineMark]
     let rewards: [ReplayRewardItem]
@@ -88,6 +90,7 @@ final class ReplayScript {
         self.stops = stops
         self.runs = runs
         self.events = events
+        self.collectibles = result?.collectibles ?? []
         self.completions = completions
         self.moments = ReplayMoments.moments(events: events, collectibles: result?.collectibles ?? [], locale: locale)
         self.marks = ReplayHUD.timelineMarks(startedAt: startedAt, endedAt: endedAt, events: events, completions: completions, stops: stops)
