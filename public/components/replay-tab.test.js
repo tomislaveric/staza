@@ -1,105 +1,166 @@
 import { describe, expect, it, vi } from "vitest";
 import {
-  closestApproachTimestamp,
-  FartlekCompletionsSection,
-  mountReplayTab,
   flowlineStateAt,
-  replayPanelRows,
+  mountReplayTab,
+  ReplayResultBar,
   replayRewardItems,
   replayRewardStateAt,
   replayRewardWindowMs,
+  resultFactsLine,
+  RideCollectionSection,
+  rideCollectibleRows,
   rowStateAt
 } from "./replay-tab.js";
 
-describe("FartlekCompletionsSection", () => {
-  it("renders nothing when no Fartlek was completed", () => {
-    expect(FartlekCompletionsSection([])).toBe("");
-    expect(FartlekCompletionsSection(undefined)).toBe("");
+const flowline = (index, extra = {}) => ({
+  fartlekId: `fartlek-${index}`,
+  fartlekName: `Flowline ${index}`,
+  completedAtTimestampMs: 2_000 + index,
+  fartlekLengthMSnapshot: 3_000,
+  elapsedTimeS: 600,
+  averageSpeedMps: 5,
+  ...extra
+});
+
+const pass = {
+  id: "col-pigeonnier",
+  name: "Col du Pigeonnier",
+  primaryCategory: "mountain_pass",
+  elevationMeters: 432.4,
+  latitude: 49.05,
+  longitude: 7.9,
+  wikidataDescriptions: { en: "mountain pass in the Vosges" }
+};
+
+const replayWith = ({ events = [], collectibles = [], fartlekCompletions = [] } = {}) => ({
+  activity: { route: [], startedAt: 0, endedAt: 10_000 },
+  activityResult: { collectibles, events, nearMisses: [], fartlekCompletions }
+});
+
+describe("RideCollectionSection", () => {
+  it("shows one muted line and no header when the ride has neither collectibles nor Flowlines", () => {
+    const markup = RideCollectionSection(replayWith());
+    expect(markup).toContain("No collectibles or Flowlines on this ride.");
+    expect(markup).not.toContain("On this ride</h2>");
   });
 
-  it("shows name, length, elapsed time and average speed per completed Fartlek", () => {
-    const markup = FartlekCompletionsSection([{
-      fartlekId: "fartlek-1",
-      fartlekName: "Harbour Straight",
-      completedAtTimestampMs: 2_000,
-      fartlekLengthMSnapshot: 3_000,
-      elapsedTimeS: 600,
-      averageSpeedMps: 5,
-      traversalDirection: "a_to_b",
-      fartlekGeometryVersionSnapshot: 1
-    }]);
-    expect(markup).toContain("Harbour Straight");
-    expect(markup).toContain("3.0 km");
-    expect(markup).toContain("10:00");
-    expect(markup).toContain("18.0 km/h");
-    expect(markup).toContain("Flowlines completed");
-    expect(markup).toContain('aria-label="Completed Flowlines"');
-    expect(markup).toContain('data-flowline-row="fartlek-1"');
+  it("lists collectibles first with category, elevation, description and XP", () => {
+    const markup = RideCollectionSection(replayWith({
+      collectibles: [pass],
+      events: [{ sourceId: "col-pigeonnier", activityTimestamp: 4_000, value: 100 }],
+      fartlekCompletions: [flowline(1)]
+    }));
+    expect(markup).toContain("On this ride");
+    expect(markup).toContain("Col du Pigeonnier");
+    expect(markup).toContain("<span>Mountain pass</span> \u00b7 432 m");
+    expect(markup).toContain("mountain pass in the Vosges");
+    expect(markup).toContain("+100 XP");
+    expect(markup).toContain("/assets/collectible-mountain-pass.svg");
+    expect(markup).toContain('data-reach-ms="4000"');
+    expect(markup).not.toContain("Unvisited");
+    expect(markup.indexOf("Col du Pigeonnier")).toBeLessThan(markup.indexOf("Flowline 1"));
+  });
+
+  it("shows revisits muted, without XP", () => {
+    const markup = RideCollectionSection(replayWith({
+      collectibles: [pass],
+      events: [{ sourceId: "col-pigeonnier", activityTimestamp: 4_000, value: 0, repeat: true }]
+    }));
+    expect(markup).toContain("Revisited");
+    expect(markup).toContain("is-revisit");
+    expect(markup).toContain("/assets/collectible-mountain-pass-muted.svg");
+    expect(markup).not.toContain("XP</strong>");
+  });
+
+  it("shows the first three Flowlines compactly and the rest behind Show all", () => {
+    const markup = RideCollectionSection(replayWith({
+      fartlekCompletions: [1, 2, 3, 4, 5].map((index) => flowline(index, index === 2 ? { hiddenFound: true } : {}))
+    }));
+    expect(markup).toContain("3.0 km \u00b7 10:00 \u00b7 18.0 km/h");
+    expect(markup.match(/data-flowline-extra hidden/g)).toHaveLength(2);
+    expect(markup).toContain("Show all 5");
+    expect(markup).toContain("data-flowline-hidden-found");
     expect(markup).toContain('class="fartlek-swatch is-unvisited"');
-    expect(markup).not.toContain("max ");
-    expect(markup).not.toContain("New Flowline discovered");
   });
 
-  it("labels completions of Flowlines the player had not revealed yet", () => {
-    const markup = FartlekCompletionsSection([{
-      fartlekId: "fartlek-1",
-      fartlekName: "Harbour Straight",
-      completedAtTimestampMs: 2_000,
-      fartlekLengthMSnapshot: 3_000,
-      elapsedTimeS: 600,
-      averageSpeedMps: 5,
-      hiddenFound: true
-    }]);
-    expect(markup).toContain("New Flowline discovered");
-  });
-
-  it("keeps each flowline swatch grey until the collection timestamp, then marks it completed", () => {
-    const completion = { completedAtTimestampMs: 2_000 };
-    expect(flowlineStateAt(completion, 1_999)).toBe("unvisited");
-    expect(flowlineStateAt(completion, 2_000)).toBe("completed");
-    expect(flowlineStateAt(completion, 3_000)).toBe("completed");
-  });
-
-  it("treats completions without a timestamp as already completed", () => {
-    expect(flowlineStateAt({}, 0)).toBe("completed");
-  });
-
-  it("includes an optional max speed when present", () => {
-    const markup = FartlekCompletionsSection([{
-      fartlekId: "fartlek-1",
-      fartlekName: "Harbour Straight",
-      fartlekLengthMSnapshot: 3_000,
-      elapsedTimeS: 600,
-      averageSpeedMps: 5,
-      maxSpeedMps: 7.5,
-      traversalDirection: "a_to_b",
-      fartlekGeometryVersionSnapshot: 1
-    }]);
-    expect(markup).toContain("max 27.0 km/h");
+  it("needs no Show all for three Flowlines or fewer", () => {
+    const markup = RideCollectionSection(replayWith({ fartlekCompletions: [flowline(1), flowline(2), flowline(3)] }));
+    expect(markup).not.toContain("data-flowlines-more");
+    expect(markup).not.toContain("data-flowline-extra");
   });
 });
 
-describe("replayPanelRows / rowStateAt", () => {
-  it("still builds collectible and near-miss rows unaffected by Fartlek completions", () => {
-    const replay = {
-      activity: { route: [{ latitude: 50, longitude: 8, timestampMs: 0 }] },
-      activityResult: {
-        collectibles: [{ id: "c1", name: "Coin" }],
-        events: [{ sourceId: "c1", collectible: { name: "Coin" }, activityTimestamp: 10 }],
-        nearMisses: [],
-        fartlekCompletions: []
-      }
-    };
-    const rows = replayPanelRows(replay);
-    expect(rows).toHaveLength(1);
-    expect(rowStateAt(rows[0], 20)).toBe("completed");
-    expect(rowStateAt(rows[0], 0)).toBe("unvisited");
+describe("rideCollectibleRows / rowStateAt", () => {
+  it("joins events to their collectibles in collection order", () => {
+    const rows = rideCollectibleRows(replayWith({
+      collectibles: [pass],
+      events: [{ sourceId: "col-pigeonnier", activityTimestamp: 4_000, value: 100 }]
+    }).activityResult);
+    expect(rows).toEqual([expect.objectContaining({
+      name: "Col du Pigeonnier",
+      categoryLabel: "Mountain pass",
+      reachMs: 4_000,
+      xp: 100,
+      repeat: false
+    })]);
+    expect(rowStateAt(rows[0], 3_999)).toBe("ahead");
+    expect(rowStateAt(rows[0], 4_000)).toBe("collected");
   });
 
-  it("exposes closestApproachTimestamp unchanged", () => {
-    const route = [{ latitude: 50, longitude: 8, timestampMs: 0 }, { latitude: 50.001, longitude: 8.001, timestampMs: 1000 }];
-    const timestamp = closestApproachTimestamp(route, { latitude: 50.001, longitude: 8.001 });
-    expect(timestamp).toBe(1000);
+  it("keeps each flowline swatch grey until its completion timestamp, then marks it completed", () => {
+    const completion = { completedAtTimestampMs: 2_000 };
+    expect(flowlineStateAt(completion, 1_999)).toBe("unvisited");
+    expect(flowlineStateAt(completion, 2_000)).toBe("completed");
+    expect(flowlineStateAt({}, 0)).toBe("completed");
+  });
+});
+
+describe("ReplayResultBar", () => {
+  const outcome = {
+    progression: {
+      previousTotalXp: 0,
+      levels: [
+        { level: 1, totalXpRequired: 0, skillPointsAwarded: 0 },
+        { level: 2, totalXpRequired: 100, skillPointsAwarded: 1 },
+        { level: 3, totalXpRequired: 300, skillPointsAwarded: 1 }
+      ],
+      newLevel: 2,
+      previousLevel: 1,
+      levelsGained: 1,
+      skillPointsEarned: 1,
+      unspentSkillPoints: 1
+    },
+    xp: { total: 1_075, collectibles: 200, flowlines: 0, distance: 0, quests: 0 },
+    collectibles: { newCount: 2, revisitCount: 0 },
+    flowlines: { completedCount: 11 },
+    unlockableNodes: [],
+    quests: []
+  };
+
+  it("shows XP, level change, Skill Point chip, one facts line and the actions", () => {
+    const markup = ReplayResultBar({ distanceMeters: 137_200, replay: { outcome } }, undefined, { hasCollection: true });
+    expect(markup).toContain('data-activity-xp="1075"');
+    expect(markup).toContain("+1,075 XP");
+    expect(markup).toContain('Level 1 \u2192 <b class="level-up-to">');
+    expect(markup).toContain("+1 Skill Point");
+    expect(markup).toContain("data-outcome-open-atlas");
+    expect(markup).toContain("2 collectibles \u00b7 11 Flowlines \u00b7 137 km");
+    expect(markup).toContain("data-replay-see-collection");
+    expect(markup).toContain("data-replay-end-close");
+    expect(markup).not.toContain("XP EARNED");
+  });
+
+  it("leaves out the collection link when there is nothing to list, and falls back to current progress", () => {
+    const markup = ReplayResultBar({ xpEarned: 25, collectedCount: 0, replay: {} }, { level: 3, progressToNextLevel: 0.5 });
+    expect(markup).toContain("+25 XP");
+    expect(markup).toContain("Level 3");
+    expect(markup).not.toContain("data-replay-see-collection");
+    expect(markup).not.toContain("data-skill-point-earned");
+  });
+
+  it("builds the facts line from what the ride has", () => {
+    expect(resultFactsLine({ collected: 1, revisits: 2, flowlines: 1, distanceMeters: 8_400 })).toBe("1 collectible \u00b7 2 revisited \u00b7 1 Flowline \u00b7 8.4 km");
+    expect(resultFactsLine({})).toBe("");
   });
 });
 
@@ -230,27 +291,22 @@ vi.mock("./activity-replay-map.js", () => ({
   mountReplayStill: () => new Promise(() => {})
 }));
 
-describe("mountReplayTab panel", () => {
+describe("mountReplayTab", () => {
   const fakeMountPoint = () => {
     const elements = {
       ".activity-replay-play": { classList: { toggle() {}, add() {}, remove() {} }, setAttribute() {}, addEventListener() {}, removeAttribute() {} },
-      "[data-replay-map]": {},
-      "[data-replay-panel]": { hidden: false, remove() { delete elements["[data-replay-panel]"]; }, querySelector: () => null },
-      "[data-replay-panel-reopen]": { hidden: true, remove() { delete elements["[data-replay-panel-reopen]"]; }, addEventListener() {} }
+      "[data-replay-map]": {}
     };
     return { elements, querySelector: (selector) => elements[selector] ?? null, querySelectorAll: () => [] };
   };
   const emptyReplay = { activity: { route: [] }, activityResult: { collectibles: [], events: [], nearMisses: [], fartlekCompletions: [], totalPoints: 0 } };
 
-  it("removes the panel and reopen button when there is nothing to list", () => {
+  it("mounts without a result bar or collection section", () => {
     vi.stubGlobal("window", { matchMedia: () => ({ matches: true }), addEventListener() {}, requestAnimationFrame() {}, setTimeout() {} });
-    const mountPoint = fakeMountPoint();
     try {
-      mountReplayTab(mountPoint, emptyReplay, undefined, {});
+      expect(typeof mountReplayTab(fakeMountPoint(), emptyReplay, undefined, {})).toBe("function");
     } finally {
       vi.unstubAllGlobals();
     }
-    expect(mountPoint.elements["[data-replay-panel]"]).toBeUndefined();
-    expect(mountPoint.elements["[data-replay-panel-reopen]"]).toBeUndefined();
   });
 });

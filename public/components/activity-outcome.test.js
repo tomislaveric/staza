@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ActivityOutcome, levelStateAt } from "./activity-outcome.js";
+import { levelStateAt } from "./activity-outcome.js";
 import { ActivityProgress } from "./activity-progress.js";
 import { replayRewardItems } from "./replay-tab.js";
 import { CollectibleCard } from "./collected-list.js";
@@ -33,18 +33,6 @@ describe("activity outcome", () => {
   it("derives level state from the frozen level table so replay can level up mid-animation", () => {
     expect(levelStateAt(outcome(), 0)).toMatchObject({ level: 4, currentLevelXp: 300, nextLevelXp: 400 });
     expect(levelStateAt(outcome(), 480)).toMatchObject({ level: 5, currentLevelXp: 380, nextLevelXp: 500 });
-  });
-
-  it("renders only quest results in the outcome card", () => {
-    const html = ActivityOutcome(outcome());
-    expect(html).toContain('data-outcome-quest="completed"');
-    expect(html).toContain('data-outcome-quest="failed"');
-    expect(html).toContain('data-outcome-quest="progressed"');
-    expect(html).toContain("Exploration progressed: ");
-    expect(html).toContain("12 / 30 km");
-    expect(html).not.toContain("Now unlockable");
-    expect(ActivityOutcome(outcome({ quests: [] }))).toBe("");
-    expect(ActivityOutcome(undefined)).toBe("");
   });
 
   it("merges level-up, facts and the Skill Tree CTA into the XP card", () => {

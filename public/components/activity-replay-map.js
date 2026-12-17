@@ -409,6 +409,8 @@ export const mountReplayMap = async ({
     },
     /** Playback progress (0..1) at an activity timestamp, for placing things on a timeline. */
     progressAt: (timestampMs) => pacing.progressAt(timestampMs),
+    /** Wall-clock length of the whole replay, in seconds. */
+    playbackSeconds: duration / REPLAY_PLAYBACK_RATE,
     stops,
     fitRoute,
     destroy: () => {

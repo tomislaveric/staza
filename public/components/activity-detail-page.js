@@ -1,6 +1,5 @@
 import { ActivityProgress } from "./activity-progress.js";
-import { ActivityOutcome } from "./activity-outcome.js";
-import { ReplayTab, mountReplayTab } from "./replay-tab.js";
+import { ReplayResultBar, ReplayTab, RideCollectionSection, mountReplayTab } from "./replay-tab.js";
 import { ActivityStats, ActivitySummary } from "./activity-summary.js";
 import { ActivityTabs } from "./activity-tabs.js";
 import { VideoTab, mountVideoTab } from "./video-tab.js";
@@ -42,11 +41,18 @@ export const nearMissInputs = (activity) => {
 
 const ReplayUnavailable = () => '<p class="activity-detail-state" role="status">Replay data is unavailable for this legacy activity.</p>';
 
+/** The replay map with its result bar, then "On this ride" (collectibles and Flowlines) under it. */
+const ReplayLayout = (activity, progress, replay) => {
+  const hasCollection = (replay.activityResult.events ?? []).length > 0
+    || (replay.activityResult.fartlekCompletions ?? []).length > 0;
+  return ReplayTab({ resultBar: ReplayResultBar(activity, progress, { hasCollection }) }) + RideCollectionSection(replay);
+};
+
 export const ActivityDetailPage = (activity, progress, selectedTab = "replay") => {
   const replay = replayInputs(activity);
   const tabContent = selectedTab === "video"
     ? VideoTab(activity)
-    : (replay ? ReplayTab({ endCard: ActivityProgress(activity, progress) }) : ReplayUnavailable());
+    : (replay ? ReplayLayout(activity, progress, replay) : ReplayUnavailable());
   const inlineStats = selectedTab === "video" || !replay ? ActivityStats(activity) : "";
   const replayLayout = selectedTab === "replay" && Boolean(replay);
   return `
@@ -59,7 +65,6 @@ export const ActivityDetailPage = (activity, progress, selectedTab = "replay") =
       ${ActivityTabs(activity, selectedTab)}
       ${inlineStats}
       <div class="activity-detail-tab-content">${tabContent}</div>
-      ${ActivityOutcome(activity.replay?.outcome)}
     </section>
   `;
 };

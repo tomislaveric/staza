@@ -168,7 +168,7 @@ test.describe("World map", () => {
 });
 
 test.describe("Activity replay map", () => {
-  test("keeps zoom controls clear of the Collectibles button", async ({ page }) => {
+  test("keeps zoom controls clear and lists the ride's collection under the map", async ({ page }) => {
     test.skip(!activityId, "The e2e user has no activities.");
     await openApp(page, `/activities/${encodeURIComponent(activityId!)}`);
     await page.locator(".activity-tabs").waitFor();
@@ -176,12 +176,16 @@ test.describe("Activity replay map", () => {
     test.skip(await replay.count() === 0, "The activity has no replay.");
     const zoomIn = replay.getByRole("button", { name: "Zoom in", exact: true });
     await expect(zoomIn).toBeVisible({ timeout: 15_000 });
-    // Starting playback collapses the collectibles panel into the top-right Report button.
-    await replay.getByRole("button", { name: "Play replay" }).click();
-    const reopen = replay.getByRole("button", { name: "Show activity report" });
-    await expect(reopen).toBeVisible();
-    expect(await boxesOverlap(zoomIn, reopen)).toBe(false);
     expect(await isUnobstructed(zoomIn)).toBe(true);
+    // "On this ride" sits under the map, not over it.
+    const collection = page.locator("[data-ride-collection]");
+    await expect(collection).toHaveCount(1);
+    expect(await boxesOverlap(collection, replay)).toBe(false);
+    // Jumping to the end docks the result bar inside the map, clear of the play button.
+    await replay.getByRole("slider", { name: "Replay position" }).press("End");
+    const result = replay.getByRole("group", { name: "Ride result" });
+    await expect(result).toBeVisible();
+    expect(await boxesOverlap(result, replay.getByRole("button", { name: /replay/i }))).toBe(false);
   });
 });
 

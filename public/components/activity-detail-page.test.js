@@ -50,14 +50,15 @@ describe("Activity detail data transformation", () => {
     expect(page).toContain('class="activity-tabs" role="tablist" aria-label="Activity detail sections" hidden');
     expect(page).not.toContain('data-activity-tab="collected"');
     expect(page).not.toContain('data-activity-tab="near-misses"');
-    expect(page).toContain("data-replay-panel");
+    expect(page).not.toContain("data-replay-panel");
+    expect(page).toContain("data-ride-collection");
     expect(page).toContain('data-activity-xp="25"');
-    expect(page).toContain("data-replay-reward");
-    expect(page.match(/data-replay-reward"/g) ?? page.match(/data-replay-reward/g)).toHaveLength(1);
+    expect(page).toContain("+25 XP");
+    expect(page).not.toContain("activity-progress-card");
     expect(page).toContain('class="activity-detail-page has-replay-layout"');
   });
 
-  it("places quest results after the replay content", () => {
+  it("shows quest results only as the chip in the result bar", () => {
     const outcome = {
       progression: {
         previousTotalXp: 0,
@@ -78,7 +79,10 @@ describe("Activity detail data transformation", () => {
       id: "activity-1", distanceMeters: 1_000, durationSeconds: 600, xpEarned: 0, collectedCount: 0,
       replay: { ...replay(), outcome }
     }, { level: 1, currentLevelXp: 0, nextLevelXp: 100, progressToNextLevel: 0 }, "replay");
-    expect(page.indexOf('class="activity-detail-tab-content"')).toBeLessThan(page.indexOf("data-activity-outcome"));
+    expect(page).not.toContain("data-activity-outcome");
+    expect(page).not.toContain("Quest completed: ");
+    expect(page).toContain("data-quest-completed");
+    expect(page.indexOf("data-replay-map")).toBeLessThan(page.indexOf("data-ride-collection"));
   });
 
   it("shows the fixed sport as an icon before the title", () => {
@@ -100,6 +104,8 @@ describe("Activity detail data transformation", () => {
     expect(page).toContain("NO VIDEO ATTACHED");
     expect(page).toContain("ATTACH VIDEO");
     expect(page).toContain('data-upload-dropzone');
+    expect(page).toContain("activity-progress-card");
+    expect(page).not.toContain("data-ride-collection");
     expect(page).toContain('name="video"');
   });
 

@@ -399,15 +399,6 @@
 .quest-collectible-name { flex: 1; font-family: var(--font-display); font-size: 13px; }
 .quest-collectible-state { font-family: var(--font-display); font-size: 9px; letter-spacing: .1em; opacity: .7; text-transform: uppercase; }
 
-/* Fartlek completions inside the Activity Detail REPLAY panel, alongside Collected/Near Misses. */
-.activity-replay-fartleks { border-top: 1px solid var(--border-faint); margin-top: 10px; padding-top: 10px; }
-.activity-replay-fartleks h3 { color: var(--text-muted); font-family: var(--font-display); font-size: 10px; letter-spacing: .2em; margin: 0 0 6px; text-transform: uppercase; }
-.activity-replay-fartleks ul { display: grid; gap: 6px; list-style: none; margin: 0; padding: 0; }
-.activity-replay-fartlek { color: var(--text-primary); display: grid; gap: 2px; }
-.activity-replay-fartlek-main { align-items: center; display: flex; gap: 8px; }
-.activity-replay-fartlek-main .fartlek-swatch { width: 12px; }
-.activity-replay-fartlek-name { font-family: var(--font-display); font-size: 13px; }
-.activity-replay-fartlek-stats { color: var(--text-muted); display: flex; flex-wrap: wrap; font-family: var(--font-mono); font-size: 11px; gap: 8px; }
 /* Viewport-scoped stats sit directly under the map so they read as map context. */
 .world-stats {
   align-items: center;
@@ -429,7 +420,6 @@
 .world-stats i { color: var(--text-subtle); font-family: var(--font-body); font-size: 16px; font-style: normal; }
 .world-stats strong { font-weight: 600; }
 .world-stats-truncated { color: var(--text-subtle); font-size: 12px; }
-.activity-replay-fartlek-found { color: var(--accent-yellow); font-family: var(--font-display); font-size: 10px; letter-spacing: .1em; text-transform: uppercase; }
 
 .quest-list { padding-top: 16px; }
 .quest-list h2 { color: var(--text-primary); font-family: var(--font-display); font-size: 18px; margin: 0 0 12px; }

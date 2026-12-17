@@ -33,8 +33,9 @@ describe("mobile app navigation", () => {
     expect(appShellCss).toMatch(/grid-template-columns:\s*repeat\(5, minmax\(0, 1fr\)\)/);
   });
 
-  it("keeps the replay collection panel over the map on mobile", () => {
+  it("docks the replay controls and result bar inside the map on mobile", () => {
     expect(appShellCss).toMatch(/\.activity-replay-map\s*\{[^}]*height:\s*auto/s);
-    expect(appShellCss).not.toMatch(/\.activity-replay-panel\s*\{[^}]*position:\s*static/s);
+    expect(appShellCss).toMatch(/\.replay-dock\s*\{[^}]*position:\s*absolute/s);
+    expect(appShellCss).not.toMatch(/\.activity-replay-panel/);
   });
 });

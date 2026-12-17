@@ -1,23 +1,24 @@
 import { mountReplayMap, mountReplayStill } from "./activity-replay-map.js";
-import { CollectionPanel, collectionStateLabel } from "./shared/collection-panel.js";
 import { escapeHtml } from "./collected-list.js";
 import { formatDistance, formatElapsed, formatSpeed } from "./world/route-format.js";
 import { getAppLocale } from "../app-locales.js";
 import { replayWallSeconds } from "../replay.js";
 import { levelStateAt } from "./activity-outcome.js";
-import { activityDistanceLabel, activityDurationLabel } from "./activity-summary.js";
+import { collectibleMoments } from "../replay-moment.js";
+import { momentIconUrl } from "./replay-moment-overlay.js";
+import { collectibleCategoryLabel, formatCollectibleDistance } from "./world/collectible-detail.js";
 import { hudDistanceLabel, routeDistanceAt, timelineMarks } from "../replay-hud.js";
 
 const REWARD_WINDOW_MS = 1_500;
-const REWARD_EXIT_MS = 160;
 const XP_ANIMATION_MS = 420;
 
 /**
  * Ride Detail replay: the shared Staza map with an activity route, position and collection.
  * While it plays, a small HUD on the map carries the live numbers (XP, level, distance, time of
- * day) and a timeline; when it ends, the activity's result card (`endCard`) appears over the map.
+ * day) and a timeline; when it ends, a slim result bar (`resultBar`, see `ReplayResultBar`) docks
+ * at the bottom of the map, under the finished route.
  */
-export const ReplayTab = ({ endCard = "" } = {}) => `
+export const ReplayTab = ({ resultBar = "" } = {}) => `
   <section class="activity-replay activity-replay-map is-replaying" aria-label="Animated route replay">
     <div class="activity-replay-map-canvas staza-map" data-replay-map></div>
     <div class="replay-hud" aria-hidden="true">
@@ -31,21 +32,18 @@ export const ReplayTab = ({ endCard = "" } = {}) => `
         <small data-hud-time></small>
       </div>
     </div>
-    <div class="replay-timeline" data-replay-timeline role="slider" tabindex="0" aria-label="Replay position" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
-      <span class="replay-timeline-track"><span class="replay-timeline-fill" data-timeline-fill></span></span>
-      <span class="replay-timeline-marks" data-timeline-marks></span>
-    </div>
-    ${endCard ? `<div class="replay-end" data-replay-end>
-      <div class="replay-end-card">
-        <button class="replay-end-close" type="button" data-replay-end-close aria-label="Close result">\u00d7</button>
-        ${endCard}
+    <div class="replay-dock" data-replay-dock>
+      ${resultBar}
+      <div class="replay-controls">
+        <button class="activity-replay-play" type="button" aria-label="Play replay" aria-pressed="false" disabled>
+          <img src="/assets/activity-detail-play.svg" width="16" height="16" alt="">
+        </button>
+        <div class="replay-timeline" data-replay-timeline role="slider" tabindex="0" aria-label="Replay position" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+          <span class="replay-timeline-track"><span class="replay-timeline-fill" data-timeline-fill></span></span>
+          <span class="replay-timeline-marks" data-timeline-marks></span>
+        </div>
       </div>
-    </div>` : ""}
-    <div class="activity-replay-panel" data-replay-panel hidden></div>
-    <button class="activity-replay-panel-reopen" type="button" data-replay-panel-reopen hidden aria-label="Show collectibles">COLLECTIBLES</button>
-    <button class="activity-replay-play" type="button" aria-label="Play replay" aria-pressed="false" disabled>
-      <img src="/assets/activity-detail-play.svg" width="16" height="16" alt="">
-    </button>
+    </div>
   </section>
 `;
 
@@ -66,64 +64,162 @@ export const mountReplayStillCard = (host, replay, basemap) => {
   return () => mounted.then((instance) => instance?.destroy?.()).catch(() => {});
 };
 
-const metersBetween = (left, right) => {
-  const radians = Math.PI / 180;
-  const latitudeDelta = (right.latitude - left.latitude) * radians;
-  const longitudeDelta = (right.longitude - left.longitude) * radians;
-  const a = Math.sin(latitudeDelta / 2) ** 2
-    + Math.cos(left.latitude * radians) * Math.cos(right.latitude * radians) * Math.sin(longitudeDelta / 2) ** 2;
-  return 6_371_000 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-};
+const plural = (count, word, formatNumber) => `${formatNumber(count)} ${word}${count === 1 ? "" : "s"}`;
 
-/** The activity timestamp of the route point that passes closest to a collectible. */
-export const closestApproachTimestamp = (route, collectible) => {
-  let best;
-  let bestDistance = Infinity;
-  for (const point of route ?? []) {
-    const distance = metersBetween(point, collectible);
-    if (distance < bestDistance) {
-      bestDistance = distance;
-      best = point;
-    }
-  }
-  return best?.timestampMs;
+/** "2 collectibles · 1 revisited · 11 Flowlines · 137 km": the one quiet facts line of the result bar. */
+export const resultFactsLine = ({ collected = 0, revisits = 0, flowlines = 0, distanceMeters }, locale = "en") => {
+  const formatNumber = (value) => new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }).format(value);
+  return [
+    collected > 0 ? plural(collected, "collectible", formatNumber) : "",
+    revisits > 0 ? `${formatNumber(revisits)} revisited` : "",
+    flowlines > 0 ? plural(flowlines, "Flowline", formatNumber) : "",
+    Number.isFinite(distanceMeters) && distanceMeters > 0 ? formatCollectibleDistance(distanceMeters, locale) : ""
+  ].filter(Boolean).join(" \u00b7 ");
 };
 
 /**
- * The overlay rows for a replay: collected collectibles first (flipping to `completed` when the
- * replay reaches their collection time), then near misses (flipping to `nearby-miss` at their
- * closest-approach time, derived client-side from the route geometry and collectible position).
+ * The replay's result, docked at the bottom of the map once the replay ends: "+1,075 XP", the
+ * level line with a thin bar, the Skill Point / quest chips, one facts line, and the actions.
+ * Older activities without a frozen outcome fall back to the current progress for the level.
  */
-export const replayPanelRows = (replay) => {
-  const { activity, activityResult } = replay;
-  const collectiblesById = new Map((activityResult.collectibles ?? []).map((collectible) => [collectible.id, collectible]));
-  const collected = (activityResult.events ?? []).map((event) => ({
-    id: event.sourceId,
-    name: event.collectible?.name || event.sourceId,
-    kind: "collectible",
-    reachMs: event.activityTimestamp
-  }));
-  const nearMisses = (activityResult.nearMisses ?? []).map((nearMiss) => {
-    const collectible = collectiblesById.get(nearMiss.collectibleId);
-    return {
-      id: nearMiss.collectibleId,
-      name: nearMiss.name,
-      kind: "near-miss",
-      reachMs: collectible ? closestApproachTimestamp(activity.route, collectible) : undefined
-    };
-  });
-  return [...collected, ...nearMisses];
+export const ReplayResultBar = (activity, progress, { hasCollection = false } = {}) => {
+  const locale = getAppLocale();
+  const formatNumber = (value) => new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }).format(value);
+  const outcome = activity.replay?.outcome;
+  const state = outcome ? levelStateAt(outcome, outcome.xp.total) : progress;
+  const earnedXp = outcome ? outcome.xp.total : (activity.xpEarned ?? 0);
+  const levelUp = outcome && outcome.progression.levelsGained > 0;
+  const levelText = levelUp
+    ? `Level ${formatNumber(outcome.progression.previousLevel)} \u2192 <b class="level-up-to">${formatNumber(state.level)}</b>`
+    : `Level ${formatNumber(state?.level ?? 1)}`;
+  const percent = Math.max(0, Math.min(100, (state?.progressToNextLevel ?? 0) * 100));
+  const skillPoints = outcome?.progression.skillPointsEarned ?? 0;
+  const questsCompleted = (outcome?.quests ?? []).filter((quest) => quest.result === "completed").length;
+  const facts = resultFactsLine({
+    collected: outcome ? outcome.collectibles.newCount : (activity.collectedCount ?? 0),
+    revisits: outcome ? outcome.collectibles.revisitCount : (activity.revisitCount ?? 0),
+    flowlines: outcome ? outcome.flowlines.completedCount : (activity.replay?.activityResult?.fartlekCompletions ?? []).length,
+    distanceMeters: activity.distanceMeters
+  }, locale);
+  return `
+    <div class="replay-result" data-replay-end role="group" aria-label="Ride result">
+      <div class="replay-result-main">
+        <strong class="replay-result-xp" data-result-xp data-activity-xp="${earnedXp}">+${formatNumber(earnedXp)} XP</strong>
+        <div class="replay-result-level">
+          <span data-level-label>${levelText}</span>
+          <span class="replay-result-track" aria-hidden="true"><span data-level-fill style="width: ${percent}%"></span></span>
+        </div>
+        ${skillPoints > 0 ? `<button type="button" class="replay-result-chip" data-outcome-open-atlas data-skill-point-earned><span>+${plural(skillPoints, "Skill Point", formatNumber)}</span></button>` : ""}
+        ${questsCompleted > 0 ? `<button type="button" class="replay-result-chip is-quest" data-outcome-open-progress data-quest-completed><span>${questsCompleted === 1 ? "Quest completed" : `${formatNumber(questsCompleted)} quests completed`}</span></button>` : ""}
+      </div>
+      <div class="replay-result-foot">
+        ${facts ? `<p class="replay-result-facts">${facts}</p>` : ""}
+        ${hasCollection ? '<button type="button" class="replay-result-link" data-replay-see-collection>See what you collected \u2193</button>' : ""}
+      </div>
+      <button class="replay-result-close" type="button" data-replay-end-close aria-label="Close result">\u00d7</button>
+    </div>
+  `;
 };
 
+/**
+ * The collectible rows of "On this ride", in collection order: name, category, elevation, the
+ * Wikidata description, XP (revisits earn none), and when the replay reaches them.
+ */
+export const rideCollectibleRows = (activityResult, { locale = "en" } = {}) =>
+  collectibleMoments(activityResult, { locale }).map((moment) => ({
+    id: moment.id,
+    reachMs: moment.timestampMs,
+    name: moment.name,
+    category: moment.category,
+    categoryLabel: collectibleCategoryLabel({ primaryCategory: moment.category }),
+    elevationMeters: moment.elevationMeters,
+    description: moment.description,
+    xp: moment.repeat ? 0 : moment.xp,
+    repeat: moment.repeat
+  }));
+
+/** A row is "ahead" until the replay reaches it, then "collected" (or "revisited"). */
 export const rowStateAt = (row, timestampMs) => {
-  if (row.reachMs === undefined || timestampMs < row.reachMs) return "unvisited";
-  return row.kind === "collectible" ? "completed" : "nearby-miss";
+  if (row.reachMs === undefined || timestampMs < row.reachMs) return "ahead";
+  return row.repeat ? "revisited" : "collected";
 };
 
 export const flowlineStateAt = (completion, timestampMs) =>
   completion.completedAtTimestampMs === undefined || timestampMs >= completion.completedAtTimestampMs
     ? "completed"
     : "unvisited";
+
+/** Wall-clock playback seconds a row tap lands before its moment, so the approach is seen. */
+export const MOMENT_LEAD_SECONDS = 3.5;
+
+/** Playback progress for a row tap: a few seconds of playback before the moment, never before 0. */
+export const momentSeekProgress = (momentProgress, playbackSeconds, leadSeconds = MOMENT_LEAD_SECONDS) => {
+  if (!Number.isFinite(momentProgress)) return 0;
+  const lead = Number.isFinite(playbackSeconds) && playbackSeconds > 0 ? leadSeconds / playbackSeconds : 0;
+  return Math.max(0, Math.min(1, momentProgress - lead));
+};
+
+export const FLOWLINES_SHOWN = 3;
+
+const CollectibleRow = (row, index, formatNumber) => {
+  const elevation = Number.isFinite(row.elevationMeters) ? ` \u00b7 ${formatNumber(Math.round(row.elevationMeters))} m` : "";
+  return `
+    <li>
+      <button type="button" class="ride-collectible${row.repeat ? " is-revisit" : ""}" data-ride-collectible="${index}" data-reach-ms="${row.reachMs}">
+        <img class="ride-collectible-icon" src="${escapeHtml(momentIconUrl(row.category, !row.repeat))}" width="36" height="36" alt="">
+        <span class="ride-collectible-copy">
+          <strong class="ride-collectible-name" data-user-content>${escapeHtml(row.name)}</strong>
+          <small class="ride-collectible-meta"><span>${escapeHtml(row.categoryLabel)}</span>${elevation}</small>
+          ${row.description ? `<small class="ride-collectible-description" data-user-content>${escapeHtml(row.description)}</small>` : ""}
+        </span>
+        <span class="ride-collectible-reward">
+          ${row.repeat ? "<small>Revisited</small>" : `<strong>+${formatNumber(row.xp)} XP</strong><small data-ride-state>Collected</small>`}
+        </span>
+      </button>
+    </li>
+  `;
+};
+
+const FlowlineRow = (completion, index) => `
+  <li class="ride-flowline" data-flowline-row="${escapeHtml(completion.fartlekId)}"${index >= FLOWLINES_SHOWN ? " data-flowline-extra hidden" : ""}>
+    <b class="fartlek-swatch is-unvisited" aria-hidden="true"></b>
+    <span class="ride-flowline-name" data-user-content>${escapeHtml(completion.fartlekName || completion.fartlekId)}</span>
+    ${completion.hiddenFound ? '<small class="ride-flowline-found" data-flowline-hidden-found>New</small>' : ""}
+    <small class="ride-flowline-stats">${[
+      formatDistance(completion.fartlekLengthMSnapshot),
+      formatElapsed(completion.elapsedTimeS),
+      formatSpeed(completion.averageSpeedMps)
+    ].map((value) => escapeHtml(value)).join(" \u00b7 ")}</small>
+  </li>
+`;
+
+/**
+ * "On this ride", under the replay map: the collectibles first (tap to jump the replay to that
+ * moment), then the completed Flowlines, compact, the first few with "Show all". One muted line
+ * when the ride has neither.
+ */
+export const RideCollectionSection = (replay) => {
+  const locale = getAppLocale();
+  const formatNumber = (value) => new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }).format(value);
+  const rows = rideCollectibleRows(replay.activityResult, { locale });
+  const flowlines = replay.activityResult.fartlekCompletions ?? [];
+  if (rows.length === 0 && flowlines.length === 0) {
+    return '<section class="ride-collection is-empty" data-ride-collection aria-label="On this ride"><p class="ride-collection-empty">No collectibles or Flowlines on this ride.</p></section>';
+  }
+  return `
+    <section class="ride-collection" data-ride-collection aria-labelledby="ride-collection-title">
+      <h2 class="ride-collection-title" id="ride-collection-title">On this ride</h2>
+      ${rows.length > 0 ? `<ul class="ride-collectibles" aria-label="Collectibles">${rows.map((row, index) => CollectibleRow(row, index, formatNumber)).join("")}</ul>` : ""}
+      ${flowlines.length > 0 ? `
+        <div class="ride-flowlines">
+          <h3 class="ride-flowlines-title">Flowlines <span>${formatNumber(flowlines.length)}</span></h3>
+          <ul aria-label="Completed Flowlines">${flowlines.map(FlowlineRow).join("")}</ul>
+          ${flowlines.length > FLOWLINES_SHOWN ? `<button type="button" class="ride-flowlines-more" data-flowlines-more aria-expanded="false">Show all ${formatNumber(flowlines.length)}</button>` : ""}
+        </div>
+      ` : ""}
+    </section>
+  `;
+};
 
 const formatDistanceKm = (meters) => Number((meters / 1_000).toFixed(2));
 
@@ -230,120 +326,62 @@ export const replayRewardStateAt = (items, timestampMs, windowMs = REWARD_WINDOW
   };
 };
 
+const BASE_FIT_PADDING = 48;
+const DOCK_GAP = 16;
+
+/** Camera padding that keeps the route above the dock (controls and, at the end, the result bar). */
+export const dockFitPadding = (dockHeight) => ({
+  top: BASE_FIT_PADDING,
+  left: BASE_FIT_PADDING,
+  right: BASE_FIT_PADDING,
+  bottom: Math.max(BASE_FIT_PADDING, (Number.isFinite(dockHeight) ? dockHeight : 0) + DOCK_GAP)
+});
+
 /**
- * Completed Fartleks for this activity: name, length, elapsed time, average speed/pace, and
- * optional max speed. Rendered inside the existing REPLAY panel (no new tab, no map overlay),
- * per the Fartlek milestone's Activity Detail integration.
+ * Live updater for "On this ride": rows not yet reached are dimmed and light up when the replay
+ * collects them; Flowline dots turn gold when completed.
  */
-export const FartlekCompletionsSection = (fartlekCompletions = []) => {
-  if (fartlekCompletions.length === 0) return "";
-  return `
-    <div class="activity-replay-fartleks" aria-label="Completed Flowlines">
-      <h3>Flowlines completed</h3>
-      <ul>
-        ${fartlekCompletions.map((completion) => `
-          <li class="activity-replay-fartlek" data-flowline-row="${escapeHtml(completion.fartlekId)}" data-user-content>
-            <span class="activity-replay-fartlek-main">
-              <b class="fartlek-swatch is-unvisited" aria-hidden="true"></b>
-              <span class="activity-replay-fartlek-name">${escapeHtml(completion.fartlekName)}</span>
-              ${completion.hiddenFound ? '<small class="activity-replay-fartlek-found" data-flowline-hidden-found>New Flowline discovered</small>' : ""}
-            </span>
-            <span class="activity-replay-fartlek-stats">
-              <small>${escapeHtml(formatDistance(completion.fartlekLengthMSnapshot))}</small>
-              <small>${escapeHtml(formatElapsed(completion.elapsedTimeS))}</small>
-              <small>${escapeHtml(formatSpeed(completion.averageSpeedMps))}</small>
-              ${completion.maxSpeedMps !== undefined ? `<small>max ${escapeHtml(formatSpeed(completion.maxSpeedMps))}</small>` : ""}
-            </span>
-          </li>
-        `).join("")}
-      </ul>
-    </div>
-  `;
-};
-
-const mountReplayPanel = (host, replay, activity) => {
-  const rows = replayPanelRows(replay);
-  host.hidden = false;
-  host.innerHTML = CollectionPanel({
-    metaLeading: activity ? `<small class="replay-panel-stats"><strong>${escapeHtml(activityDistanceLabel(activity.distanceMeters))}</strong> \u00b7 ${escapeHtml(activityDurationLabel(activity.durationSeconds))}</small>` : "",
-    closable: true,
-    ariaLabel: "Replay collection",
-    emptyMessage: "No collectibles on this activity.",
-    rows: rows.map((row) => ({ id: row.id, name: row.name, state: "unvisited" })),
-    footer: FartlekCompletionsSection(replay.activityResult.fartlekCompletions)
-  });
-
-  const rowElements = [...host.querySelectorAll("[data-collection-row]")];
-  const flowlineCompletions = replay.activityResult.fartlekCompletions ?? [];
-  const flowlineCompletionsById = new Map(flowlineCompletions.map((completion) => [completion.fartlekId, completion]));
+const mountRideCollection = (host, replay) => {
+  if (!host) return () => {};
+  const rows = rideCollectibleRows(replay.activityResult);
+  const rowElements = [...host.querySelectorAll("[data-ride-collectible]")];
+  const completions = new Map((replay.activityResult.fartlekCompletions ?? []).map((completion) => [completion.fartlekId, completion]));
   const flowlineRows = [...host.querySelectorAll("[data-flowline-row]")];
-
+  const more = host.querySelector("[data-flowlines-more]");
+  more?.addEventListener("click", () => {
+    const expanded = more.getAttribute("aria-expanded") === "true";
+    host.querySelectorAll("[data-flowline-extra]").forEach((element) => { element.hidden = expanded; });
+    more.setAttribute("aria-expanded", String(!expanded));
+    more.textContent = expanded ? `Show all ${completions.size}` : "Show fewer";
+  });
   return (timestampMs) => {
-    rowElements.forEach((element, index) => {
-      const row = rows[index];
+    rowElements.forEach((element) => {
+      const row = rows[Number(element.dataset.rideCollectible)];
+      if (!row) return;
       const state = rowStateAt(row, timestampMs);
-      element.classList.toggle("is-found", state === "completed");
-      const swatch = element.querySelector(".collectible-swatch");
-      if (swatch) {
-        swatch.classList.toggle("is-visited", state === "completed");
-        swatch.classList.toggle("is-unvisited", state !== "completed");
-      }
-      const stateElement = element.querySelector(".quest-collectible-state");
-      if (stateElement) stateElement.textContent = collectionStateLabel(state);
+      element.classList.toggle("is-ahead", state === "ahead");
+      element.classList.toggle("is-collected", state !== "ahead");
     });
     flowlineRows.forEach((element) => {
-      const completion = flowlineCompletionsById.get(element.dataset.flowlineRow);
-      if (!completion) return;
-      const state = flowlineStateAt(completion, timestampMs);
+      const completion = completions.get(element.dataset.flowlineRow);
       const swatch = element.querySelector(".fartlek-swatch");
-      if (swatch) {
-        swatch.classList.toggle("is-completed", state === "completed");
-        swatch.classList.toggle("is-unvisited", state !== "completed");
-      }
+      if (!completion || !swatch) return;
+      const completed = flowlineStateAt(completion, timestampMs) === "completed";
+      swatch.classList.toggle("is-completed", completed);
+      swatch.classList.toggle("is-unvisited", !completed);
+      element.classList.toggle("is-ahead", !completed);
     });
-  };
-};
-
-const BASE_FIT_PADDING = 48;
-const PANEL_GAP = 16;
-const MIN_VISIBLE_ROUTE = 140;
-
-/**
- * Camera padding that reserves the strip occluded by the floating panel, so `fitBounds` keeps
- * the whole route inside the unobstructed area beside the panel instead of beneath it. Measured
- * from the live DOM rather than shifting any route coordinates.
- */
-export const panelFitPadding = (container, panelHost) => {
-  if (!panelHost || panelHost.hidden) return BASE_FIT_PADDING;
-  const mapRect = container.getBoundingClientRect();
-  const panelRect = panelHost.getBoundingClientRect();
-  if (!mapRect.width || !panelRect.width) return BASE_FIT_PADDING;
-  if (panelRect.top >= mapRect.bottom || panelRect.bottom <= mapRect.top) return BASE_FIT_PADDING;
-  const occluded = mapRect.right - panelRect.left + PANEL_GAP;
-  const maxRight = Math.max(BASE_FIT_PADDING, mapRect.width - BASE_FIT_PADDING - MIN_VISIBLE_ROUTE);
-  return {
-    top: BASE_FIT_PADDING,
-    bottom: BASE_FIT_PADDING,
-    left: BASE_FIT_PADDING,
-    right: Math.min(Math.max(occluded, BASE_FIT_PADDING), maxRight)
   };
 };
 
 export const mountReplayTab = (mountPoint, replay, basemap, activity) => {
   const button = mountPoint.querySelector(".activity-replay-play");
   const container = mountPoint.querySelector("[data-replay-map]");
-  const hasPanelContent = replayPanelRows(replay).length > 0 || (replay.activityResult.fartlekCompletions ?? []).length > 0;
-  if (!hasPanelContent) {
-    mountPoint.querySelector("[data-replay-panel]")?.remove();
-    mountPoint.querySelector("[data-replay-panel-reopen]")?.remove();
-  }
-  const panelHost = mountPoint.querySelector("[data-replay-panel]") ?? undefined;
-  const reopenButton = mountPoint.querySelector("[data-replay-panel-reopen]") ?? undefined;
-  const xpElement = mountPoint.querySelector(".activity-progress-earned");
-  const rewardHosts = [...mountPoint.querySelectorAll("[data-replay-reward]")];
+  const dock = mountPoint.querySelector("[data-replay-dock]");
+  const collectionHost = mountPoint.querySelector("[data-ride-collection]");
+  const xpElement = mountPoint.querySelector("[data-result-xp]");
   const persistedXp = Number(xpElement?.dataset.activityXp ?? replay.activityResult.totalPoints ?? 0);
   const rewards = replayRewardItems(replay, persistedXp);
-  const rewardWindowMs = replayRewardWindowMs(replay);
   const xpFormatter = new Intl.NumberFormat(getAppLocale(), { maximumFractionDigits: 0 });
   const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
   const section = mountPoint.querySelector(".activity-replay-map");
@@ -361,37 +399,39 @@ export const mountReplayTab = (mountPoint, replay, basemap, activity) => {
   const decimalFormatter = (value, digits) => new Intl.NumberFormat(getAppLocale(), { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(value);
   const timeFormatter = new Intl.DateTimeFormat(getAppLocale(), { hour: "2-digit", minute: "2-digit" });
   const activitySpan = Math.max(1, replay.activity.endedAt - replay.activity.startedAt);
-  // While replaying the HUD carries the live numbers; at the end the result card shows over the map.
+  let player;
+  // The route stays above the dock; at the end the dock also holds the result bar.
+  const refitRoute = (duration) => player?.fitRoute(dockFitPadding(dock?.getBoundingClientRect().height), { duration });
+  // While replaying the HUD carries the live numbers; at the end the result bar docks under the map.
   const setReplaying = (replaying) => {
     if (!section || section.classList.contains("is-replaying") === replaying) return;
     section.classList.toggle("is-replaying", replaying);
-    if (!replaying) endOverlay?.classList.remove("is-dismissed");
+    if (replaying) return;
+    endOverlay?.classList.remove("is-dismissed");
+    // The result bar now takes the bottom of the map: frame the finished route above it.
+    refitRoute(360);
   };
-  endOverlay?.querySelector("[data-replay-end-close]")?.addEventListener("click", () => endOverlay.classList.add("is-dismissed"));
+  endOverlay?.querySelector("[data-replay-end-close]")?.addEventListener("click", () => {
+    endOverlay.classList.add("is-dismissed");
+    refitRoute(360);
+  });
+  mountPoint.querySelector("[data-replay-see-collection]")?.addEventListener("click", () => {
+    collectionHost?.scrollIntoView?.({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
+  });
   const setPlayingUi = (isPlaying) => {
     button.classList.toggle("is-playing", isPlaying);
     button.setAttribute("aria-label", isPlaying ? "Pause replay" : "Play replay");
     button.setAttribute("aria-pressed", String(isPlaying));
   };
 
-  const updatePanel = panelHost ? mountReplayPanel(panelHost, replay, activity) : () => {};
+  const updateCollection = mountRideCollection(collectionHost, replay);
   let visibleXp = persistedXp;
   let xpTarget = persistedXp;
   let xpFrame;
-  let rewardEnterFrame;
-  let rewardTimer;
-  let displayedRewardId;
-  let pendingReward;
-  let rewardIsExiting = false;
   let previousProgress;
   const levelElements = {
     label: mountPoint.querySelector("[data-level-label]"),
-    xp: mountPoint.querySelector("[data-level-xp]"),
-    next: mountPoint.querySelector("[data-level-next]"),
     fill: mountPoint.querySelector("[data-level-fill]"),
-    caption: mountPoint.querySelector("[data-level-caption]"),
-    distance: mountPoint.querySelector("[data-replay-distance]"),
-    feed: mountPoint.querySelector("[data-progress-feed]"),
     skillPoint: mountPoint.querySelector("[data-skill-point-earned]"),
     quest: mountPoint.querySelector("[data-quest-completed]")
   };
@@ -401,7 +441,6 @@ export const mountReplayTab = (mountPoint, replay, basemap, activity) => {
     void element.offsetWidth;
     element.classList.add("is-pulsing");
   };
-  const finalDistanceText = levelElements.distance?.textContent ?? "";
   // Replays the level bar from the pre-activity state so level-ups happen as XP is earned.
   const setLevelFor = (xpGained) => {
     if (!replay.outcome || !levelElements.label) return;
@@ -436,18 +475,15 @@ export const mountReplayTab = (mountPoint, replay, basemap, activity) => {
     levelElements.label.innerHTML = leveledUp
       ? `Level ${xpFormatter.format(previousLevel)} \u2192 <b class="level-up-to">${xpFormatter.format(state.level)}</b>`
       : `Level ${xpFormatter.format(state.level)}`;
-    levelElements.xp.textContent = xpFormatter.format(state.currentLevelXp);
-    levelElements.next.textContent = `/ ${xpFormatter.format(state.nextLevelXp)}`;
-    levelElements.fill.style.width = `${state.progressToNextLevel * 100}%`;
+    if (levelElements.fill) levelElements.fill.style.width = `${state.progressToNextLevel * 100}%`;
     if (hud.fill) hud.fill.style.width = `${state.progressToNextLevel * 100}%`;
     if (hud.level) hud.level.textContent = `Level ${xpFormatter.format(state.level)}`;
     if (leveledUp && hud.level && Number(hud.level.dataset.level ?? state.level) < state.level) pulseOnce(hud.level);
     if (hud.level) hud.level.dataset.level = String(state.level);
-    levelElements.caption.textContent = `${xpFormatter.format(Math.max(0, state.nextLevelXp - state.currentLevelXp))} XP to Level ${xpFormatter.format(state.level + 1)}`;
   };
   const setXpText = (value) => {
     visibleXp = value;
-    if (xpElement) xpElement.textContent = value === 0 && persistedXp > 0 ? "\u2013" : `+${xpFormatter.format(value)}`;
+    if (xpElement) xpElement.textContent = `+${xpFormatter.format(value)} XP`;
     if (hud.xp) hud.xp.textContent = `+${xpFormatter.format(value)} XP`;
     setLevelFor(value);
   };
@@ -474,57 +510,6 @@ export const mountReplayTab = (mountPoint, replay, basemap, activity) => {
     };
     xpFrame = requestAnimationFrame(animate);
   };
-  const commitReward = (reward) => {
-    displayedRewardId = reward?.id;
-    rewardIsExiting = false;
-    const markup = reward ? `
-      <span class="activity-replay-reward-icon activity-replay-reward-icon--${reward.kind}" aria-hidden="true"></span>
-      <span class="activity-replay-reward-copy">
-        <small class="activity-replay-reward-type">${escapeHtml(reward.typeLabel)}</small>
-        <strong class="activity-replay-reward-name">${escapeHtml(reward.name)}</strong>
-        <small class="activity-replay-reward-label">${escapeHtml(reward.eventLabel)}</small>
-      </span>
-      <strong class="activity-replay-reward-xp">+${xpFormatter.format(reward.xpGain)} XP</strong>
-    ` : "";
-    for (const host of rewardHosts) {
-      host.classList.remove("is-visible", "is-exiting");
-      host.hidden = !reward;
-      host.innerHTML = markup;
-    }
-    if (!reward || reduceMotion) {
-      if (reward) rewardHosts.forEach((host) => host.classList.add("is-visible"));
-      return;
-    }
-    if (rewardEnterFrame !== undefined) cancelAnimationFrame(rewardEnterFrame);
-    rewardEnterFrame = requestAnimationFrame(() => {
-      rewardEnterFrame = undefined;
-      if (displayedRewardId === reward.id) rewardHosts.forEach((host) => host.classList.add("is-visible"));
-    });
-  };
-  const setReward = (reward, immediate = false) => {
-    pendingReward = reward;
-    if (reward?.id === displayedRewardId && !rewardIsExiting) return;
-    if (immediate) {
-      clearTimeout(rewardTimer);
-      rewardTimer = undefined;
-      commitReward(reward);
-      return;
-    }
-    if (rewardIsExiting) return;
-    if (displayedRewardId === undefined) {
-      commitReward(reward);
-      return;
-    }
-    rewardIsExiting = true;
-    rewardHosts.forEach((host) => {
-      host.classList.remove("is-visible");
-      host.classList.add("is-exiting");
-    });
-    rewardTimer = setTimeout(() => {
-      rewardTimer = undefined;
-      commitReward(pendingReward);
-    }, reduceMotion ? 0 : REWARD_EXIT_MS);
-  };
   const updateHud = (timestampMs) => {
     if (hud.distance) hud.distance.textContent = hudDistanceLabel(distanceAt(timestampMs), decimalFormatter);
     if (hud.time) hud.time.textContent = timeFormatter.format(timestampMs);
@@ -535,37 +520,21 @@ export const mountReplayTab = (mountPoint, replay, basemap, activity) => {
   // The settled result, however the end is reached (played through, or jumped to on the timeline).
   const showResult = () => {
     setReplaying(false);
-    levelElements.feed?.classList.remove("is-replaying");
-    setReward(undefined, true);
-    if (levelElements.distance) levelElements.distance.textContent = finalDistanceText;
     setXpTarget(persistedXp, true);
   };
   const updateReplayPresentation = (timestampMs, progress) => {
-    updatePanel(timestampMs);
+    updateCollection(timestampMs);
     updateHud(timestampMs);
     if (progress >= 1) {
       showResult();
       previousProgress = progress;
       return;
     }
-    if (Number.isFinite(progress)) {
-      setReplaying(true);
-      levelElements.feed?.classList.add("is-replaying");
-    }
-    const state = replayRewardStateAt(rewards, timestampMs, rewardWindowMs);
-    const lastReached = (kinds) => rewards.findLast((item) => kinds.includes(item.kind) && item.timestampMs <= timestampMs);
-    // The chip holds the latest collectible/Flowline until the next one; distance only feeds the caption.
-    const chipReward = lastReached(["collectible", "flowline"]);
-    const distanceReward = lastReached(["distance"]);
-    if (levelElements.distance) {
-      levelElements.distance.textContent = distanceReward
-        ? `${distanceReward.name} \u00b7 +${xpFormatter.format(distanceReward.xpGain)} XP`
-        : "";
-    }
+    if (Number.isFinite(progress)) setReplaying(true);
+    const state = replayRewardStateAt(rewards, timestampMs);
     const hasProgress = Number.isFinite(progress);
     const seeked = hasProgress && previousProgress !== undefined
       && (progress < previousProgress || progress - previousProgress > 0.05);
-    setReward(chipReward, seeked || (progress === 0 && previousProgress === undefined));
     setXpTarget(state.cumulativeXp, seeked || (progress === 0 && previousProgress === undefined));
     if (hasProgress) previousProgress = progress;
   };
@@ -606,17 +575,16 @@ export const mountReplayTab = (mountPoint, replay, basemap, activity) => {
     });
   };
 
-  let player;
-  const refitRoute = (duration) => player?.fitRoute(panelFitPadding(container, panelHost), { duration });
-
-  const setPanelOpen = (open) => {
-    if (panelHost) panelHost.hidden = !open;
-    if (reopenButton) reopenButton.hidden = open;
-    refitRoute(360);
-  };
-
-  panelHost?.querySelector("[data-world-close]")?.addEventListener("click", () => setPanelOpen(false));
-  reopenButton?.addEventListener("click", () => setPanelOpen(true));
+  // A collectible row jumps the replay to just before its moment and brings the map into view.
+  collectionHost?.querySelectorAll("[data-ride-collectible]").forEach((element) => {
+    element.addEventListener("click", () => {
+      const reachMs = Number(element.dataset.reachMs);
+      if (!player || !Number.isFinite(reachMs)) return;
+      player.seek(momentSeekProgress(player.progressAt(reachMs), player.playbackSeconds));
+      player.play();
+      section?.scrollIntoView?.({ behavior: reduceMotion ? "auto" : "smooth", block: "center" });
+    });
+  });
 
   const mounted = mountReplayMap({
     container,
@@ -627,16 +595,9 @@ export const mountReplayTab = (mountPoint, replay, basemap, activity) => {
     onProgress: updateReplayPresentation,
     onReplayStart: () => {
       previousProgress = undefined;
-      levelElements.feed?.classList.add("is-replaying");
-      setPanelOpen(false);
-      setReward(undefined, true);
-      if (levelElements.distance) levelElements.distance.textContent = "";
       setXpTarget(0, true);
     },
-    onReplayComplete: () => {
-      showResult();
-      refitRoute(360);
-    },
+    onReplayComplete: showResult,
     onReady: () => button.removeAttribute("disabled")
   });
 
@@ -657,9 +618,7 @@ export const mountReplayTab = (mountPoint, replay, basemap, activity) => {
   });
 
   return () => {
-    clearTimeout(rewardTimer);
     if (xpFrame !== undefined) cancelAnimationFrame(xpFrame);
-    if (rewardEnterFrame !== undefined) cancelAnimationFrame(rewardEnterFrame);
     return mounted.then((instance) => instance.destroy()).catch(() => {});
   };
 };
