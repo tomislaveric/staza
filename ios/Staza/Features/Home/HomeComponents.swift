@@ -524,24 +524,18 @@ struct RecentActivityCard: View {
                         .foregroundStyle(StazaColor.textPrimary)
                         .multilineTextAlignment(.leading)
                 }
-                Text(verbatim: activity.distanceMeters.map { StazaFormat.distance(meters: $0, locale: locale) } ?? "—")
-                    .font(StazaFont.metricLarge)
-                    .foregroundStyle(StazaColor.textPrimary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.6)
             }
             Spacer(minLength: StazaSpacing.sm)
-            VStack(alignment: .trailing, spacing: StazaSpacing.xs) {
-                OverlineText("home.recent.xpEarned")
-                XPValue(xp: activity.xpEarned, font: StazaFont.metricLarge)
-            }
+            XPValue(xp: activity.xpEarned, font: StazaFont.metricMedium)
         }
     }
 
     private var detailLine: Text {
         let revisits = detail?.revisitCount ?? activity.revisitCount ?? 0
         let hasVideo = detail?.hasVideo ?? activity.hasVideo ?? false
-        var parts: [Text] = [Self.sportLabel(activity.type)]
+        var parts: [Text] = []
+        if let meters = activity.distanceMeters { parts.append(Text(verbatim: StazaFormat.distance(meters: meters, locale: locale))) }
+        parts.append(Self.sportLabel(activity.type))
         if let seconds = activity.durationSeconds { parts.append(Text(verbatim: ActivityStyle.duration(seconds: seconds, locale: locale))) }
         parts.append(Text("home.recent.detail.collected \(StazaFormat.number(Double(activity.collectedCount), locale: locale))"))
         if revisits > 0 { parts.append(Text("home.recent.detail.revisited \(StazaFormat.number(Double(revisits), locale: locale))")) }
