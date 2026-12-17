@@ -20,6 +20,8 @@ protocol ReplayRendering: AnyObject {
     func resetCamera(resumeFollowing: Bool)
     /// Frames the whole route above `bottomInset` points of docked UI.
     func showOverview(bottomInset: CGFloat, animated: Bool)
+    /// Keeps the map's logo and attribution clear of the docked UI.
+    func setDockHeight(_ height: CGFloat)
 }
 
 /// The HUD numbers for one frame (`replay-tab.js` `updateHud`, `updateRunHud`).
@@ -81,6 +83,7 @@ final class ReplayModel {
     @ObservationIgnored weak var renderer: ReplayRendering? {
         didSet {
             guard let renderer else { return }
+            renderer.setDockHeight(dockHeight)
             renderer.render(progress: progress, moveCamera: false)
             // Plays once the map is ready, like the web replay.
             if autoplay && progress == 0 && !isPlaying {
@@ -92,7 +95,9 @@ final class ReplayModel {
     /// Starts playing as soon as the map is ready.
     @ObservationIgnored var autoplay = true
     /// Height of the docked UI at the bottom of the map, so the overview frames the route above it.
-    @ObservationIgnored var dockHeight: CGFloat = 0
+    @ObservationIgnored var dockHeight: CGFloat = 0 {
+        didSet { if dockHeight != oldValue { renderer?.setDockHeight(dockHeight) } }
+    }
 
     private let api: APIClient
     @ObservationIgnored private var displayLink: CADisplayLink?

@@ -246,14 +246,22 @@ struct ReplayPlayerMapView: UIViewRepresentable {
             fitOverview(animated: animated)
         }
 
+        func setDockHeight(_ height: CGFloat) {
+            guard let map else { return }
+            let margin = CGPoint(x: 8, y: height + 8)
+            map.logoViewMargins = margin
+            map.attributionButtonMargins = margin
+        }
+
         private func fitOverview(animated: Bool) {
             guard let map, let bounds else { return }
             let camera = map.cameraThatFitsCoordinateBounds(bounds, edgePadding: overviewPadding)
             camera.pitch = 0
             camera.heading = 0
             settingCamera = true
+            // The fitted camera centres the route in the padded area only when set with the same padding.
             map.setCamera(camera, withDuration: animated ? 0.36 : 0, animationTimingFunction: nil,
-                          edgePadding: .zero, completionHandler: nil)
+                          edgePadding: overviewPadding, completionHandler: nil)
             settingCamera = false
             placeOverlays()
         }
