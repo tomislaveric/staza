@@ -74,21 +74,38 @@ struct LevelStrip: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: StazaSpacing.sm) {
-            HStack(alignment: .firstTextBaseline, spacing: StazaSpacing.sm) {
-                Text("home.level \(StazaFormat.number(Double(progress.level), locale: locale))")
-                    .font(StazaFont.title)
-                    .foregroundStyle(StazaColor.textPrimary)
-                Spacer(minLength: StazaSpacing.sm)
-                Text("home.xp \(StazaFormat.number(progress.currentLevelXp, locale: locale)) \(StazaFormat.number(progress.nextLevelXp, locale: locale))")
-                    .font(StazaFont.metric)
-                    .foregroundStyle(StazaColor.textMuted)
-                    .lineLimit(1)
+            // Level and XP share a row; at large text sizes the XP drops below the level.
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline, spacing: StazaSpacing.sm) {
+                    level
+                    Spacer(minLength: StazaSpacing.sm)
+                    xp
+                }
+                VStack(alignment: .leading, spacing: StazaSpacing.xxs) {
+                    level
+                    xp
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
             TrailProgress(value: fraction)
                 .accessibilityLabel(Text("home.progress.accessibility"))
         }
         .padding(.vertical, StazaSpacing.xs)
         .accessibilityElement(children: .combine)
+    }
+
+    private var level: some View {
+        Text("home.level \(StazaFormat.number(Double(progress.level), locale: locale))")
+            .font(StazaFont.title)
+            .foregroundStyle(StazaColor.textPrimary)
+            .fixedSize()
+    }
+
+    private var xp: some View {
+        Text("home.xp \(StazaFormat.number(progress.currentLevelXp, locale: locale)) \(StazaFormat.number(progress.nextLevelXp, locale: locale))")
+            .font(StazaFont.metric)
+            .foregroundStyle(StazaColor.textMuted)
+            .fixedSize()
     }
 }
 
