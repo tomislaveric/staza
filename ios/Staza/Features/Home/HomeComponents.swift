@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// Game-style level hero shared by Home and Progress: big level number, XP metric and progress bar.
+/// Game-style level hero shared by Home and Progress. It sits directly on the canvas, without a
+/// card, so it reads as the top of the screen: level number, XP and the trail to the next level.
 struct LevelHeroCard: View {
     let progress: PlayerProgress
     var showsTotalXp = false
@@ -9,35 +10,38 @@ struct LevelHeroCard: View {
     private var fraction: Double { min(max(progress.progressPercent, 0), 100) / 100 }
 
     var body: some View {
-        StazaCard(padding: StazaSpacing.lg) {
-            VStack(alignment: .leading, spacing: StazaSpacing.md) {
-                HStack(alignment: .center, spacing: StazaSpacing.md) {
+        VStack(alignment: .leading, spacing: StazaSpacing.md) {
+            HStack(alignment: .bottom, spacing: StazaSpacing.md) {
+                VStack(alignment: .leading, spacing: 0) {
+                    OverlineText("home.levelLabel")
+                        .accessibilityLabel(Text("home.level \(StazaFormat.number(Double(progress.level), locale: locale))"))
                     HeroNumber(text: StazaFormat.number(Double(progress.level), locale: locale))
                         .fixedSize()
                         .accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: StazaSpacing.xs) {
-                        OverlineText("home.level \(StazaFormat.number(Double(progress.level), locale: locale))")
-                        Text("home.xp \(StazaFormat.number(progress.currentLevelXp, locale: locale)) \(StazaFormat.number(progress.nextLevelXp, locale: locale))")
-                            .font(StazaFont.title3.monospacedDigit())
-                            .foregroundStyle(StazaColor.textPrimary)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.7)
-                    }
-                    Spacer(minLength: 0)
                 }
-                StazaProgressBar(value: fraction, height: 8)
-                    .accessibilityLabel(Text("home.progress.accessibility"))
-                HStack(alignment: .firstTextBaseline) {
+                Spacer(minLength: StazaSpacing.sm)
+                VStack(alignment: .trailing, spacing: StazaSpacing.xxs) {
+                    Text("home.xp \(StazaFormat.number(progress.currentLevelXp, locale: locale)) \(StazaFormat.number(progress.nextLevelXp, locale: locale))")
+                        .font(StazaFont.title3.monospacedDigit())
+                        .foregroundStyle(StazaColor.textPrimary)
                     Text("home.remaining \(StazaFormat.number(progress.remainingXp, locale: locale)) \(StazaFormat.number(Double(progress.level + 1), locale: locale))")
-                    Spacer(minLength: StazaSpacing.sm)
-                    if showsTotalXp {
-                        Text("progress.totalXp \(StazaFormat.number(progress.totalXp, locale: locale))")
-                    }
+                        .font(StazaFont.caption)
+                        .foregroundStyle(StazaColor.textMuted)
                 }
-                .font(StazaFont.caption)
-                .foregroundStyle(StazaColor.textMuted)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .multilineTextAlignment(.trailing)
+                .padding(.bottom, StazaSpacing.sm)
+            }
+            TrailProgress(value: fraction)
+                .accessibilityLabel(Text("home.progress.accessibility"))
+            if showsTotalXp {
+                Text("progress.totalXp \(StazaFormat.number(progress.totalXp, locale: locale))")
+                    .font(StazaFont.caption)
+                    .foregroundStyle(StazaColor.textMuted)
             }
         }
+        .padding(.vertical, StazaSpacing.sm)
         .accessibilityElement(children: .combine)
     }
 }
@@ -120,13 +124,13 @@ struct UpNextSection: View {
         }
     }
 
+    /// The one emphasised card on Home: raised surface, panel radius and a tinted edge mark it
+    /// as the next thing to do, without a gradient wash.
     private func featured<Pills: View>(tint: Color, overline: Text, title: Text, goal: Text, xp: Double?, @ViewBuilder pills: () -> Pills) -> some View {
-        let shape = RoundedRectangle(cornerRadius: StazaRadius.card, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: StazaRadius.panel, style: .continuous)
         return VStack(alignment: .leading, spacing: StazaSpacing.sm) {
             overline
                 .font(StazaFont.overline)
-                .textCase(.uppercase)
-                .tracking(0.9)
                 .foregroundStyle(tint)
                 .lineLimit(1)
             title
@@ -146,7 +150,6 @@ struct UpNextSection: View {
                     Text("home.quest.reward \(StazaFormat.number(xp, locale: locale))")
                         .font(StazaFont.title3.monospacedDigit())
                         .foregroundStyle(StazaColor.accent)
-                        .shadow(color: StazaColor.accent.opacity(0.35), radius: 8)
                         .lineLimit(1)
                         .fixedSize()
                 }
@@ -159,11 +162,11 @@ struct UpNextSection: View {
         }
         .padding(StazaSpacing.lg)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background {
-            shape.fill(StazaColor.surface)
-                .overlay(shape.fill(RadialGradient(colors: [tint.opacity(0.18), .clear], center: .topTrailing, startRadius: 0, endRadius: 260)))
+        .background(StazaColor.surfaceRaised, in: shape)
+        .overlay(alignment: .leading) {
+            Capsule().fill(tint).frame(width: 4).padding(.vertical, StazaSpacing.lg)
         }
-        .overlay(shape.strokeBorder(tint.opacity(0.4), lineWidth: 1))
+        .overlay(shape.strokeBorder(tint.opacity(0.35), lineWidth: 1))
         .contentShape(shape)
         .accessibilityElement(children: .combine)
     }
@@ -281,7 +284,7 @@ struct SkillHighlightsSection: View {
                 }
             }
             .font(StazaFont.caption)
-            StazaProgressBar(value: item.progress, height: 4)
+            StazaProgressBar(value: item.progress, tint: StazaColor.textMuted, height: 4)
         }
     }
 
@@ -290,8 +293,7 @@ struct SkillHighlightsSection: View {
         return VStack(alignment: .leading, spacing: StazaSpacing.xs + StazaSpacing.xxs) {
             Label { Self.sportLabel(node.sport) } icon: { Image(systemName: SkillAtlasNodeGlyph.sportIcon(node.sport)) }
                 .font(StazaFont.overline)
-                .textCase(.uppercase)
-                .foregroundStyle(StazaColor.textSubtle)
+                .foregroundStyle(StazaColor.textMuted)
             Text(verbatim: node.name)
                 .font(StazaFont.headline)
                 .foregroundStyle(StazaColor.textPrimary)
@@ -302,10 +304,7 @@ struct SkillHighlightsSection: View {
         .padding(StazaSpacing.md)
         .frame(width: 200, alignment: .leading)
         .frame(minHeight: 132, alignment: .topLeading)
-        .background {
-            shape.fill(StazaColor.surface)
-                .overlay(shape.fill(LinearGradient(colors: [(tint ?? .clear).opacity(0.14), .clear], startPoint: .topLeading, endPoint: .bottomTrailing)))
-        }
+        .background(StazaColor.surface, in: shape)
         .overlay(shape.strokeBorder(tint?.opacity(0.45) ?? StazaColor.border, lineWidth: 1))
         .contentShape(shape)
         .accessibilityElement(children: .combine)
@@ -385,11 +384,9 @@ struct OnboardingCard: View {
     }
 }
 
-/// Skills, Achievements and Summary tiles (web `HomeAchievements`).
+/// Skills and Achievements tiles (web `HomeAchievements`). Lifetime totals live on Progress.
 struct HomeAchievementsSection: View {
     let achievements: HomeAchievements?
-    let lifetime: ProgressDashboard.Lifetime
-    let totalXp: Double
     let onOpenSkillAtlas: () -> Void
     @Environment(\.locale) private var locale
 
@@ -404,7 +401,6 @@ struct HomeAchievementsSection: View {
             }
             .fixedSize(horizontal: false, vertical: true)
         }
-        summaryTile
     }
 
     private func skillsTile(_ achievements: HomeAchievements) -> some View {
@@ -419,7 +415,7 @@ struct HomeAchievementsSection: View {
                         .font(StazaFont.metric)
                         .foregroundStyle(StazaColor.textSubtle)
                 }
-                StazaProgressBar(value: achievements.totalSkills > 0 ? Double(achievements.unlockedSkills) / Double(achievements.totalSkills) : 0)
+                StazaProgressBar(value: achievements.totalSkills > 0 ? Double(achievements.unlockedSkills) / Double(achievements.totalSkills) : 0, tint: StazaColor.textPrimary)
                     .accessibilityHidden(true)
                 Spacer(minLength: 0)
             }
@@ -453,29 +449,6 @@ struct HomeAchievementsSection: View {
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("homeAchievementsTile")
     }
-
-    private var summaryTile: some View {
-        StazaCard {
-            VStack(alignment: .leading, spacing: StazaSpacing.sm) {
-                OverlineText("home.summary")
-                summaryRow("home.summary.totalXp", StazaFormat.number(totalXp, locale: locale))
-                summaryRow("home.summary.distance", StazaFormat.distance(meters: lifetime.distanceMeters, locale: locale))
-                summaryRow("home.summary.collected", StazaFormat.number(Double(lifetime.totalCollectibles), locale: locale))
-                summaryRow("home.summary.flowlines", StazaFormat.number(Double(lifetime.totalFlowlines), locale: locale))
-            }
-        }
-        .accessibilityIdentifier("homeSummary")
-    }
-
-    private func summaryRow(_ label: LocalizedStringKey, _ value: String) -> some View {
-        HStack {
-            Text(label).foregroundStyle(StazaColor.textMuted)
-            Spacer(minLength: StazaSpacing.sm)
-            Text(verbatim: value).font(StazaFont.metric.weight(.semibold)).foregroundStyle(StazaColor.textPrimary)
-        }
-        .font(StazaFont.subheadline)
-        .accessibilityElement(children: .combine)
-    }
 }
 
 /// Latest activity with a static route still and collected items (web `HomeRecentActivity`).
@@ -493,7 +466,7 @@ struct RecentActivityCard: View {
             header.padding(StazaSpacing.md)
             if let replay, let basemap, let url = URL(string: basemap.styleUrl) {
                 ReplayMapView(styleURL: url, timeline: replay, currentMs: replay.endMs, revealed: replay.reveals, isInteractive: false, palette: basemap.mapPalette)
-                    .frame(height: 200)
+                    .frame(height: 240)
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
             }

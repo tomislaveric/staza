@@ -1,3 +1,5 @@
 xcuserdata/
 DerivedData/
 *.xcresult
+
+.design-backup/

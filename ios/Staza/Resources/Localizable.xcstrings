@@ -15,7 +15,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Add Activity"
+            "value" : "Add activity"
           }
         }
       }
@@ -1322,6 +1322,22 @@
         }
       }
     },
+    "home.levelLabel" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Level"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Level"
+          }
+        }
+      }
+    },
     "home.loading" : {
       "localizations" : {
         "de" : {
@@ -1616,13 +1632,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Schließe eine FIT-Aktivität ab, um hier deine letzte Aktivität, Sammelobjekte und XP zu sehen."
+            "value" : "Füge eine Fahrt, einen Lauf oder eine Wanderung hinzu, um hier Route, Funde und XP zu sehen."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Complete a FIT activity to see your latest activity, collectibles, and XP here."
+            "value" : "Add a ride, run or hike to see its route, finds and XP here."
           }
         }
       }
@@ -1632,13 +1648,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Noch keine abgeschlossenen Aktivitäten"
+            "value" : "Noch keine Aktivitäten"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No completed activities yet"
+            "value" : "No activities yet"
           }
         }
       }
@@ -1940,6 +1956,7 @@
       }
     },
     "home.summary" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -1956,6 +1973,7 @@
       }
     },
     "home.summary.collected" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -1972,6 +1990,7 @@
       }
     },
     "home.summary.distance" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -1988,6 +2007,7 @@
       }
     },
     "home.summary.flowlines" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -2004,6 +2024,7 @@
       }
     },
     "home.summary.totalXp" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -2096,13 +2117,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wähle in World ein Gebiet und mach daraus eine Route mit Zielen zum Sammeln."
+            "value" : "Wähle unter Erkunden ein Gebiet und mach daraus eine Route mit Orten zum Sammeln."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pick an area in World and turn it into a route with targets to collect."
+            "value" : "Pick an area in Explore and turn it into a route with places to collect."
           }
         }
       }
@@ -2112,13 +2133,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "World"
+            "value" : "Erkunden"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "World"
+            "value" : "Explore"
           }
         }
       }
@@ -4264,13 +4285,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "NEU"
+            "value" : "Neu"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "NEW"
+            "value" : "New"
           }
         }
       }

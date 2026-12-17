@@ -13,6 +13,8 @@ enum AppTab: Hashable, CaseIterable {
         }
     }
 
+    var showsAddActivity: Bool { self == .home || self == .progress }
+
     var systemImage: String {
         switch self {
         case .home: "house.fill"
@@ -38,16 +40,20 @@ struct AppShellView: View {
                         .navigationTitle(tab.title)
                         .toolbarBackground(StazaColor.canvas, for: .navigationBar)
                         .toolbar {
-                            ToolbarItem(placement: .primaryAction) {
-                                Button { isAddingActivity = true } label: {
-                                    Label("action.addActivity", systemImage: "plus")
-                                        .fontWeight(.semibold)
+                            // Only on Home and Progress, where activities appear; maps and
+                            // the atlas keep their top bar for their own controls.
+                            if tab.showsAddActivity {
+                                ToolbarItem(placement: .primaryAction) {
+                                    Button { isAddingActivity = true } label: {
+                                        Label("action.addActivity", systemImage: "plus")
+                                            .fontWeight(.semibold)
+                                    }
+                                    .buttonStyle(.borderedProminent)
+                                    .buttonBorderShape(.circle)
+                                    .tint(StazaColor.accent)
+                                    .foregroundStyle(StazaColor.onAccent)
+                                    .accessibilityIdentifier("addActivityButton")
                                 }
-                                .buttonStyle(.borderedProminent)
-                                .buttonBorderShape(.circle)
-                                .tint(StazaColor.accent)
-                                .foregroundStyle(StazaColor.onAccent)
-                                .accessibilityIdentifier("addActivityButton")
                             }
                         }
                 }

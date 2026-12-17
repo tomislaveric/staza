@@ -133,7 +133,6 @@ private struct AuthLogoMark: View {
             .foregroundStyle(StazaColor.onAccent)
             .frame(width: size, height: size)
             .background(StazaColor.accent, in: RoundedRectangle(cornerRadius: size * 0.28, style: .continuous))
-            .shadow(color: StazaColor.accent.opacity(0.35), radius: 16, y: 6)
             .accessibilityHidden(true)
     }
 }

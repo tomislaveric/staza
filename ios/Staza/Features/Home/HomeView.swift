@@ -25,16 +25,17 @@ struct HomeView: View {
                     } else {
                         UpNextSection(highlights: highlights, perform: open)
                     }
+                    if content.latest != nil {
+                        // The onboarding card already covers the empty case.
+                        recentActivity(content)
+                    }
                     if highlights.showsSkills {
                         SkillHighlightsSection(highlights: highlights) { onSelectTab(.skillAtlas) }
                     }
                     HomeAchievementsSection(
                         achievements: content.achievements,
-                        lifetime: content.lifetime,
-                        totalXp: content.progress.totalXp,
                         onOpenSkillAtlas: { onSelectTab(.skillAtlas) }
                     )
-                    recentActivity(content)
                 }
             }
             .padding(.horizontal, StazaSpacing.md)

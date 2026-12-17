@@ -31,7 +31,7 @@ enum ActivityStyle {
         return Duration.seconds(seconds).formatted(.units(allowed: units, width: .narrow).locale(locale))
     }
 
-    /// Overline such as "SAT 26 SEP 2026" (uppercased by `OverlineText`).
+    /// Date label such as "Sat 26 Sep 2026".
     static func overlineDate(_ date: Date, locale: Locale) -> String {
         var style = Date.FormatStyle(locale: locale).weekday(.abbreviated).day().month(.abbreviated).year()
         style.locale = locale

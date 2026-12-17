@@ -4,28 +4,31 @@ import SwiftUI
 /// variable collections. The app is dark only, matching the web canvas.
 enum StazaColor {
     static let canvas = hex(0x0D0E10)
-    static let surface = hex(0x111318)
-    static let surfaceRaised = hex(0x171A20)
-    static let track = hex(0x1F232B)
+    static let surface = hex(0x15171C)
+    static let surfaceRaised = hex(0x1C1F26)
+    static let track = hex(0x262A33)
     static let map = hex(0x0B0C0F)
 
     static let textPrimary = hex(0xEDE9E2)
     static let textMuted = hex(0x9AA0AA)
-    static let textSubtle = hex(0x737880)
+    /// Lightest text step; stays above 4.5:1 on every surface.
+    static let textSubtle = hex(0x888D96)
     static let onAccent = hex(0x0D0E10)
 
+    /// Staza yellow. Reserved for XP, rewards, the player's position and primary actions.
     static let accent = hex(0xF5C823)
     static let accentPressed = hex(0xE8B80A)
     static let success = hex(0x34C76F)
     static let danger = hex(0xFF5C5C)
 
-    static let border = hex(0x2A2D34)
+    static let border = hex(0x2C3039)
     static let borderStrong = hex(0x3C3F48)
 
     static let rarityCommon = hex(0x8C919A)
     static let rarityRare = hex(0x5B9BD5)
     static let rarityEpic = hex(0x9B6BFF)
-    static let rarityLegendary = accent
+    /// Ember orange, kept apart from the accent so legendary finds don't read as buttons.
+    static let rarityLegendary = hex(0xFF9A3D)
 
     static let markerRing = hex(0x7FBAD0)
 
@@ -65,7 +68,10 @@ enum StazaFont {
     static let subheadline = Font.subheadline
     static let footnote = Font.footnote
     static let caption = Font.caption
-    static let overline = Font.caption2.weight(.semibold)
+    /// Small sentence-case label for metadata such as dates and metric names.
+    static let overline = Font.caption.weight(.semibold)
+    /// Section titles on scrolling screens.
+    static let section = Font.title3.weight(.bold)
     static let hero = Font.system(size: 72, weight: .bold).width(.condensed).monospacedDigit()
     static let metricLarge = Font.system(.largeTitle).weight(.semibold).width(.condensed).monospacedDigit()
     static let metric = Font.subheadline.weight(.medium).monospacedDigit()

@@ -106,21 +106,23 @@ extension ButtonStyle where Self == StazaButtonStyle {
 
 // MARK: - Text and data
 
-/// Uppercase eyebrow title with an optional trailing link (Figma `Section Header`).
+/// Sentence-case section title with an optional trailing link (Figma `Section Header`).
 struct SectionHeader<Trailing: View>: View {
     let title: LocalizedStringKey
     @ViewBuilder var trailing: Trailing
 
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
-            OverlineText(title)
+            Text(title)
+                .font(StazaFont.section)
+                .foregroundStyle(StazaColor.textPrimary)
                 .accessibilityAddTraits(.isHeader)
             Spacer(minLength: StazaSpacing.sm)
             trailing
                 .font(StazaFont.footnote.weight(.medium))
                 .foregroundStyle(StazaColor.accent)
         }
-        .padding(.top, StazaSpacing.sm)
+        .padding(.top, StazaSpacing.md)
     }
 }
 
@@ -138,6 +140,8 @@ extension SectionHeader {
     }
 }
 
+/// Small muted label for metadata (dates, metric names). Sentence case: one quiet tier
+/// under the section titles, not a second shouting one.
 struct OverlineText: View {
     private let text: Text
     init(_ key: LocalizedStringKey) { text = Text(key) }
@@ -146,8 +150,6 @@ struct OverlineText: View {
     var body: some View {
         text
             .font(StazaFont.overline)
-            .textCase(.uppercase)
-            .tracking(0.9)
             .foregroundStyle(StazaColor.textMuted)
     }
 }
@@ -204,6 +206,48 @@ struct StazaProgressBar: View {
         .frame(height: height)
         .accessibilityElement()
         .accessibilityValue(Text(min(max(value, 0), 1), format: .percent.precision(.fractionLength(0))))
+    }
+}
+
+/// Level progress drawn as a stretch of trail: the covered part is solid, the rest is dashed
+/// toward a waypoint, and a marker in the map's position style shows where the player is.
+struct TrailProgress: View {
+    var value: Double
+    var tint: Color = StazaColor.accent
+    /// Fill behind the waypoint, so the dashes stop cleanly at it.
+    var background: Color = StazaColor.canvas
+    @ScaledMetric(relativeTo: .body) private var marker: CGFloat = 18
+
+    private var fraction: Double { min(max(value, 0), 1) }
+
+    var body: some View {
+        GeometryReader { proxy in
+            let inset = marker / 2
+            let midY = proxy.size.height / 2
+            let start = CGPoint(x: inset, y: midY)
+            let end = CGPoint(x: proxy.size.width - inset, y: midY)
+            let here = CGPoint(x: start.x + (end.x - start.x) * fraction, y: midY)
+            ZStack {
+                Path { $0.move(to: here); $0.addLine(to: end) }
+                    .stroke(StazaColor.borderStrong, style: StrokeStyle(lineWidth: 2, lineCap: .round, dash: [3, 6]))
+                Path { $0.move(to: start); $0.addLine(to: here) }
+                    .stroke(tint, style: StrokeStyle(lineWidth: 4, lineCap: .round))
+                Circle()
+                    .fill(background)
+                    .overlay(Circle().strokeBorder(StazaColor.textSubtle, lineWidth: 2))
+                    .frame(width: marker * 0.6, height: marker * 0.6)
+                    .position(end)
+                Circle()
+                    .fill(tint)
+                    .overlay(Circle().fill(StazaColor.textPrimary).padding(marker * 0.3))
+                    .overlay(Circle().strokeBorder(background, lineWidth: 2))
+                    .frame(width: marker, height: marker)
+                    .position(here)
+            }
+        }
+        .frame(height: marker)
+        .accessibilityElement()
+        .accessibilityValue(Text(fraction, format: .percent.precision(.fractionLength(0))))
     }
 }
 
@@ -357,6 +401,7 @@ struct PlaceholderScreen: View {
             StazaCard {
                 VStack(alignment: .leading, spacing: StazaSpacing.sm) {
                     HeroNumber(text: "7")
+                    TrailProgress(value: 0.62, background: StazaColor.surface)
                     StazaProgressBar(value: 0.62)
                     MetricLine(items: ["842 m", "26.2 km/h", "5 collected"])
                 }
