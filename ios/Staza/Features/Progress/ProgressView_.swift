@@ -117,7 +117,7 @@ struct ProgressView_: View {
                     HStack(alignment: .top, spacing: StazaSpacing.md) {
                         IconBadge(systemImage: Self.sportSymbol(record.type))
                         VStack(alignment: .leading, spacing: StazaSpacing.xs) {
-                            Text(verbatim: record.type.capitalized)
+                            Self.sportName(record.type)
                                 .font(StazaFont.headline)
                                 .foregroundStyle(StazaColor.textPrimary)
                             Text("progress.recordDetail \(record.activityCount) \(StazaFormat.distance(meters: record.longestDistanceMeters, locale: locale))")
@@ -249,6 +249,15 @@ struct ProgressView_: View {
         .buttonStyle(.plain)
         .padding(.top, StazaSpacing.sm)
         .accessibilityIdentifier("allActivitiesLink")
+    }
+
+    private static func sportName(_ type: String) -> Text {
+        switch type.lowercased() {
+        case "cycling": Text("addActivity.sport.cycling")
+        case "running": Text("addActivity.sport.running")
+        case "hiking": Text("addActivity.sport.hiking")
+        default: Text(verbatim: type.capitalized)
+        }
     }
 
     private static func sportSymbol(_ type: String) -> String {
