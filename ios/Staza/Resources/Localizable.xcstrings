@@ -1,9 +1,7 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "" : {
-
-    },
+    "" : {},
     "action.addActivity" : {
       "localizations" : {
         "de" : {
@@ -4200,18 +4198,18 @@
         }
       }
     },
-    "quests.pill.fellShort" : {
+    "quests.pill.best %@" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Knapp verfehlt"
+            "value" : "Bestwert %@"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Fell short"
+            "value" : "Best %@"
           }
         }
       }

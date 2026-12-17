@@ -31,7 +31,7 @@ extension AuthoredQuest {
         AuthoredQuest(
             id: id, chainTitle: "Mountain passes", step: 1, totalSteps: 3, title: title,
             description: "Ride over the pass from the south side.", difficulty: "easy", xp: 200,
-            state: state, lastFailure: nil, requiredNode: nil, requiredQuestTitle: nil
+            state: state, bestAttempt: nil, requiredNode: nil, requiredQuestTitle: nil
         )
     }
 }

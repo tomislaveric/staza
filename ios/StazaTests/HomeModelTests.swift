@@ -17,9 +17,9 @@ final class HomeModelTests: XCTestCase {
         #"{"id":"\#(id)","title":"Exploration \#(id)","description":"d","status":"\#(status)","difficulty":"easy","rewardXp":100,"objectives":[]}"#
     }
 
-    private static func authored(_ id: String, state: String, failed: Bool = false) -> String {
-        let failure = failed ? #","lastFailure":{"attemptCount":1}"# : ""
-        return #"{"id":"\#(id)","chainTitle":"Chain","step":1,"totalSteps":3,"title":"Quest \#(id)","description":"D","difficulty":"easy","xp":200,"state":"\#(state)"\#(failure)}"#
+    private static func authored(_ id: String, state: String, attempted: Bool = false) -> String {
+        let attempt = attempted ? #","bestAttempt":{"attemptCount":1}"# : ""
+        return #"{"id":"\#(id)","chainTitle":"Chain","step":1,"totalSteps":3,"title":"Quest \#(id)","description":"D","difficulty":"easy","xp":200,"state":"\#(state)"\#(attempt)}"#
     }
 
     // Requests run concurrently, so stubs are keyed by path rather than order.

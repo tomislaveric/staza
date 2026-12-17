@@ -1,7 +1,8 @@
 import Foundation
 
 struct AuthoredQuest: Decodable, Equatable, Identifiable, Sendable {
-    struct Failure: Decodable, Equatable, Sendable {
+    /// The closest miss so far on an active quest.
+    struct BestAttempt: Decodable, Equatable, Sendable {
         struct Criterion: Decodable, Equatable, Sendable {
             let label: String
             let met: Bool
@@ -29,7 +30,7 @@ struct AuthoredQuest: Decodable, Equatable, Identifiable, Sendable {
     let xp: Double
     let state: State
     var isNew: Bool? = nil
-    let lastFailure: Failure?
+    let bestAttempt: BestAttempt?
     let requiredNode: RequiredNode?
     let requiredQuestTitle: String?
 }

@@ -132,10 +132,9 @@ struct UpNextSection: View {
             if quest.isNew == true {
                 StazaChip("quests.pill.new", tint: StazaColor.accent)
             }
-            if let failure = quest.lastFailure {
-                StazaChip("quests.pill.fellShort", systemImage: "xmark", tint: StazaColor.danger)
-                ForEach(Array((failure.criteria ?? []).filter { !$0.met }.enumerated()), id: \.offset) { _, criterion in
-                    StazaChip(verbatim: QuestPills.criterion(criterion, locale: locale), tint: StazaColor.danger)
+            if let attempt = quest.bestAttempt {
+                ForEach(Array((attempt.criteria ?? []).filter { !$0.met }.enumerated()), id: \.offset) { _, criterion in
+                    StazaChip("quests.pill.best \(QuestPills.criterion(criterion, locale: locale))")
                 }
             }
             StazaChip(QuestPills.difficulty(quest.difficulty))

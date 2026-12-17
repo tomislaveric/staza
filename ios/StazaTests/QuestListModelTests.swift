@@ -51,13 +51,13 @@ final class QuestListModelTests: XCTestCase {
     }
 
     func testDecodesCompactCardFields() async {
-        let body = #"{"quests":[{"id":"a:1","chainTitle":"C","step":1,"totalSteps":2,"title":"T","description":"D","difficulty":"hard","xp":10,"state":"active","isNew":true,"lastFailure":{"attemptCount":2,"criteria":[{"label":"Ride","current":12.5,"required":30,"unit":"km","met":false}]},"requiredNode":{"id":"n","name":"Climber","premium":true}}]}"#
+        let body = #"{"quests":[{"id":"a:1","chainTitle":"C","step":1,"totalSteps":2,"title":"T","description":"D","difficulty":"hard","xp":10,"state":"active","isNew":true,"bestAttempt":{"attemptCount":2,"criteria":[{"label":"Ride","current":12.5,"required":30,"unit":"km","met":false}]},"requiredNode":{"id":"n","name":"Climber","premium":true}}]}"#
         let model = QuestListModel(api: APIClient(baseURL: baseURL, transport: Transport(status: 200, body: body)))
         await model.load()
         let quest = model.quests.first
         XCTAssertEqual(quest?.isNew, true)
         XCTAssertEqual(quest?.requiredNode?.premium, true)
-        let criterion = quest?.lastFailure?.criteria?.first
+        let criterion = quest?.bestAttempt?.criteria?.first
         XCTAssertEqual(criterion?.current, 12.5)
         XCTAssertEqual(criterion?.required, 30)
         XCTAssertEqual(criterion?.unit, "km")

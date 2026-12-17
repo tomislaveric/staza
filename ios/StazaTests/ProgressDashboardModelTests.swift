@@ -29,7 +29,7 @@ final class ProgressDashboardModelTests: XCTestCase {
 
         static let quests = "{\"quests\":[" + [
             quest("a:1", state: "completed", extra: #","isNew":true"#),
-            quest("a:2", state: "active", extra: #","lastFailure":{"attemptCount":1,"criteria":[{"label":"Ride 30 km","current":12,"required":30,"unit":"km","met":false}]}"#),
+            quest("a:2", state: "active", extra: #","bestAttempt":{"attemptCount":1,"criteria":[{"label":"Ride 30 km","current":12,"required":30,"unit":"km","met":false}]}"#),
             quest("b:1", state: "locked", extra: #","requiredNode":{"id":"n","name":"Climber","premium":true}"#),
             quest("c:1", state: "active", extra: "")
         ].joined(separator: ",") + "]}"

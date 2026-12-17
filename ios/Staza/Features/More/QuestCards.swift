@@ -72,10 +72,9 @@ struct QuestTaskRow: View {
             if quest.state == .completed {
                 StazaChip("quests.state.completed", systemImage: "checkmark", tint: StazaColor.success)
             }
-            if quest.state == .active, let failure = quest.lastFailure {
-                StazaChip("quests.pill.fellShort", systemImage: "xmark", tint: StazaColor.danger)
-                ForEach(Array((failure.criteria ?? []).filter { !$0.met }.enumerated()), id: \.offset) { _, criterion in
-                    StazaChip(verbatim: QuestPills.criterion(criterion, locale: locale), tint: StazaColor.danger)
+            if quest.state == .active, let attempt = quest.bestAttempt {
+                ForEach(Array((attempt.criteria ?? []).filter { !$0.met }.enumerated()), id: \.offset) { _, criterion in
+                    StazaChip("quests.pill.best \(QuestPills.criterion(criterion, locale: locale))")
                 }
             }
             StazaChip(QuestPills.difficulty(quest.difficulty))
@@ -171,8 +170,8 @@ enum QuestPills {
         }
     }
 
-    /// "12/30 km" for a missed criterion; falls back to its label when values are absent.
-    static func criterion(_ criterion: AuthoredQuest.Failure.Criterion, locale: Locale) -> String {
+    /// "12/30 km" for an unmet criterion of the best attempt; falls back to its label when values are absent.
+    static func criterion(_ criterion: AuthoredQuest.BestAttempt.Criterion, locale: Locale) -> String {
         guard let current = criterion.current, let required = criterion.required else { return criterion.label }
         let values = "\(value(current, locale: locale))/\(value(required, locale: locale))"
         guard let unit = criterion.unit, !unit.isEmpty else { return values }
