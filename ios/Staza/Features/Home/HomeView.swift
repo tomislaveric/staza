@@ -42,19 +42,21 @@ struct HomeView: View {
 
     @ViewBuilder
     private func loaded(_ content: HomeContent) -> some View {
-        LevelHeroCard(progress: content.progress)
+        // Order by what the player can act on: where they stand, what to ride next, what to
+        // unlock in the app now, then what the last ride gave them.
+        LevelStrip(progress: content.progress)
         let highlights = content.highlights
         if content.latest == nil {
             OnboardingCard(onAddActivity: onAddActivity)
         } else {
             UpNextSection(highlights: highlights, perform: open)
         }
+        if highlights.showsSkills {
+            SkillHighlightsSection(highlights: highlights) { onSelectTab(.skillAtlas) }
+        }
         if content.latest != nil {
             // The onboarding card already covers the empty case.
             recentActivity(content)
-        }
-        if highlights.showsSkills {
-            SkillHighlightsSection(highlights: highlights) { onSelectTab(.skillAtlas) }
         }
         HomeAchievementsSection(
             achievements: content.achievements,

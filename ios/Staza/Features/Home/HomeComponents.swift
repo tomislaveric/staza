@@ -64,6 +64,34 @@ struct LevelHeroCard: View {
     }
 }
 
+/// Slim level row for Home: "Level 6" and the XP on one line, the trail below. Progress keeps
+/// the big `LevelHeroCard`.
+struct LevelStrip: View {
+    let progress: PlayerProgress
+    @Environment(\.locale) private var locale
+
+    private var fraction: Double { min(max(progress.progressPercent, 0), 100) / 100 }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: StazaSpacing.sm) {
+            HStack(alignment: .firstTextBaseline, spacing: StazaSpacing.sm) {
+                Text("home.level \(StazaFormat.number(Double(progress.level), locale: locale))")
+                    .font(StazaFont.title)
+                    .foregroundStyle(StazaColor.textPrimary)
+                Spacer(minLength: StazaSpacing.sm)
+                Text("home.xp \(StazaFormat.number(progress.currentLevelXp, locale: locale)) \(StazaFormat.number(progress.nextLevelXp, locale: locale))")
+                    .font(StazaFont.metric)
+                    .foregroundStyle(StazaColor.textMuted)
+                    .lineLimit(1)
+            }
+            TrailProgress(value: fraction)
+                .accessibilityLabel(Text("home.progress.accessibility"))
+        }
+        .padding(.vertical, StazaSpacing.xs)
+        .accessibilityElement(children: .combine)
+    }
+}
+
 /// One featured next step (web `HomeUpNext`): the easiest active quest, else an active
 /// exploration, else planning one.
 struct UpNextSection: View {
@@ -101,7 +129,7 @@ struct UpNextSection: View {
                     overline: Text("home.upNext.exploration"),
                     title: Text(verbatim: exploration.title),
                     goal: Text(verbatim: exploration.description),
-                    xp: exploration.rewardXp
+                    xp: QuestPills.showsReward(exploration.rewardXp) ? exploration.rewardXp : nil
                 ) { EmptyView() }
             }
             .buttonStyle(.stazaCardPress)
@@ -124,7 +152,7 @@ struct UpNextSection: View {
     private func questCard(_ quest: AuthoredQuest) -> some View {
         featured(
             tint: StazaColor.accent,
-            overline: Text(verbatim: quest.chainTitle) + Text(verbatim: "  ·  ") + Text("quests.pill.step \(quest.step) \(quest.totalSteps)"),
+            overline: Text(verbatim: quest.chainTitle) + Text(verbatim: " · ") + Text("quests.pill.step \(quest.step) \(quest.totalSteps)"),
             title: Text(verbatim: quest.title),
             goal: Text(verbatim: quest.description),
             xp: quest.xp
@@ -183,7 +211,6 @@ struct UpNextSection: View {
         .overlay(alignment: .leading) {
             Capsule().fill(tint).frame(width: 4).padding(.vertical, StazaSpacing.lg)
         }
-        .overlay(shape.strokeBorder(tint.opacity(0.35), lineWidth: 1))
         .contentShape(shape)
         .accessibilityElement(children: .combine)
     }
@@ -191,23 +218,31 @@ struct UpNextSection: View {
     private func explorationRow(_ exploration: QuestInstance) -> some View {
         StazaCard(padding: StazaSpacing.sm + StazaSpacing.xs) {
             HStack(spacing: StazaSpacing.sm) {
-                IconBadge(systemImage: "map", tint: StazaColor.markerRing, size: 32)
+                Capsule()
+                    .fill(StazaColor.markerRing)
+                    .frame(width: 3)
+                    .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: StazaSpacing.xxs) {
-                    OverlineText("home.upNext.exploration")
+                    Text("home.upNext.exploration")
+                        .font(StazaFont.overline)
+                        .foregroundStyle(StazaColor.markerRing)
                     Text(verbatim: exploration.title)
                         .font(StazaFont.subheadline.weight(.semibold))
                         .foregroundStyle(StazaColor.textPrimary)
                         .lineLimit(1)
                 }
                 Spacer(minLength: StazaSpacing.sm)
-                Text("home.quest.reward \(StazaFormat.number(exploration.rewardXp, locale: locale))")
-                    .font(StazaFont.metric)
-                    .foregroundStyle(StazaColor.accent)
+                if QuestPills.showsReward(exploration.rewardXp) {
+                    Text("home.quest.reward \(StazaFormat.number(exploration.rewardXp, locale: locale))")
+                        .font(StazaFont.metric)
+                        .foregroundStyle(StazaColor.accent)
+                }
                 Image(systemName: "chevron.right")
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(StazaColor.textSubtle)
                     .accessibilityHidden(true)
             }
+            .fixedSize(horizontal: false, vertical: true)
         }
         .accessibilityElement(children: .combine)
     }
@@ -238,7 +273,7 @@ struct SkillHighlightsSection: View {
                 Label { Text("home.skillHighlights.spend \(highlights.skillPoints)") } icon: { Image(systemName: "chevron.right") }
                     .labelStyle(TrailingIconLabelStyle())
                     .font(StazaFont.footnote.weight(.medium))
-                    .foregroundStyle(StazaColor.accent)
+                    .foregroundStyle(StazaColor.textMuted)
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("homeSkill.spend")

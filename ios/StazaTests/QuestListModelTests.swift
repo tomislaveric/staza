@@ -65,4 +65,9 @@ final class QuestListModelTests: XCTestCase {
             XCTAssertEqual(QuestPills.criterion(criterion, locale: Locale(identifier: "en_US")), "12.5/30 km")
         }
     }
+
+    func testRewardHiddenWhenZero() {
+        XCTAssertFalse(QuestPills.showsReward(0))
+        XCTAssertTrue(QuestPills.showsReward(100))
+    }
 }

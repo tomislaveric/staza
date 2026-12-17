@@ -1,15 +1,19 @@
 import SwiftUI
 
-/// Generic quest row: state stripe, title (with optional NEW pill), one-line goal and pills.
-/// `completed` rows are dimmed with a success stripe; `showsChevron` marks the row as navigable.
+/// Generic quest row: state stripe, optional overline, title (with optional NEW pill), one-line
+/// goal, pills and trailing XP. `completed` rows are dimmed with a success stripe; `showsChevron`
+/// marks the row as navigable.
 struct TaskRow<Pills: View>: View {
     let completed: Bool
     var isNew = false
+    var overline: AnyView? = nil
     let title: Text
     var goal: Text?
     var showsChevron = false
+    var xp: Double? = nil
     @ViewBuilder let pills: Pills
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.locale) private var locale
 
     var body: some View {
         HStack(alignment: .center, spacing: StazaSpacing.sm) {
@@ -19,6 +23,7 @@ struct TaskRow<Pills: View>: View {
                     .frame(width: 3)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: StazaSpacing.xs) {
+                    if let overline { overline }
                     HStack(alignment: .firstTextBaseline, spacing: StazaSpacing.sm) {
                         title
                             .font(StazaFont.headline)
@@ -41,6 +46,14 @@ struct TaskRow<Pills: View>: View {
                     }
                 }
                 .opacity(completed ? 0.7 : 1)
+                if let xp {
+                    Text("home.quest.reward \(StazaFormat.number(xp, locale: locale))")
+                        .font(StazaFont.metric)
+                        .foregroundStyle(StazaColor.accent)
+                        .lineLimit(1)
+                        .fixedSize()
+                        .opacity(completed ? 0.7 : 1)
+                }
             }
             .fixedSize(horizontal: false, vertical: true)
             if showsChevron {
@@ -65,9 +78,11 @@ struct QuestTaskRow: View {
         TaskRow(
             completed: quest.state == .completed,
             isNew: quest.isNew == true,
+            overline: AnyView(QuestOverline(quest: quest)),
             title: Text(verbatim: quest.title),
             goal: Text(verbatim: quest.description),
-            showsChevron: showsChevron
+            showsChevron: showsChevron,
+            xp: QuestPills.showsReward(quest.xp) ? quest.xp : nil
         ) {
             if quest.state == .completed {
                 StazaChip("quests.state.completed", systemImage: "checkmark", tint: StazaColor.success)
@@ -78,8 +93,6 @@ struct QuestTaskRow: View {
                 }
             }
             StazaChip(QuestPills.difficulty(quest.difficulty))
-            StazaChip("quests.pill.step \(quest.step) \(quest.totalSteps)")
-            StazaChip("home.quest.reward \(StazaFormat.number(quest.xp, locale: locale))", tint: StazaColor.accent)
         }
     }
 }
@@ -159,7 +172,23 @@ struct LockedQuestRow: View {
     }
 }
 
+/// "Chain · Step 1/2" above a quest's title, on Home and in quest lists.
+struct QuestOverline: View {
+    let quest: AuthoredQuest
+
+    var body: some View {
+        (Text(verbatim: quest.chainTitle) + Text(verbatim: " · ") + Text("quests.pill.step \(quest.step) \(quest.totalSteps)"))
+            .font(StazaFont.overline)
+            .foregroundStyle(quest.state == .completed ? StazaColor.textMuted : StazaColor.accent)
+            .lineLimit(1)
+            .truncationMode(.tail)
+    }
+}
+
 enum QuestPills {
+    /// A reward of 0 XP isn't worth showing.
+    static func showsReward(_ xp: Double) -> Bool { xp > 0 }
+
     static func difficulty(_ difficulty: String) -> LocalizedStringKey {
         switch difficulty {
         case "easy": "quests.difficulty.easy"
