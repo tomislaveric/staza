@@ -42,6 +42,13 @@ describe("parseGpx", () => {
     expect(flat.metadata.elevationGainM).toBeUndefined();
   });
 
+  it("keeps each point's elevation when the file has one", () => {
+    const parsed = parseGpx(gpx(`<trkseg>${
+      point(50, 9, "2026-01-01T10:00:00Z", 100.5)}${point(50, 9.1, "2026-01-01T10:01:00Z")}</trkseg>`));
+    expect(parsed.track.map((p) => p.elevationM)).toEqual([100.5, undefined]);
+    expect("elevationM" in parsed.track[1]).toBe(false);
+  });
+
   it("rejects non-GPX input and tracks without two timestamped points", () => {
     expect(() => parseGpx("<html></html>")).toThrow(UserInputError);
     expect(() => parseGpx(gpx(`<trkseg>${point(50, 9, "2026-01-01T10:00:00Z")}</trkseg>`))).toThrow(UserInputError);

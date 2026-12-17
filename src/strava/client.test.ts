@@ -44,7 +44,7 @@ describe("StravaClient", () => {
     expect(new Headers(init.headers).get("Authorization")).toBe("Bearer access");
   });
 
-  it("requests only latlng and time streams and accepts both response shapes", async () => {
+  it("requests only latlng, time and altitude streams and accepts both response shapes", async () => {
     const keyed = { latlng: { data: [[1, 2]] }, time: { data: [0] } };
     const fetchImpl = vi.fn()
       .mockResolvedValueOnce(json(keyed))
@@ -52,7 +52,7 @@ describe("StravaClient", () => {
     const client = new StravaClient(settings, fetchImpl);
     expect(await client.getActivityStreams("access", "99")).toEqual(keyed);
     expect(await client.getActivityStreams("access", "99")).toEqual(keyed);
-    expect(fetchImpl.mock.calls[0][0]).toBe("https://www.strava.com/api/v3/activities/99/streams?keys=latlng%2Ctime&key_by_type=true");
+    expect(fetchImpl.mock.calls[0][0]).toBe("https://www.strava.com/api/v3/activities/99/streams?keys=latlng%2Ctime%2Caltitude&key_by_type=true");
   });
 
   it("maps API failures to safe error codes", async () => {

@@ -8,6 +8,8 @@ interface FitRecord {
   position_lat?: number;
   position_long?: number;
   timestamp?: Date | string | number;
+  altitude?: number;
+  enhanced_altitude?: number;
 }
 
 interface FitData {
@@ -104,10 +106,13 @@ export const usableFitTrackPoints = (records: FitRecord[]): TrackPoint[] => {
       }
       const timestampMs = new Date(record.timestamp).getTime();
       if (!Number.isFinite(timestampMs)) return undefined;
+      const elevationM = [record.enhanced_altitude, record.altitude]
+        .find((value) => typeof value === "number" && Number.isFinite(value));
       return {
         latitude: record.position_lat,
         longitude: record.position_long,
-        timestampMs
+        timestampMs,
+        ...(elevationM === undefined ? {} : { elevationM })
       };
     })
     .filter((point): point is TrackPoint => point !== undefined)

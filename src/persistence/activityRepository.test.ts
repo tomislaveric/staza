@@ -333,6 +333,62 @@ describePersistence("ActivityRepository", () => {
     expect(await repository!.getProgress(playerId)).toMatchObject({ totalXp: 50 });
     expect((await pool!.query("SELECT 1 FROM fartlek_completions WHERE player_id = $1", [playerId])).rowCount).toBe(1);
   });
+  it("adds the best time from earlier rides to the replay's Flowline completions", async () => {
+    await pool!.query(
+      `INSERT INTO fartleks (
+        id, name, geometry, start_latitude, start_longitude, end_latitude, end_longitude, length_meters,
+        status, source_type, source_external_id, suitability_score, mapping_confidence,
+        bbox_min_latitude, bbox_min_longitude, bbox_max_latitude, bbox_max_longitude
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'published', 'osm', 'way:2', 90, 95, $4, $5, $6, $7)`,
+      [
+        "fartlek-best", "Best Straight",
+        JSON.stringify({ type: "LineString", coordinates: [[12.5683, 55.6761], [12.5693, 55.6771]] }),
+        55.6761, 12.5683, 55.6771, 12.5693, 3_000
+      ]
+    );
+    // Each ride on its own day, so the duplicate check doesn't merge them.
+    const ride = (id: string, startedAt: number, elapsedTimeS: number): [Activity, ActivityResult] => [
+      {
+        ...activity(id),
+        startedAt,
+        endedAt: startedAt + 600_000,
+        route: [
+          { latitude: 55.6761, longitude: 12.5683, timestampMs: startedAt },
+          { latitude: 55.6771, longitude: 12.5693, timestampMs: startedAt + 600_000 }
+        ]
+      },
+      {
+        ...result(id, 0),
+        totalPoints: 0,
+        collectedCount: 0,
+        collectibles: [],
+        events: [],
+        fartlekCompletions: [{
+          fartlekId: "fartlek-best",
+          fartlekName: "Best Straight",
+          fartlekGeometry: { type: "LineString", coordinates: [[12.5683, 55.6761], [12.5693, 55.6771]] },
+          completedAtTimestampMs: startedAt + 500_000,
+          elapsedTimeS,
+          averageSpeedMps: 3_000 / elapsedTimeS,
+          traversalDirection: "a_to_b",
+          fartlekLengthMSnapshot: 3_000,
+          fartlekGeometryVersionSnapshot: 1
+        }]
+      }
+    ];
+    const day = 86_400_000;
+    const base = Date.parse("2026-03-01T08:00:00.000Z");
+    await repository!.persistCompletedActivity(playerId, ...ride("1".repeat(48), base, 420));
+    await repository!.persistCompletedActivity(playerId, ...ride("2".repeat(48), base + day, 400));
+    await repository!.persistCompletedActivity(playerId, ...ride("3".repeat(48), base + 2 * day, 410));
+    await repository!.persistCompletedActivity(playerId, ...ride("4".repeat(48), base + 3 * day, 380));
+
+    const third = await repository!.getActivity(playerId, "3".repeat(48));
+    expect(third?.replay?.activityResult.fartlekCompletions[0].previousBestElapsedTimeS).toBe(400);
+    const first = await repository!.getActivity(playerId, "1".repeat(48));
+    expect(first?.replay?.activityResult.fartlekCompletions[0].previousBestElapsedTimeS).toBeUndefined();
+  });
+
   it("persists base and fractional distance XP exactly once", async () => {
     const id = "e".repeat(48);
     const baseResult: ActivityResult = {

@@ -23,17 +23,19 @@ describe("timelineMarks", () => {
           { sourceId: "a", activityTimestamp: 250, collectible: { name: "Col" } },
           { sourceId: "b", activityTimestamp: 500, repeat: true }
         ],
-        fartlekCompletions: [{ fartlekName: "K 20", completedAtTimestampMs: 750 }]
+        fartlekCompletions: [{ fartlekName: "K 20", completedAtTimestampMs: 750, elapsedTimeS: 0.1 }]
       }
     }, [{ kind: "break", startMs: 100 }, { kind: "short", startMs: 200 }, { kind: "pause", startMs: 900 }]);
 
     expect(marks.map(({ kind, at, label }) => ({ kind, at, label }))).toEqual([
       { kind: "break", at: 0.1, label: "Break" },
       { kind: "stop", at: 0.9, label: "Stop" },
-      { kind: "flowline", at: 0.75, label: "K 20" },
+      { kind: "flowline", at: 0.65, label: "K 20" },
       { kind: "collectible", at: 0.25, label: "Col" },
       { kind: "revisit", at: 0.5, label: "b" }
     ]);
+    // A Flowline spans from its start to its finish.
+    expect(marks.find((mark) => mark.kind === "flowline")).toMatchObject({ at: 0.65, endAt: 0.75 });
   });
 });
 

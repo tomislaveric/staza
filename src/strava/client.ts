@@ -43,6 +43,7 @@ export interface StravaActivitySummary {
 export interface StravaStreams {
   latlng?: { data?: unknown };
   time?: { data?: unknown };
+  altitude?: { data?: unknown };
 }
 
 type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
@@ -156,10 +157,10 @@ export class StravaClient {
       typeof item === "object" && item !== null && Number.isSafeInteger((item as { id?: unknown }).id));
   }
 
-  /** Fetches only the selected activity's latlng and time streams. */
+  /** Fetches only the selected activity's latlng, time and altitude streams. */
   async getActivityStreams(accessToken: string, activityId: string): Promise<StravaStreams> {
     const url = `${API_URL}/activities/${encodeURIComponent(activityId)}/streams?${new URLSearchParams({
-      keys: "latlng,time",
+      keys: "latlng,time,altitude",
       key_by_type: "true"
     })}`;
     const body = await this.apiRequest(url, accessToken, "invalid_streams");

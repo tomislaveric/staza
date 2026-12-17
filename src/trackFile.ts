@@ -68,9 +68,11 @@ export const parseGpx = (source: string): ParsedTrack => {
       !Number.isFinite(latitude) || !Number.isFinite(longitude) || !Number.isFinite(timestampMs)
       || Math.abs(latitude) > 90 || Math.abs(longitude) > 180
     ) continue;
-    points.push({ latitude, longitude, timestampMs });
-    const elevation = Number(firstText(match[2] ?? "", "ele"));
-    if (firstText(match[2] ?? "", "ele") !== undefined && Number.isFinite(elevation)) elevations.push(elevation);
+    const elevationText = firstText(match[2] ?? "", "ele");
+    const elevation = Number(elevationText);
+    const hasElevation = elevationText !== undefined && elevationText.trim() !== "" && Number.isFinite(elevation);
+    points.push({ latitude, longitude, timestampMs, ...(hasElevation ? { elevationM: elevation } : {}) });
+    if (hasElevation) elevations.push(elevation);
   }
   if (points.length < 2) throw new UserInputError("GPX file needs at least two track points with timestamps.");
   points.sort((left, right) => left.timestampMs - right.timestampMs);

@@ -8,6 +8,7 @@ import { collectibleMoments } from "../replay-moment.js";
 import { momentIconUrl } from "./replay-moment-overlay.js";
 import { collectibleCategoryLabel, formatCollectibleDistance } from "./world/collectible-detail.js";
 import { hudDistanceLabel, routeDistanceAt, timelineMarks } from "../replay-hud.js";
+import { formatGap, profilePoints, runVerdict } from "../replay-flowline.js";
 
 const REWARD_WINDOW_MS = 1_500;
 const XP_ANIMATION_MS = 420;
@@ -31,6 +32,7 @@ export const ReplayTab = ({ resultBar = "" } = {}) => `
         <strong data-hud-distance></strong>
         <small data-hud-time></small>
       </div>
+      ${FlowlineRunHud}
     </div>
     <div class="replay-dock" data-replay-dock>
       ${resultBar}
@@ -45,6 +47,41 @@ export const ReplayTab = ({ resultBar = "" } = {}) => `
       </div>
     </div>
   </section>
+`;
+
+/**
+ * The HUD during a Flowline run: it takes the place of the normal HUD (same corner) and carries
+ * the run's live numbers, then its result. Filled in by `updateRunHud`.
+ */
+const PROFILE_WIDTH = 132;
+const PROFILE_HEIGHT = 22;
+const FlowlineRunHud = `
+  <div class="replay-hud-run" data-run-hud>
+    <header class="replay-hud-run-head">
+      <span class="replay-hud-run-kind">Flowline</span>
+      <strong data-run-name></strong>
+      <small class="replay-hud-run-new" data-run-new hidden>New</small>
+    </header>
+    <div class="replay-hud-run-live" data-run-live>
+      <div class="replay-hud-run-speed"><strong data-run-speed>0</strong><small>km/h</small></div>
+      <div class="replay-hud-run-time"><strong data-run-time>0:00</strong><small data-run-gap></small></div>
+    </div>
+    <div class="replay-hud-run-result" data-run-result hidden>
+      <strong data-run-verdict></strong>
+      <small data-run-summary></small>
+    </div>
+    <div class="replay-hud-run-progress">
+      <span class="replay-hud-run-track"><span data-run-fill></span></span>
+      <small data-run-distance></small>
+    </div>
+    <div class="replay-hud-run-elevation" data-run-elevation hidden>
+      <svg viewBox="0 0 ${PROFILE_WIDTH} ${PROFILE_HEIGHT}" width="${PROFILE_WIDTH}" height="${PROFILE_HEIGHT}" aria-hidden="true">
+        <polyline data-run-profile fill="none"></polyline>
+        <line data-run-cursor y1="0" y2="${PROFILE_HEIGHT}"></line>
+      </svg>
+      <small><span data-run-elevation-now></span> <span data-run-gain></span></small>
+    </div>
+  </div>
 `;
 
 /** A static Staza map thumbnail showing the completed activity result (route + collected). */
@@ -180,6 +217,13 @@ const CollectibleRow = (row, index, formatNumber) => {
   `;
 };
 
+/** "New best −0:08" / "+0:05 vs best" next to a Flowline row; nothing on a first run. */
+const flowlineBestLabel = (completion) => {
+  if (!Number.isFinite(completion.previousBestElapsedTimeS)) return "";
+  const verdict = runVerdict({ elapsedS: completion.elapsedTimeS, previousBestS: completion.previousBestElapsedTimeS });
+  return `<small class="ride-flowline-best is-${verdict.kind}" data-flowline-best>${escapeHtml(verdict.label)}</small>`;
+};
+
 const FlowlineRow = (completion, index) => `
   <li class="ride-flowline" data-flowline-row="${escapeHtml(completion.fartlekId)}"${index >= FLOWLINES_SHOWN ? " data-flowline-extra hidden" : ""}>
     <b class="fartlek-swatch is-unvisited" aria-hidden="true"></b>
@@ -190,6 +234,7 @@ const FlowlineRow = (completion, index) => `
       formatElapsed(completion.elapsedTimeS),
       formatSpeed(completion.averageSpeedMps)
     ].map((value) => escapeHtml(value)).join(" \u00b7 ")}</small>
+    ${flowlineBestLabel(completion)}
   </li>
 `;
 
@@ -392,6 +437,25 @@ export const mountReplayTab = (mountPoint, replay, basemap, activity) => {
     distance: mountPoint.querySelector("[data-hud-distance]"),
     time: mountPoint.querySelector("[data-hud-time]")
   };
+  const runHud = mountPoint.querySelector("[data-run-hud]");
+  const run = runHud && {
+    name: runHud.querySelector("[data-run-name]"),
+    isNew: runHud.querySelector("[data-run-new]"),
+    live: runHud.querySelector("[data-run-live]"),
+    speed: runHud.querySelector("[data-run-speed]"),
+    time: runHud.querySelector("[data-run-time]"),
+    gap: runHud.querySelector("[data-run-gap]"),
+    result: runHud.querySelector("[data-run-result]"),
+    verdict: runHud.querySelector("[data-run-verdict]"),
+    summary: runHud.querySelector("[data-run-summary]"),
+    fill: runHud.querySelector("[data-run-fill]"),
+    distance: runHud.querySelector("[data-run-distance]"),
+    elevation: runHud.querySelector("[data-run-elevation]"),
+    profile: runHud.querySelector("[data-run-profile]"),
+    cursor: runHud.querySelector("[data-run-cursor]"),
+    elevationNow: runHud.querySelector("[data-run-elevation-now]"),
+    gain: runHud.querySelector("[data-run-gain]")
+  };
   const timeline = mountPoint.querySelector("[data-replay-timeline]");
   const timelineFill = mountPoint.querySelector("[data-timeline-fill]");
   const endOverlay = mountPoint.querySelector("[data-replay-end]");
@@ -517,6 +581,57 @@ export const mountReplayTab = (mountPoint, replay, basemap, activity) => {
     if (timelineFill) timelineFill.style.width = `${fraction * 100}%`;
     timeline?.setAttribute("aria-valuenow", String(Math.round(fraction * 100)));
   };
+  // During a Flowline run the HUD swaps to the run's live numbers, then its result.
+  let shownRunId;
+  const updateRunHud = (frame) => {
+    const presence = frame?.presence ?? 0;
+    const active = presence > 0.05;
+    section?.classList.toggle("is-run", active);
+    section?.style.setProperty("--replay-action", String(frame?.action ?? 0));
+    if (!run || !active) {
+      shownRunId = undefined;
+      return;
+    }
+    const { active: { run: current, phase }, stats } = frame;
+    if (shownRunId !== current.id) {
+      shownRunId = current.id;
+      run.name.textContent = current.name;
+      run.isNew.hidden = !current.hiddenFound;
+      run.profile.setAttribute("points", "");
+      const { profile } = frame;
+      run.elevation.hidden = !profile;
+      if (profile) run.profile.setAttribute("points", profilePoints(profile, PROFILE_WIDTH, PROFILE_HEIGHT));
+    }
+    const finished = phase === "result";
+    runHud.classList.toggle("is-approach", phase === "approach");
+    run.live.hidden = finished;
+    run.result.hidden = !finished;
+    run.speed.textContent = decimalFormatter(phase === "approach" ? 0 : stats.speedMps * 3.6, 0);
+    run.time.textContent = formatElapsed(stats.elapsedS);
+    const showGap = stats.gapS !== undefined && phase === "run" && stats.fraction > 0.05;
+    run.gap.textContent = showGap ? `${formatGap(stats.gapS)} vs best` : current.previousBestS === undefined ? "" : `Best ${formatElapsed(current.previousBestS)}`;
+    run.gap.classList.toggle("is-ahead", showGap && Math.round(stats.gapS) < 0);
+    run.gap.classList.toggle("is-behind", showGap && Math.round(stats.gapS) > 0);
+    if (finished) {
+      const verdict = runVerdict(current);
+      run.verdict.textContent = verdict.label;
+      run.verdict.className = `is-${verdict.kind}`;
+      run.summary.textContent = [
+        formatElapsed(current.elapsedS),
+        `${decimalFormatter(current.averageSpeedMps * 3.6, 1)} km/h avg`,
+        Number.isFinite(current.xp) && current.xp > 0 ? `+${xpFormatter.format(current.xp)} XP` : ""
+      ].filter(Boolean).join(" \u00b7 ");
+    }
+    run.fill.style.width = `${stats.fraction * 100}%`;
+    run.distance.textContent = `${decimalFormatter(stats.distanceMeters / 1000, 1)} / ${decimalFormatter(current.lengthMeters / 1000, 1)} km`;
+    if (!run.elevation.hidden) {
+      const x = (stats.fraction * PROFILE_WIDTH).toFixed(1);
+      run.cursor.setAttribute("x1", x);
+      run.cursor.setAttribute("x2", x);
+      run.elevationNow.textContent = Number.isFinite(stats.elevationM) ? `${xpFormatter.format(Math.round(stats.elevationM))} m` : "";
+      run.gain.textContent = Number.isFinite(stats.gainM) ? `+${xpFormatter.format(Math.round(stats.gainM))} m` : "";
+    }
+  };
   // The settled result, however the end is reached (played through, or jumped to on the timeline).
   const showResult = () => {
     setReplaying(false);
@@ -543,9 +658,11 @@ export const mountReplayTab = (mountPoint, replay, basemap, activity) => {
   const mountTimeline = (instance) => {
     if (!timeline) return;
     const marks = timeline.querySelector("[data-timeline-marks]");
-    marks.innerHTML = timelineMarks(replay, instance.stops ?? []).map((mark) => `
-      <span class="replay-timeline-mark is-${mark.kind}" style="left: ${(mark.at * 100).toFixed(3)}%" title="${escapeHtml(mark.label)}"></span>
-    `).join("");
+    marks.innerHTML = timelineMarks(replay, instance.stops ?? []).map((mark) => {
+      // Flowlines span their run; a minimum width keeps short ones visible.
+      const width = mark.endAt === undefined ? "" : ` width: max(8px, ${((mark.endAt - mark.at) * 100).toFixed(3)}%);`;
+      return `<span class="replay-timeline-mark is-${mark.kind}" style="left: ${(mark.at * 100).toFixed(3)}%;${width}" title="${escapeHtml(mark.label)}"></span>`;
+    }).join("");
     const seekToFraction = (fraction) => {
       const clamped = Math.max(0, Math.min(1, fraction));
       instance.seek(clamped >= 1 ? 1 : instance.progressAt(replay.activity.startedAt + clamped * activitySpan));
@@ -598,7 +715,8 @@ export const mountReplayTab = (mountPoint, replay, basemap, activity) => {
       setXpTarget(0, true);
     },
     onReplayComplete: showResult,
-    onReady: () => button.removeAttribute("disabled")
+    onReady: () => button.removeAttribute("disabled"),
+    onFlowlineRun: updateRunHud
   });
 
   mounted.then((instance) => {

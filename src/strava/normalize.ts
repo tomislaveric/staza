@@ -30,7 +30,7 @@ const validCoordinate = (latitude: unknown, longitude: unknown): latitude is num
   && !(latitude === 0 && longitude === 0);
 
 /**
- * Converts Strava `latlng` + `time` streams into canonical absolute-UTC TrackPoints. Invalid
+ * Converts Strava `latlng` + `time` (+ optional `altitude`) streams into canonical absolute-UTC TrackPoints. Invalid
  * coordinates are dropped and timestamps must strictly increase.
  */
 export const normalizeStravaTrack = (startDate: string | undefined, streams: StravaStreams): TrackPoint[] => {
@@ -38,6 +38,7 @@ export const normalizeStravaTrack = (startDate: string | undefined, streams: Str
   const latlng = streams.latlng?.data;
   const time = streams.time?.data;
   if (!Number.isFinite(startMs) || !Array.isArray(latlng) || !Array.isArray(time)) throw new StravaError("invalid_streams");
+  const altitude = Array.isArray(streams.altitude?.data) ? streams.altitude.data : [];
   const points: TrackPoint[] = [];
   const length = Math.min(latlng.length, time.length);
   for (let index = 0; index < length; index += 1) {
@@ -48,7 +49,13 @@ export const normalizeStravaTrack = (startDate: string | undefined, streams: Str
     if (!validCoordinate(latitude, longitude)) continue;
     const timestampMs = startMs + offset * 1000;
     if (points.length > 0 && timestampMs <= points.at(-1)!.timestampMs) continue;
-    points.push({ latitude, longitude: longitude as number, timestampMs });
+    const elevationM = altitude[index];
+    points.push({
+      latitude,
+      longitude: longitude as number,
+      timestampMs,
+      ...(typeof elevationM === "number" && Number.isFinite(elevationM) ? { elevationM } : {})
+    });
   }
   if (points.length < 2) throw new StravaError("invalid_streams");
   return points;

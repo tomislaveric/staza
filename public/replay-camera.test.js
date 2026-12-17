@@ -36,6 +36,28 @@ describe("replayPacing", () => {
     expect(pacing.timestampAt(1)).toBe(endedAt);
   });
 
+  it("gives a stretch (a Flowline run) its playback time and shrinks it under the cap", () => {
+    // Minutes 30 to 33 of a one-hour ride: 1 s of a 20 s replay, stretched to 5 s.
+    const stretches = [{ startMs: 1_800_000, endMs: 1_980_000, playSeconds: 5 }];
+    const pacing = replayPacing({ startedAt, endedAt, baseSeconds: 20, stretches });
+    expect(pacing.durationSeconds).toBeCloseTo(24, 1);
+    const played = (pacing.progressAt(1_980_000) - pacing.progressAt(1_800_000)) * pacing.durationSeconds;
+    expect(played).toBeCloseTo(5, 1);
+    expect(pacing.focusAt(1_890_000)).toBe(0);
+
+    const capped = replayPacing({ startedAt, endedAt, baseSeconds: 20, stretches, maxSeconds: 22 });
+    expect(capped.durationSeconds).toBe(22);
+    const cappedPlayed = (capped.progressAt(1_980_000) - capped.progressAt(1_800_000)) * capped.durationSeconds;
+    expect(cappedPlayed).toBeCloseTo(3, 1);
+  });
+
+  it("adds a hold to a short stretch, for a sharp slow-down", () => {
+    const pacing = replayPacing({ startedAt, endedAt, baseSeconds: 20, stretches: [{ startMs: 1_800_000, endMs: 1_836_000, holdSeconds: 1 }] });
+    expect(pacing.durationSeconds).toBeCloseTo(21, 1);
+    const played = (pacing.progressAt(1_836_000) - pacing.progressAt(1_800_000)) * pacing.durationSeconds;
+    expect(played).toBeCloseTo(1.2, 1);
+  });
+
   it("folds a stop into its fixed playback time", () => {
     // A 30-minute stop in a one-hour ride takes 1 s instead of 10 s of a 20 s replay.
     const stop = { startMs: 900_000, endMs: 2_700_000, holdSeconds: 1 };

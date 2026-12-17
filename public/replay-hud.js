@@ -35,7 +35,8 @@ export const routeDistanceAt = (route, totalMeters) => {
 
 /**
  * Markers along the timeline, placed by activity time (0..1) so it shows where in the ride
- * things happened: collectibles (revisits muted), completed Flowlines and breaks.
+ * things happened: collectibles (revisits muted), completed Flowlines (as ranges, `at`..`endAt`)
+ * and breaks.
  */
 export const timelineMarks = ({ activity, activityResult }, stops = []) => {
   const span = Math.max(1, activity.endedAt - activity.startedAt);
@@ -44,9 +45,19 @@ export const timelineMarks = ({ activity, activityResult }, stops = []) => {
     ...stops
       .filter((stop) => stop.kind !== "short")
       .map((stop) => ({ kind: stop.kind === "break" ? "break" : "stop", at: at(stop.startMs), timestampMs: stop.startMs, label: stop.kind === "break" ? "Break" : "Stop" })),
+    // A Flowline is a stretch of the ride: from its start (completion minus its time) to its finish.
     ...(activityResult.fartlekCompletions ?? [])
       .filter((completion) => Number.isFinite(completion.completedAtTimestampMs))
-      .map((completion) => ({ kind: "flowline", at: at(completion.completedAtTimestampMs), timestampMs: completion.completedAtTimestampMs, label: completion.fartlekName })),
+      .map((completion) => {
+        const startMs = completion.completedAtTimestampMs - (Number.isFinite(completion.elapsedTimeS) ? completion.elapsedTimeS * 1000 : 0);
+        return {
+          kind: "flowline",
+          at: at(startMs),
+          endAt: at(completion.completedAtTimestampMs),
+          timestampMs: startMs,
+          label: completion.fartlekName
+        };
+      }),
     ...(activityResult.events ?? [])
       .filter((event) => Number.isFinite(event.activityTimestamp))
       .map((event) => ({

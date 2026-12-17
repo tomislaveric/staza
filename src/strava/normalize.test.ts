@@ -24,6 +24,15 @@ describe("Strava normalization", () => {
     ]);
   });
 
+  it("adds the altitude stream to the points when Strava has one", () => {
+    const track = normalizeStravaTrack("2026-05-01T08:00:00Z", {
+      latlng: { data: [[48.2, 16.3], [0, 0], [48.3, 16.4], [48.4, 16.5]] },
+      time: { data: [0, 5, 10, 20] },
+      altitude: { data: [300, 301, 305.5, null] }
+    });
+    expect(track.map((point) => point.elevationM)).toEqual([300, 305.5, undefined]);
+  });
+
   it("rejects missing or unusable streams", () => {
     expect(() => normalizeStravaTrack("2026-05-01T08:00:00Z", { time: { data: [0, 1] } })).toThrow(expect.objectContaining({ code: "invalid_streams" }));
     expect(() => normalizeStravaTrack("2026-05-01T08:00:00Z", { latlng: { data: [[48.2, 16.3]] }, time: { data: [0] } }))

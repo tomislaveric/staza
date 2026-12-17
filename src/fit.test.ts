@@ -49,6 +49,15 @@ describe("FIT coordinate validation", () => {
     expect(usableFitTrackPoints([...good, ...bad])).toHaveLength(2);
     expect(() => usableFitTrackPoints([good[0], ...bad])).toThrow();
   });
+
+  it("keeps the altitude, preferring the enhanced field", () => {
+    const points = usableFitTrackPoints([
+      { position_lat: 1, position_long: 2, timestamp: "2026-01-01T00:00:00Z", altitude: 410, enhanced_altitude: 412.4 },
+      { position_lat: 1.1, position_long: 2.1, timestamp: "2026-01-01T00:00:01Z", altitude: 415 },
+      { position_lat: 1.2, position_long: 2.2, timestamp: "2026-01-01T00:00:02Z" }
+    ]);
+    expect(points.map((point) => point.elevationM)).toEqual([412.4, 415, undefined]);
+  });
 });
 
 describe("FIT sport mapping", () => {

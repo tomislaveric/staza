@@ -14,9 +14,15 @@ const replayWallSeconds = (duration) => replayDurationSeconds(duration) / REPLAY
 const replayCollectibles = (activityResult) => activityResult.collectibles;
 
 const interpolatePosition = (route, timestampMs) => {
-  const afterIndex = route.findIndex((point) => point.timestampMs >= timestampMs);
-  if (afterIndex <= 0) return route[0];
-  if (afterIndex === -1) return route.at(-1);
+  // Binary search for the first point at or after the moment: called many times per frame.
+  if (route.length === 0 || timestampMs <= route[0].timestampMs) return route[0];
+  if (timestampMs > route.at(-1).timestampMs) return route.at(-1);
+  let lo = 0, hi = route.length - 1;
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1;
+    if (route[mid].timestampMs >= timestampMs) hi = mid; else lo = mid;
+  }
+  const afterIndex = hi;
   const before = route[afterIndex - 1];
   const after = route[afterIndex];
   const fraction = (timestampMs - before.timestampMs) / (after.timestampMs - before.timestampMs || 1);

@@ -26,6 +26,12 @@ describe("activity fingerprint", () => {
     expect(isHighConfidenceDuplicate(base, fingerprint(route(), "running"))).toBe(false);
   });
 
+  it("ignores elevation, so a ride imported with altitude matches the same ride without", () => {
+    const flat = route();
+    const elevated = flat.map((point, index) => ({ ...point, elevationM: 300 + index }));
+    expect(fingerprint(elevated)).toEqual(fingerprint(flat));
+  });
+
   it("does not fingerprint tracks with fewer than two usable points", () => {
     expect(createActivityFingerprint({ type: "unknown", route: route(1) })).toBeUndefined();
   });

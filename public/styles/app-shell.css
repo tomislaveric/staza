@@ -2486,6 +2486,176 @@ button.home-tile {
     font-variant-numeric: tabular-nums;
     font-weight: 500;
 }
+/* Flowline run: the HUD swaps to the run's live numbers (replay-tab.js, FlowlineRunHud). */
+.replay-hud-run {
+    background: rgb(11 12 15 / 88%);
+    border: 1px solid rgb(159 211 228 / 28%);
+    border-radius: 8px;
+    display: none;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 200px;
+    padding: 8px 12px 9px;
+}
+.activity-replay-map.is-run .replay-hud-xp,
+.activity-replay-map.is-run .replay-hud-clock {
+    display: none;
+}
+.activity-replay-map.is-run .replay-hud-run {
+    animation: replay-run-in 260ms ease-out;
+    display: flex;
+}
+@keyframes replay-run-in {
+    from { opacity: 0; transform: translateY(-6px); }
+}
+.replay-hud-run-head {
+    align-items: baseline;
+    display: flex;
+    gap: 8px;
+    min-width: 0;
+}
+.replay-hud-run-kind {
+    color: #9fd3e4;
+    flex: none;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+.replay-hud-run-head strong {
+    color: var(--text-primary);
+    font-family: var(--font-display);
+    font-size: 16px;
+    font-weight: 600;
+    max-width: 14rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.replay-hud-run-new {
+    color: var(--accent-yellow);
+    font-family: var(--font-display);
+    font-size: 11px;
+}
+.replay-hud-run-new[hidden],
+.replay-hud-run-live[hidden],
+.replay-hud-run-result[hidden],
+.replay-hud-run-elevation[hidden] {
+    display: none;
+}
+.replay-hud-run-live {
+    align-items: flex-end;
+    display: flex;
+    gap: 18px;
+    justify-content: space-between;
+}
+.replay-hud-run-speed,
+.replay-hud-run-time {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+.replay-hud-run-speed {
+    align-items: baseline;
+    flex-direction: row;
+    gap: 4px;
+}
+.replay-hud-run-speed strong {
+    color: var(--text-primary);
+    font-family: var(--font-display);
+    font-size: 34px;
+    font-variant-numeric: tabular-nums;
+    font-weight: 700;
+    line-height: 0.9;
+    min-width: 2ch;
+}
+.replay-hud-run-time {
+    align-items: flex-end;
+}
+.replay-hud-run-time strong {
+    color: var(--text-primary);
+    font-family: var(--font-mono);
+    font-size: 15px;
+    font-variant-numeric: tabular-nums;
+    font-weight: 500;
+}
+.replay-hud-run small {
+    color: var(--text-muted);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+}
+.replay-hud-run-time small.is-ahead,
+.replay-hud-run-result strong.is-best {
+    color: var(--accent-success);
+}
+.replay-hud-run-time small.is-behind,
+.replay-hud-run-result strong.is-slower {
+    color: #e8735f;
+}
+.replay-hud-run.is-approach .replay-hud-run-live {
+    opacity: 0.45;
+}
+.replay-hud-run-result {
+    animation: replay-run-in 260ms ease-out;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+.replay-hud-run-result strong {
+    color: var(--text-primary);
+    font-family: var(--font-display);
+    font-size: 22px;
+    font-weight: 700;
+    line-height: 1;
+}
+.replay-hud-run-progress {
+    align-items: center;
+    display: flex;
+    gap: 8px;
+}
+.replay-hud-run-track {
+    background: #2c3039;
+    border-radius: 2px;
+    display: block;
+    flex: 1;
+    height: 3px;
+    overflow: hidden;
+}
+.replay-hud-run-track span {
+    background: var(--accent-yellow);
+    display: block;
+    height: 100%;
+    width: 0;
+}
+.replay-hud-run-elevation {
+    align-items: center;
+    display: flex;
+    gap: 8px;
+}
+.replay-hud-run-elevation svg {
+    flex: none;
+    overflow: visible;
+}
+.replay-hud-run-elevation polyline {
+    stroke: #9fd3e4;
+    stroke-linejoin: round;
+    stroke-width: 1.5;
+}
+.replay-hud-run-elevation line {
+    stroke: var(--accent-yellow);
+    stroke-width: 1.5;
+}
+/* Action mode: the map edges darken while a run is ridden (--replay-action, 0..1). */
+.activity-replay-map::after {
+    background: radial-gradient(ellipse at 50% 60%, transparent 55%, rgb(0 0 0 / 55%) 100%);
+    content: "";
+    inset: 0;
+    opacity: var(--replay-action, 0);
+    pointer-events: none;
+    position: absolute;
+    z-index: 1;
+}
 /* Dock at the bottom of the map: the result bar (at the end), then play button and timeline. */
 .replay-dock {
     bottom: 12px;
@@ -2565,10 +2735,12 @@ button.home-tile {
 }
 .replay-timeline-mark.is-flowline {
     background: #6b9eac;
+    border: 0;
     border-radius: 2px;
     height: 6px;
     top: 6px;
-    width: 10px;
+    transform: none;
+    width: 8px;
 }
 .replay-timeline-mark.is-break,
 .replay-timeline-mark.is-stop {
@@ -2873,6 +3045,16 @@ button.home-tile {
     font-family: var(--font-display);
     font-size: 11px;
 }
+.ride-flowline-best {
+    font-family: var(--font-mono);
+    font-size: 12px;
+}
+.ride-flowline-best.is-best {
+    color: var(--accent-success);
+}
+.ride-flowline-best.is-slower {
+    color: var(--text-muted);
+}
 .ride-flowline-stats {
     color: var(--text-muted);
     font-family: var(--font-mono);
@@ -2972,6 +3154,39 @@ button.home-tile {
     font-family: var(--font-mono);
     font-size: 12px;
 }
+/* The rider: placed with map.project right after the camera moves (activity-replay-map.js). */
+.replay-rider {
+    left: 0;
+    pointer-events: none;
+    position: absolute;
+    top: 0;
+    will-change: transform;
+    z-index: 1;
+}
+.replay-rider[hidden] {
+    display: none;
+}
+.replay-rider::before,
+.replay-rider::after {
+    border-radius: 50%;
+    content: "";
+    left: 0;
+    position: absolute;
+    top: 0;
+    transform: translate(-50%, -50%);
+}
+.replay-rider::before {
+    background: rgb(232 184 10 / 18%);
+    height: 30px;
+    width: 30px;
+}
+.replay-rider::after {
+    background: #f5f7fa;
+    border: 2px solid #e8b80a;
+    box-shadow: 0 1px 4px rgb(0 0 0 / 45%);
+    height: 12px;
+    width: 12px;
+}
 /* Collectible moment: positioned at the collectible by replay-moment-overlay.js each frame. */
 .replay-moment {
     left: 0;
@@ -3064,6 +3279,107 @@ button.home-tile {
     font-size: 15px;
     letter-spacing: 0.08em;
     text-transform: uppercase;
+}
+/* Flowline run on the map: start gate, finish line and ghost (replay-flowline-overlay.js). */
+.replay-run {
+    inset: 0;
+    pointer-events: none;
+    position: absolute;
+    z-index: 1;
+}
+.replay-run-gate,
+.replay-run-finish,
+.replay-run-ghost {
+    left: 0;
+    position: absolute;
+    top: 0;
+}
+.replay-run-gate-bar {
+    background: #9fd3e4;
+    border-radius: 2px;
+    box-shadow: 0 0 10px rgb(159 211 228 / 60%);
+    height: 4px;
+    left: -14px;
+    position: absolute;
+    top: -2px;
+    transition: background 200ms ease, box-shadow 200ms ease, opacity 300ms ease;
+    width: 28px;
+}
+.replay-run-gate-label {
+    background: rgb(11 12 15 / 88%);
+    border: 1px solid rgb(159 211 228 / 35%);
+    border-radius: 6px;
+    display: flex;
+    flex-direction: column;
+    left: 0;
+    padding: 4px 9px;
+    position: absolute;
+    top: 0;
+    transform: translate(-50%, calc(-100% - 12px));
+    transition: opacity 300ms ease;
+    white-space: nowrap;
+}
+.replay-run-gate-label strong {
+    color: var(--text-primary);
+    font-family: var(--font-display);
+    font-size: 16px;
+    font-weight: 600;
+}
+.replay-run-gate-label small {
+    color: var(--text-muted);
+    font-family: var(--font-mono);
+    font-size: 11px;
+}
+.replay-run-gate-label small[hidden] {
+    display: none;
+}
+.replay-run-gate.is-go .replay-run-gate-bar {
+    background: var(--accent-yellow);
+    box-shadow: 0 0 16px rgb(232 184 10 / 80%);
+}
+.replay-run-gate.is-go .replay-run-gate-label {
+    border-color: var(--accent-yellow);
+}
+.replay-run-gate.is-go .replay-run-gate-label strong {
+    color: var(--accent-yellow);
+    font-size: 20px;
+    letter-spacing: 0.08em;
+}
+.replay-run-gate.is-passed .replay-run-gate-label,
+.replay-run-gate.is-passed .replay-run-gate-bar {
+    opacity: 0;
+}
+.replay-run-finish .replay-run-gate-bar {
+    background: repeating-linear-gradient(90deg, #ede9e2 0 4px, #0b0c0f 4px 8px);
+    box-shadow: 0 1px 6px rgb(0 0 0 / 60%);
+    opacity: 0.55;
+}
+.replay-run-finish.is-near .replay-run-gate-bar {
+    opacity: 1;
+}
+.replay-run-finish.is-done .replay-run-gate-bar {
+    animation: replay-run-finish 700ms ease-out;
+    opacity: 1;
+}
+@keyframes replay-run-finish {
+    0% { box-shadow: 0 0 0 rgb(232 184 10 / 0%); transform: scale(1); }
+    30% { box-shadow: 0 0 22px rgb(232 184 10 / 90%); transform: scale(1.5); }
+    100% { box-shadow: 0 1px 6px rgb(0 0 0 / 60%); transform: scale(1); }
+}
+.replay-run-ghost {
+    border: 2px solid rgb(237 233 226 / 75%);
+    border-radius: 50%;
+    height: 12px;
+    margin: -6px 0 0 -6px;
+    width: 12px;
+}
+.replay-run-ghost[hidden] {
+    display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+    .replay-run-finish.is-done .replay-run-gate-bar,
+    .activity-replay-map.is-run .replay-hud-run,
+    .replay-hud-run-result { animation: none; }
 }
 .activity-replay-play[disabled] {
     cursor: default;
@@ -3550,6 +3866,21 @@ button.home-tile {
         flex-direction: row;
         gap: 8px;
         padding: 5px 10px;
+    }
+
+    .replay-hud-run {
+        gap: 4px;
+        min-width: 0;
+        padding: 6px 10px 7px;
+        width: min(240px, calc(100vw - 64px));
+    }
+
+    .replay-hud-run-speed strong {
+        font-size: 28px;
+    }
+
+    .replay-hud-run-elevation svg {
+        width: 96px;
     }
 
     .activity-replay-map-canvas {

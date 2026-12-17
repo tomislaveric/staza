@@ -133,6 +133,21 @@ const withReadableFlowlineNames = (snapshot: ReplaySnapshot): ReplaySnapshot => 
   }
 });
 
+/**
+ * Adds the player's previous best time to each Flowline completion of the replay (the best from
+ * rides before this one), so the replay can show the gap to it. Completions without one are left as is.
+ */
+export const withPreviousFlowlineBests = (snapshot: ReplaySnapshot, bests: ReadonlyMap<string, number>): ReplaySnapshot => ({
+  ...snapshot,
+  activityResult: {
+    ...snapshot.activityResult,
+    fartlekCompletions: snapshot.activityResult.fartlekCompletions.map((completion) => {
+      const best = bests.get(completion.fartlekId);
+      return Number.isFinite(best) && best! > 0 ? { ...completion, previousBestElapsedTimeS: best } : completion;
+    })
+  }
+});
+
 /** Riding a Flowline the player had not revealed yet completes it as usual and marks it as a hidden find. */
 export const markHiddenFlowlinesFound = (result: ActivityResult, revealedIds: ReadonlySet<string>): ActivityResult => ({
   ...result,
@@ -757,6 +772,23 @@ export class ActivityRepository {
     return candidates.rows.find((candidate) => isHighConfidenceDuplicate(fingerprint, candidate.fingerprint))?.id;
   }
 
+  /** Best time per Flowline of this ride, from the player's rides that started before it. */
+  private async previousFlowlineBests(
+    client: PoolClient, playerId: string, activityId: string, snapshot: ReplaySnapshot
+  ): Promise<Map<string, number>> {
+    const fartlekIds = [...new Set((snapshot.activityResult?.fartlekCompletions ?? []).map((completion) => completion.fartlekId))];
+    const startedAt = snapshot.activity?.startedAt;
+    if (fartlekIds.length === 0 || !Number.isFinite(startedAt)) return new Map();
+    const result = await client.query<{ fartlek_id: string; best_elapsed_time_s: number }>(
+      `SELECT fartlek_id, MIN(elapsed_time_s) AS best_elapsed_time_s
+       FROM fartlek_completions
+       WHERE player_id = $1 AND fartlek_id = ANY($2::text[]) AND activity_id <> $3 AND completed_at < $4
+       GROUP BY fartlek_id`,
+      [playerId, fartlekIds, activityId, new Date(startedAt)]
+    );
+    return new Map(result.rows.map((row) => [row.fartlek_id, Number(row.best_elapsed_time_s)]));
+  }
+
   private async getActivityWithClient(client: PoolClient, playerId: string, id: string): Promise<PersistedActivity> {
     const activityResult = await client.query<ActivityRow>(
       `SELECT ${activityColumns(true)}
@@ -774,12 +806,16 @@ export class ActivityRepository {
       `SELECT media_id, source_filename, state, source_duration, synchronization, mapped_events, selected_source_ids, render, output_path, error
        FROM activity_videos WHERE activity_id = $1`, [id]
     );
+    const snapshot = activityResult.rows[0].replay_snapshot;
     return {
       ...mapActivity(activityResult.rows[0]),
       events: events.rows.map(mapEvent),
-      ...(activityResult.rows[0].replay_snapshot === null
+      ...(snapshot === null
         ? {}
-        : { replay: withReadableFlowlineNames(activityResult.rows[0].replay_snapshot) }),
+        : { replay: withPreviousFlowlineBests(
+          withReadableFlowlineNames(snapshot),
+          await this.previousFlowlineBests(client, playerId, id, snapshot)
+        ) }),
       ...(video.rowCount === 1 ? { video: mapVideo(video.rows[0]) } : {})
     };
   }

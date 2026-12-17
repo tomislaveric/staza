@@ -30,8 +30,13 @@ const smoothstep = (edge0, edge1, x) => {
  * @param {number} [options.maxSeconds] cap for the total length; holds shrink to fit
  * @param {{ startMs: number, endMs: number, holdSeconds: number }[]} [options.stops] stretches
  *   that take a fixed playback time instead of their real share (stops fold into a short beat)
+ * @param {{ startMs: number, endMs: number, playSeconds?: number, holdSeconds?: number }[]} [options.stretches] the
+ *   opposite: stretches that get at least this playback time (Flowline runs), or `holdSeconds`
+ *   more than their share (a sharp slow-down at a start line, where a focus bump would be too
+ *   wide). Like the focus holds, the extra time shrinks when the replay would get longer than
+ *   `maxSeconds`.
  */
-export const replayPacing = ({ startedAt, endedAt, baseSeconds, focus = [], stops = [], maxSeconds = Infinity, sigma = DEFAULT_SIGMA }) => {
+export const replayPacing = ({ startedAt, endedAt, baseSeconds, focus = [], stops = [], stretches = [], maxSeconds = Infinity, sigma = DEFAULT_SIGMA }) => {
   const span = Math.max(1, endedAt - startedAt);
   const bumps = focus
     .filter((moment) => Number.isFinite(moment.timestampMs) && moment.holdSeconds > 0)
@@ -53,7 +58,24 @@ export const replayPacing = ({ startedAt, endedAt, baseSeconds, focus = [], stop
     return 1;
   };
 
-  const bumpSum = (p, scale) => bumps.reduce((sum, bump) => sum + scale * bump.amplitude * Math.exp(-(((p - bump.p) / sigma) ** 2)), 0);
+  // Extra weight on top of the base rate, so the window takes `playSeconds` in all.
+  const slows = stretches
+    .map((stretch) => ({
+      from: clamp((stretch.startMs - startedAt) / span, 0, 1),
+      to: clamp((stretch.endMs - startedAt) / span, 0, 1),
+      playSeconds: stretch.playSeconds ?? 0,
+      holdSeconds: stretch.holdSeconds ?? 0
+    }))
+    .filter((slow) => slow.to > slow.from && (slow.playSeconds > 0 || slow.holdSeconds > 0))
+    .map((slow) => ({ ...slow, extra: Math.max(0, slow.playSeconds / (baseSeconds * (slow.to - slow.from)) - 1) + (slow.holdSeconds ?? 0) / (baseSeconds * (slow.to - slow.from)) }))
+    .filter((slow) => slow.extra > 0);
+  const slowSum = (p, scale) => {
+    let sum = 0;
+    for (const slow of slows) if (p >= slow.from && p <= slow.to) sum += scale * slow.extra;
+    return sum;
+  };
+
+  const bumpSum = (p, scale) => slowSum(p, scale) + bumps.reduce((sum, bump) => sum + scale * bump.amplitude * Math.exp(-(((p - bump.p) / sigma) ** 2)), 0);
   const integrate = (scale) => {
     const cumulative = new Float64Array(GRID + 1);
     let previous = baseWeight(0) + bumpSum(0, scale);

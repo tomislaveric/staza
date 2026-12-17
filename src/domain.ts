@@ -51,6 +51,8 @@ export interface TrackPoint {
   latitude: number;
   longitude: number;
   timestampMs: number;
+  /** Altitude above sea level from the device, when the source carries it. */
+  elevationM?: number;
 }
 
 export interface VideoTimeSample {
@@ -213,6 +215,11 @@ export interface FartlekCompletionDraft {
   xp?: number;
   /** The player had not revealed this Flowline before riding it ("Hidden Flowline found"). */
   hiddenFound?: boolean;
+  /**
+   * The player's best time on this Flowline from rides before this one. Added when the activity
+   * is read for the replay; never stored in the snapshot.
+   */
+  previousBestElapsedTimeS?: number;
 }
 
 export interface ActivityResult {

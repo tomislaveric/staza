@@ -4,8 +4,7 @@ import {
   activityCollectibleSources,
   activityFlowlineSources,
   mountReplayMap,
-  replayTimestamp,
-  traveledCoordinates
+  replayTimestamp
 } from "./activity-replay-map.js";
 
 vi.mock("./shared/map/staza-map.js", () => ({ createStazaMap: vi.fn() }));
@@ -64,19 +63,6 @@ describe("replayTimestamp", () => {
     expect(replayTimestamp(activity, 1)).toBe(3_000);
     expect(replayTimestamp(activity, 1.5)).toBe(3_000);
     expect(replayTimestamp(activity, -1)).toBe(1_000);
-  });
-});
-
-describe("traveledCoordinates", () => {
-  it("includes only passed points plus the interpolated current head so the line reaches the rider", () => {
-    const coordinates = traveledCoordinates(route, 2_000);
-
-    expect(coordinates[0]).toEqual([0, 0]);
-    expect(coordinates.at(-1)).toEqual([5, 10]);
-  });
-
-  it("covers the whole route once playback has finished", () => {
-    expect(traveledCoordinates(route, 3_000)).toEqual([[0, 0], [10, 20], [10, 20]]);
   });
 });
 

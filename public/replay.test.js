@@ -50,6 +50,14 @@ describe("activity replay", () => {
     ], 2_000)).toEqual({ latitude: 5, longitude: 10, timestampMs: 2_000 });
   });
 
+  it("finds the right stretch on a long route, at a point and past either end", () => {
+    const route = Array.from({ length: 5_000 }, (_, i) => ({ latitude: i, longitude: 0, timestampMs: i * 1_000 }));
+    expect(interpolatePosition(route, 1_234_500).latitude).toBeCloseTo(1_234.5);
+    expect(interpolatePosition(route, 4_000_000)).toMatchObject({ latitude: 4_000 });
+    expect(interpolatePosition(route, -10)).toBe(route[0]);
+    expect(interpolatePosition(route, 9e9)).toBe(route.at(-1));
+  });
+
   it("renders only the server-provided collectible subset", () => {
     const near = { id: "near" };
     const omittedFarAway = { id: "far-away" };
