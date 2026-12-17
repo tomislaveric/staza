@@ -4513,6 +4513,7 @@
       }
     },
     "replay.flowline.hiddenFound" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
