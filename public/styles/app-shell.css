@@ -2448,12 +2448,282 @@ button.home-tile {
     position: relative;
 }
 .activity-replay-map {
-    height: 460px;
+    height: min(72vh, 640px);
+    min-height: 460px;
+}
+/* Replay HUD: live numbers on the map while the replay plays (replay-tab.js). */
+.replay-hud {
+    display: flex;
+    gap: 8px;
+    left: 12px;
+    pointer-events: none;
+    position: absolute;
+    top: 12px;
+    transition: opacity 240ms ease;
+    z-index: 2;
+}
+.activity-replay-map:not(.is-replaying) .replay-hud {
+    opacity: 0;
+}
+.replay-hud-xp,
+.replay-hud-clock {
+    background: rgb(11 12 15 / 86%);
+    border: 1px solid var(--border-faint);
+    border-radius: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    padding: 7px 10px;
+}
+.replay-hud-xp strong {
+    color: var(--accent-yellow);
+    font-family: var(--font-display);
+    font-size: 22px;
+    font-variant-numeric: tabular-nums;
+    font-weight: 700;
+    line-height: 1;
+}
+.replay-hud-track {
+    background: #2c3039;
+    border-radius: 2px;
+    display: block;
+    height: 3px;
+    overflow: hidden;
+    width: 112px;
+}
+.replay-hud-track span {
+    background: var(--accent-yellow);
+    display: block;
+    height: 100%;
+    transition: width 200ms ease;
+    width: 0;
+}
+.replay-hud-xp small,
+.replay-hud-clock small {
+    color: var(--text-muted);
+    font-family: var(--font-mono);
+    font-size: 11px;
+}
+.replay-hud-xp small.is-pulsing {
+    animation: replay-hud-level 900ms ease;
+}
+@keyframes replay-hud-level {
+    0%, 100% { color: var(--text-muted); }
+    30% { color: var(--accent-yellow); }
+}
+.replay-hud-clock {
+    align-items: flex-end;
+    justify-content: center;
+}
+.replay-hud-clock strong {
+    color: var(--text-primary);
+    font-family: var(--font-mono);
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    font-weight: 500;
+}
+/* Timeline beside the play button: markers by activity time, click or drag to jump. */
+.replay-timeline {
+    bottom: 27px;
+    cursor: pointer;
+    height: 18px;
+    left: 68px;
+    position: absolute;
+    right: 44px;
+    touch-action: none;
+    z-index: 4;
+}
+.replay-timeline:focus-visible {
+    border-radius: 4px;
+    outline: 2px solid var(--accent-yellow);
+    outline-offset: 4px;
+}
+.replay-timeline-track {
+    background: rgb(74 79 89 / 85%);
+    border-radius: 2px;
+    height: 3px;
+    left: 0;
+    position: absolute;
+    right: 0;
+    top: 7.5px;
+}
+.replay-timeline-fill {
+    background: #5ec8c2;
+    border-radius: 2px;
+    display: block;
+    height: 100%;
+    width: 0;
+}
+.replay-timeline-marks {
+    inset: 0;
+    pointer-events: none;
+    position: absolute;
+}
+.replay-timeline-mark {
+    background: var(--accent-yellow);
+    border: 2px solid #0b0c0f;
+    border-radius: 50%;
+    height: 12px;
+    position: absolute;
+    top: 3px;
+    transform: translateX(-50%);
+    width: 12px;
+}
+.replay-timeline-mark.is-revisit {
+    background: #c9b46a;
+    height: 10px;
+    top: 4px;
+    width: 10px;
+}
+.replay-timeline-mark.is-flowline {
+    background: #6b9eac;
+    border-radius: 2px;
+    height: 6px;
+    top: 6px;
+    width: 10px;
+}
+.replay-timeline-mark.is-break,
+.replay-timeline-mark.is-stop {
+    background: #9aa0aa;
+    height: 9px;
+    top: 4.5px;
+    width: 9px;
+}
+/* Result card over the map once the replay has ended. */
+.replay-end {
+    align-items: center;
+    background: rgb(11 12 15 / 58%);
+    display: flex;
+    inset: 0;
+    justify-content: center;
+    padding: 16px 16px 72px;
+    position: absolute;
+    z-index: 3;
+}
+.activity-replay-map.is-replaying .replay-end,
+.replay-end.is-dismissed {
+    display: none;
+}
+.replay-end-card {
+    animation: replay-end-in 320ms ease;
+    max-height: 100%;
+    max-width: 420px;
+    overflow-y: auto;
+    position: relative;
+    width: 100%;
+}
+.replay-end-card .activity-progress-card {
+    background: rgb(15 17 20 / 96%);
+    margin-top: 0;
+}
+.replay-end-card .activity-progress-top {
+    padding-right: 26px;
+}
+.replay-end-close {
+    background: none;
+    border: 0;
+    color: var(--text-muted);
+    cursor: pointer;
+    font-size: 22px;
+    line-height: 1;
+    padding: 8px 10px;
+    position: absolute;
+    right: 4px;
+    top: 2px;
+    z-index: 1;
+}
+.replay-end-close:hover {
+    color: var(--text-primary);
+}
+@keyframes replay-end-in {
+    from { opacity: 0; transform: translateY(8px); }
+}
+@media (prefers-reduced-motion: reduce) {
+    .replay-end-card { animation: none; }
 }
 .activity-replay-map-canvas {
     background: #0b0c0f;
     height: 100%;
     width: 100%;
+}
+/* Stops: positioned by replay-stop-overlay.js each frame. */
+.replay-stops {
+    inset: 0;
+    pointer-events: none;
+    position: absolute;
+    z-index: 1;
+}
+.replay-stop-marker {
+    align-items: center;
+    background: #0b0c0f;
+    border: 1px solid #4a4f59;
+    border-radius: 50%;
+    color: #9aa0aa;
+    display: flex;
+    height: 22px;
+    justify-content: center;
+    left: 0;
+    position: absolute;
+    top: 0;
+    width: 22px;
+}
+.replay-stop-marker[hidden] {
+    display: none;
+}
+.replay-stop-marker svg {
+    height: 14px;
+    width: 14px;
+}
+.replay-stop-beat {
+    left: 0;
+    position: absolute;
+    top: 0;
+}
+.replay-stop-clock,
+.replay-stop-medallion {
+    border-radius: 50%;
+    left: 0;
+    position: absolute;
+    top: 0;
+    transform: translate(-50%, -50%);
+}
+.replay-stop-clock {
+    background: conic-gradient(#c8ccd3 var(--fill, 0turn), rgb(200 204 211 / 18%) 0);
+    height: 50px;
+    -webkit-mask: radial-gradient(circle, transparent 21px, #000 22px);
+    mask: radial-gradient(circle, transparent 21px, #000 22px);
+    width: 50px;
+}
+.replay-stop-medallion {
+    align-items: center;
+    background: #0b0c0f;
+    border: 1.5px solid #9aa0aa;
+    color: var(--text-primary);
+    display: flex;
+    height: 38px;
+    justify-content: center;
+    width: 38px;
+}
+.replay-stop-label {
+    background: rgb(11 12 15 / 88%);
+    border: 1px solid var(--border-subtle);
+    border-radius: 6px;
+    color: var(--text-primary);
+    left: 0;
+    padding: 5px 9px;
+    position: absolute;
+    top: 0;
+    white-space: nowrap;
+}
+.replay-stop-label strong {
+    font-family: var(--font-display);
+    font-size: 17px;
+    font-weight: 600;
+}
+.replay-stop-label small {
+    color: var(--text-muted);
+    font-family: var(--font-mono);
+    font-size: 12px;
 }
 /* Collectible moment: positioned at the collectible by replay-moment-overlay.js each frame. */
 .replay-moment {
@@ -2553,7 +2823,7 @@ button.home-tile {
     left: 0;
     margin: 16px;
     position: absolute;
-    z-index: 2;
+    z-index: 4;
 }
 .activity-replay-play[disabled] {
     cursor: default;
@@ -2692,7 +2962,6 @@ button.home-tile {
     }
     .activity-detail-page.has-replay-layout > .activity-detail-toolbar { order: 0; }
     .activity-detail-page.has-replay-layout > .activity-detail-summary { order: 1; }
-    .activity-detail-page.has-replay-layout > .activity-progress-card { order: 2; }
     .activity-detail-page.has-replay-layout > .activity-tabs { order: 3; }
     .activity-detail-page.has-replay-layout > .activity-detail-tab-content { order: 4; }
     .activity-detail-page.has-replay-layout > .activity-outcome-card { order: 5; }
@@ -3077,6 +3346,20 @@ button.home-tile {
     .activity-replay-map {
         --mobile-replay-map-height: 420px;
         height: auto;
+        min-height: 0;
+    }
+
+    .replay-hud {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 6px;
+    }
+
+    .replay-hud-clock {
+        align-items: flex-start;
+        flex-direction: row;
+        gap: 8px;
+        padding: 5px 10px;
     }
 
     .activity-replay-map-canvas {
@@ -3086,6 +3369,20 @@ button.home-tile {
     .activity-replay-map .activity-replay-play {
         bottom: auto;
         top: calc(var(--mobile-replay-map-height) - 56px);
+    }
+
+    .replay-timeline {
+        bottom: auto;
+        top: calc(var(--mobile-replay-map-height) - 45px);
+    }
+
+    .replay-end {
+        bottom: auto;
+        height: var(--mobile-replay-map-height);
+    }
+
+    .replay-end .activity-progress-card {
+        padding: 16px;
     }
 
     .activity-replay-panel {

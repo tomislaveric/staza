@@ -36,6 +36,23 @@ describe("replayPacing", () => {
     expect(pacing.timestampAt(1)).toBe(endedAt);
   });
 
+  it("folds a stop into its fixed playback time", () => {
+    // A 30-minute stop in a one-hour ride takes 1 s instead of 10 s of a 20 s replay.
+    const stop = { startMs: 900_000, endMs: 2_700_000, holdSeconds: 1 };
+    const pacing = replayPacing({ startedAt, endedAt, baseSeconds: 20, stops: [stop] });
+
+    expect(pacing.durationSeconds).toBeCloseTo(11, 1);
+    const stopSeconds = (pacing.progressAt(stop.endMs) - pacing.progressAt(stop.startMs)) * pacing.durationSeconds;
+    expect(stopSeconds).toBeCloseTo(1, 1);
+    expect(pacing.timestampAt(1)).toBe(endedAt);
+    expect(pacing.baseActivityMsPerSecond).toBe(endedAt / 20);
+  });
+
+  it("never stretches a stop that is already shorter than its hold", () => {
+    const pacing = replayPacing({ startedAt, endedAt, baseSeconds: 20, stops: [{ startMs: 0, endMs: 60_000, holdSeconds: 5 }] });
+    expect(pacing.durationSeconds).toBeCloseTo(20, 1);
+  });
+
   it("is monotonic, so the rider never moves backwards", () => {
     const pacing = replayPacing({ startedAt, endedAt, baseSeconds: 15, focus: [{ timestampMs: 600_000, holdSeconds: 1.5 }, { timestampMs: 620_000, holdSeconds: 1.5 }] });
     let previous = -Infinity;
@@ -56,6 +73,19 @@ describe("followCamera", () => {
     expect(camera.center[0]).toBeCloseTo(8, 6);
     expect(camera.center[1]).toBeCloseTo(49.03, 4);
     expect(Math.abs(camera.bearing)).toBeLessThan(1);
+  });
+
+  it("keeps the heading to riding time, so a stop's jitter can't turn the camera", () => {
+    // North for 30 min, then 10 min of jitter east and west at the same spot.
+    const route = [
+      ...straightNorth.slice(0, 31),
+      ...Array.from({ length: 10 }, (_, i) => ({ longitude: 8 + (i % 2 ? 0.0003 : -0.0003), latitude: 49.03, timestampMs: (31 + i) * 60_000 }))
+    ];
+    const free = followCamera(route, 29 * 60_000, { centerWindowMs: 60_000, headingWindowMs: 600_000, metresPerPlaySecond: 200 });
+    const clamped = followCamera(route, 29 * 60_000, { centerWindowMs: 60_000, headingWindowMs: 600_000, metresPerPlaySecond: 200, headingRange: [-Infinity, 30 * 60_000] });
+
+    expect(Math.abs(free.bearing)).toBeGreaterThan(1);
+    expect(Math.abs(clamped.bearing)).toBeLessThan(1);
   });
 
   it("zooms out when playback covers more ground per second", () => {

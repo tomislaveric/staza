@@ -6,15 +6,41 @@ import { getAppLocale } from "../app-locales.js";
 import { replayWallSeconds } from "../replay.js";
 import { levelStateAt } from "./activity-outcome.js";
 import { activityDistanceLabel, activityDurationLabel } from "./activity-summary.js";
+import { hudDistanceLabel, routeDistanceAt, timelineMarks } from "../replay-hud.js";
 
 const REWARD_WINDOW_MS = 1_500;
 const REWARD_EXIT_MS = 160;
 const XP_ANIMATION_MS = 420;
 
-/** Ride Detail replay: the shared Staza map with an activity route, position and collection. */
-export const ReplayTab = () => `
-  <section class="activity-replay activity-replay-map" aria-label="Animated route replay">
+/**
+ * Ride Detail replay: the shared Staza map with an activity route, position and collection.
+ * While it plays, a small HUD on the map carries the live numbers (XP, level, distance, time of
+ * day) and a timeline; when it ends, the activity's result card (`endCard`) appears over the map.
+ */
+export const ReplayTab = ({ endCard = "" } = {}) => `
+  <section class="activity-replay activity-replay-map is-replaying" aria-label="Animated route replay">
     <div class="activity-replay-map-canvas staza-map" data-replay-map></div>
+    <div class="replay-hud" aria-hidden="true">
+      <div class="replay-hud-xp">
+        <strong data-hud-xp>+0 XP</strong>
+        <span class="replay-hud-track"><span data-hud-fill></span></span>
+        <small data-hud-level></small>
+      </div>
+      <div class="replay-hud-clock">
+        <strong data-hud-distance></strong>
+        <small data-hud-time></small>
+      </div>
+    </div>
+    <div class="replay-timeline" data-replay-timeline role="slider" tabindex="0" aria-label="Replay position" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+      <span class="replay-timeline-track"><span class="replay-timeline-fill" data-timeline-fill></span></span>
+      <span class="replay-timeline-marks" data-timeline-marks></span>
+    </div>
+    ${endCard ? `<div class="replay-end" data-replay-end>
+      <div class="replay-end-card">
+        <button class="replay-end-close" type="button" data-replay-end-close aria-label="Close result">\u00d7</button>
+        ${endCard}
+      </div>
+    </div>` : ""}
     <div class="activity-replay-panel" data-replay-panel hidden></div>
     <button class="activity-replay-panel-reopen" type="button" data-replay-panel-reopen hidden aria-label="Show collectibles">COLLECTIBLES</button>
     <button class="activity-replay-play" type="button" aria-label="Play replay" aria-pressed="false" disabled>
@@ -320,6 +346,28 @@ export const mountReplayTab = (mountPoint, replay, basemap, activity) => {
   const rewardWindowMs = replayRewardWindowMs(replay);
   const xpFormatter = new Intl.NumberFormat(getAppLocale(), { maximumFractionDigits: 0 });
   const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+  const section = mountPoint.querySelector(".activity-replay-map");
+  const hud = {
+    xp: mountPoint.querySelector("[data-hud-xp]"),
+    fill: mountPoint.querySelector("[data-hud-fill]"),
+    level: mountPoint.querySelector("[data-hud-level]"),
+    distance: mountPoint.querySelector("[data-hud-distance]"),
+    time: mountPoint.querySelector("[data-hud-time]")
+  };
+  const timeline = mountPoint.querySelector("[data-replay-timeline]");
+  const timelineFill = mountPoint.querySelector("[data-timeline-fill]");
+  const endOverlay = mountPoint.querySelector("[data-replay-end]");
+  const distanceAt = routeDistanceAt(replay.activity.route, activity?.distanceMeters);
+  const decimalFormatter = (value, digits) => new Intl.NumberFormat(getAppLocale(), { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(value);
+  const timeFormatter = new Intl.DateTimeFormat(getAppLocale(), { hour: "2-digit", minute: "2-digit" });
+  const activitySpan = Math.max(1, replay.activity.endedAt - replay.activity.startedAt);
+  // While replaying the HUD carries the live numbers; at the end the result card shows over the map.
+  const setReplaying = (replaying) => {
+    if (!section || section.classList.contains("is-replaying") === replaying) return;
+    section.classList.toggle("is-replaying", replaying);
+    if (!replaying) endOverlay?.classList.remove("is-dismissed");
+  };
+  endOverlay?.querySelector("[data-replay-end-close]")?.addEventListener("click", () => endOverlay.classList.add("is-dismissed"));
   const setPlayingUi = (isPlaying) => {
     button.classList.toggle("is-playing", isPlaying);
     button.setAttribute("aria-label", isPlaying ? "Pause replay" : "Play replay");
@@ -391,11 +439,16 @@ export const mountReplayTab = (mountPoint, replay, basemap, activity) => {
     levelElements.xp.textContent = xpFormatter.format(state.currentLevelXp);
     levelElements.next.textContent = `/ ${xpFormatter.format(state.nextLevelXp)}`;
     levelElements.fill.style.width = `${state.progressToNextLevel * 100}%`;
+    if (hud.fill) hud.fill.style.width = `${state.progressToNextLevel * 100}%`;
+    if (hud.level) hud.level.textContent = `Level ${xpFormatter.format(state.level)}`;
+    if (leveledUp && hud.level && Number(hud.level.dataset.level ?? state.level) < state.level) pulseOnce(hud.level);
+    if (hud.level) hud.level.dataset.level = String(state.level);
     levelElements.caption.textContent = `${xpFormatter.format(Math.max(0, state.nextLevelXp - state.currentLevelXp))} XP to Level ${xpFormatter.format(state.level + 1)}`;
   };
   const setXpText = (value) => {
     visibleXp = value;
     if (xpElement) xpElement.textContent = value === 0 && persistedXp > 0 ? "\u2013" : `+${xpFormatter.format(value)}`;
+    if (hud.xp) hud.xp.textContent = `+${xpFormatter.format(value)} XP`;
     setLevelFor(value);
   };
   const setXpTarget = (target, immediate = false) => {
@@ -472,8 +525,33 @@ export const mountReplayTab = (mountPoint, replay, basemap, activity) => {
       commitReward(pendingReward);
     }, reduceMotion ? 0 : REWARD_EXIT_MS);
   };
+  const updateHud = (timestampMs) => {
+    if (hud.distance) hud.distance.textContent = hudDistanceLabel(distanceAt(timestampMs), decimalFormatter);
+    if (hud.time) hud.time.textContent = timeFormatter.format(timestampMs);
+    const fraction = Math.max(0, Math.min(1, (timestampMs - replay.activity.startedAt) / activitySpan));
+    if (timelineFill) timelineFill.style.width = `${fraction * 100}%`;
+    timeline?.setAttribute("aria-valuenow", String(Math.round(fraction * 100)));
+  };
+  // The settled result, however the end is reached (played through, or jumped to on the timeline).
+  const showResult = () => {
+    setReplaying(false);
+    levelElements.feed?.classList.remove("is-replaying");
+    setReward(undefined, true);
+    if (levelElements.distance) levelElements.distance.textContent = finalDistanceText;
+    setXpTarget(persistedXp, true);
+  };
   const updateReplayPresentation = (timestampMs, progress) => {
     updatePanel(timestampMs);
+    updateHud(timestampMs);
+    if (progress >= 1) {
+      showResult();
+      previousProgress = progress;
+      return;
+    }
+    if (Number.isFinite(progress)) {
+      setReplaying(true);
+      levelElements.feed?.classList.add("is-replaying");
+    }
     const state = replayRewardStateAt(rewards, timestampMs, rewardWindowMs);
     const lastReached = (kinds) => rewards.findLast((item) => kinds.includes(item.kind) && item.timestampMs <= timestampMs);
     // The chip holds the latest collectible/Flowline until the next one; distance only feeds the caption.
@@ -490,6 +568,42 @@ export const mountReplayTab = (mountPoint, replay, basemap, activity) => {
     setReward(chipReward, seeked || (progress === 0 && previousProgress === undefined));
     setXpTarget(state.cumulativeXp, seeked || (progress === 0 && previousProgress === undefined));
     if (hasProgress) previousProgress = progress;
+  };
+
+  // Timeline: markers by activity time; click, drag or arrow keys to jump.
+  const mountTimeline = (instance) => {
+    if (!timeline) return;
+    const marks = timeline.querySelector("[data-timeline-marks]");
+    marks.innerHTML = timelineMarks(replay, instance.stops ?? []).map((mark) => `
+      <span class="replay-timeline-mark is-${mark.kind}" style="left: ${(mark.at * 100).toFixed(3)}%" title="${escapeHtml(mark.label)}"></span>
+    `).join("");
+    const seekToFraction = (fraction) => {
+      const clamped = Math.max(0, Math.min(1, fraction));
+      instance.seek(clamped >= 1 ? 1 : instance.progressAt(replay.activity.startedAt + clamped * activitySpan));
+    };
+    const fractionAt = (event) => {
+      const rect = timeline.getBoundingClientRect();
+      return (event.clientX - rect.left) / (rect.width || 1);
+    };
+    let dragging = false;
+    timeline.addEventListener("pointerdown", (event) => {
+      dragging = true;
+      timeline.setPointerCapture?.(event.pointerId);
+      seekToFraction(fractionAt(event));
+    });
+    timeline.addEventListener("pointermove", (event) => { if (dragging) seekToFraction(fractionAt(event)); });
+    const endDrag = () => { dragging = false; };
+    timeline.addEventListener("pointerup", endDrag);
+    timeline.addEventListener("pointercancel", endDrag);
+    timeline.addEventListener("keydown", (event) => {
+      const now = Number(timeline.getAttribute("aria-valuenow")) / 100;
+      const step = { ArrowLeft: -0.02, ArrowRight: 0.02, PageDown: -0.1, PageUp: 0.1 }[event.key];
+      if (step !== undefined) seekToFraction(now + step);
+      else if (event.key === "Home") seekToFraction(0);
+      else if (event.key === "End") seekToFraction(1);
+      else return;
+      event.preventDefault();
+    });
   };
 
   let player;
@@ -520,20 +634,19 @@ export const mountReplayTab = (mountPoint, replay, basemap, activity) => {
       setXpTarget(0, true);
     },
     onReplayComplete: () => {
-      setPanelOpen(true);
-      levelElements.feed?.classList.remove("is-replaying");
-      setReward(undefined, true);
-      if (levelElements.distance) levelElements.distance.textContent = finalDistanceText;
-      setXpTarget(persistedXp, true);
+      showResult();
+      refitRoute(360);
     },
     onReady: () => button.removeAttribute("disabled")
   });
 
   mounted.then((instance) => {
     player = instance;
+    mountTimeline(instance);
     refitRoute(0);
     player.play();
   }).catch(() => {
+    setReplaying(false);
     container.innerHTML = '<p class="activity-detail-state activity-detail-error" role="alert">Unable to load the replay map.</p>';
   });
 

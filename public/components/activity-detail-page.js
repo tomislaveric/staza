@@ -46,7 +46,7 @@ export const ActivityDetailPage = (activity, progress, selectedTab = "replay") =
   const replay = replayInputs(activity);
   const tabContent = selectedTab === "video"
     ? VideoTab(activity)
-    : (replay ? ReplayTab() : ReplayUnavailable());
+    : (replay ? ReplayTab({ endCard: ActivityProgress(activity, progress) }) : ReplayUnavailable());
   const inlineStats = selectedTab === "video" || !replay ? ActivityStats(activity) : "";
   const replayLayout = selectedTab === "replay" && Boolean(replay);
   return `
@@ -55,7 +55,7 @@ export const ActivityDetailPage = (activity, progress, selectedTab = "replay") =
         <button class="activity-detail-back" type="button"><img src="/assets/activity-detail-back.svg" width="16" height="16" alt="">BACK</button>
       </div>
       ${ActivitySummary(activity)}
-      ${ActivityProgress(activity, progress)}
+      ${replayLayout ? "" : ActivityProgress(activity, progress)}
       ${ActivityTabs(activity, selectedTab)}
       ${inlineStats}
       <div class="activity-detail-tab-content">${tabContent}</div>

@@ -28,8 +28,10 @@ const smoothstep = (edge0, edge1, x) => {
  * @param {number} options.baseSeconds playback length of the activity without any holds
  * @param {{ timestampMs: number, holdSeconds: number }[]} options.focus extra playback time per moment
  * @param {number} [options.maxSeconds] cap for the total length; holds shrink to fit
+ * @param {{ startMs: number, endMs: number, holdSeconds: number }[]} [options.stops] stretches
+ *   that take a fixed playback time instead of their real share (stops fold into a short beat)
  */
-export const replayPacing = ({ startedAt, endedAt, baseSeconds, focus = [], maxSeconds = Infinity, sigma = DEFAULT_SIGMA }) => {
+export const replayPacing = ({ startedAt, endedAt, baseSeconds, focus = [], stops = [], maxSeconds = Infinity, sigma = DEFAULT_SIGMA }) => {
   const span = Math.max(1, endedAt - startedAt);
   const bumps = focus
     .filter((moment) => Number.isFinite(moment.timestampMs) && moment.holdSeconds > 0)
@@ -38,12 +40,25 @@ export const replayPacing = ({ startedAt, endedAt, baseSeconds, focus = [], maxS
       amplitude: moment.holdSeconds / (baseSeconds * sigma * SQRT_PI)
     }));
 
+  const folds = stops
+    .map((stop) => ({
+      from: clamp((stop.startMs - startedAt) / span, 0, 1),
+      to: clamp((stop.endMs - startedAt) / span, 0, 1),
+      holdSeconds: stop.holdSeconds
+    }))
+    .filter((fold) => fold.to > fold.from && fold.holdSeconds > 0)
+    .map((fold) => ({ ...fold, weight: fold.holdSeconds / (baseSeconds * (fold.to - fold.from)) }));
+  const baseWeight = (p) => {
+    for (const fold of folds) if (p >= fold.from && p <= fold.to) return Math.min(1, fold.weight);
+    return 1;
+  };
+
   const bumpSum = (p, scale) => bumps.reduce((sum, bump) => sum + scale * bump.amplitude * Math.exp(-(((p - bump.p) / sigma) ** 2)), 0);
   const integrate = (scale) => {
     const cumulative = new Float64Array(GRID + 1);
-    let previous = 1 + bumpSum(0, scale);
+    let previous = baseWeight(0) + bumpSum(0, scale);
     for (let i = 1; i <= GRID; i++) {
-      const current = 1 + bumpSum(i / GRID, scale);
+      const current = baseWeight(i / GRID) + bumpSum(i / GRID, scale);
       cumulative[i] = cumulative[i - 1] + (previous + current) / (2 * GRID);
       previous = current;
     }
@@ -52,8 +67,9 @@ export const replayPacing = ({ startedAt, endedAt, baseSeconds, focus = [], maxS
 
   let scale = 1;
   let cumulative = integrate(scale);
-  if (baseSeconds * cumulative[GRID] > maxSeconds && cumulative[GRID] > 1) {
-    scale = (maxSeconds / baseSeconds - 1) / (cumulative[GRID] - 1);
+  const baseTotal = integrate(0)[GRID];
+  if (baseSeconds * cumulative[GRID] > maxSeconds && cumulative[GRID] > baseTotal) {
+    scale = Math.max(0, (maxSeconds / baseSeconds - baseTotal) / (cumulative[GRID] - baseTotal));
     cumulative = integrate(scale);
   }
   const total = cumulative[GRID];
@@ -77,6 +93,8 @@ export const replayPacing = ({ startedAt, endedAt, baseSeconds, focus = [], maxS
   const timestampAt = (u) => (u >= 1 ? endedAt : u <= 0 ? startedAt : startedAt + span * fractionAtProgress(u));
   return {
     durationSeconds,
+    /** Activity milliseconds per playback second on an ordinary stretch (no hold, no stop). */
+    baseActivityMsPerSecond: span / baseSeconds,
     timestampAt,
     progressAt: (timestampMs) => progressAtFraction((timestampMs - startedAt) / span),
     /** 0 far from any focus moment, 1 right at one. Drives camera zoom and pitch. */
@@ -100,8 +118,9 @@ const positionAt = (route, timestampMs) => interpolatePosition(route, timestampM
  * Camera that follows the rider: centred on the route averaged around the current moment (so
  * GPS noise and short wiggles don't shake it), facing the direction of travel over a longer
  * window, and zoomed so the rider covers roughly `pxPerSecond` of screen per playback second.
+ * `headingRange` ([fromMs, toMs]) limits the heading window, for example to the riding between stops.
  */
-export const followCamera = (route, timestampMs, { centerWindowMs, headingWindowMs, metresPerPlaySecond, pxPerSecond = 110 }) => {
+export const followCamera = (route, timestampMs, { centerWindowMs, headingWindowMs, metresPerPlaySecond, pxPerSecond = 110, headingRange = [-Infinity, Infinity] }) => {
   let longitude = 0, latitude = 0;
   const samples = 9;
   for (let i = 0; i < samples; i++) {
@@ -110,7 +129,9 @@ export const followCamera = (route, timestampMs, { centerWindowMs, headingWindow
   }
   longitude /= samples; latitude /= samples;
 
-  const from = positionAt(route, timestampMs - headingWindowMs), to = positionAt(route, timestampMs + headingWindowMs);
+  // `headingRange` keeps the heading to riding time, so a stop's GPS jitter can't fake a direction.
+  const from = positionAt(route, Math.max(headingRange[0], timestampMs - headingWindowMs));
+  const to = positionAt(route, Math.min(headingRange[1], timestampMs + headingWindowMs));
   const cosLat = Math.cos((latitude * Math.PI) / 180);
   const east = (to.longitude - from.longitude) * cosLat, north = to.latitude - from.latitude;
   const bearing = east === 0 && north === 0 ? 0 : (Math.atan2(east, north) * 180) / Math.PI;

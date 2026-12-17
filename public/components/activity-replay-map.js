@@ -13,6 +13,8 @@ import { STAZA_MAP_PALETTE } from "./shared/map/staza-map-palette.js";
 import { followCamera, introOutroBlend, mixCamera, replayPacing } from "../replay-camera.js";
 import { activeCollectibleMoment, collectibleMoments } from "../replay-moment.js";
 import { createMomentOverlay } from "./replay-moment-overlay.js";
+import { STOP_SECONDS, detectStops, stopAt } from "../replay-stops.js";
+import { activeStopBeat, createStopOverlay } from "./replay-stop-overlay.js";
 import { getAppLocale } from "../app-locales.js";
 
 const ROUTE_BACKGROUND_SOURCE = "staza-activity-route-background";
@@ -200,12 +202,15 @@ export const mountReplayMap = async ({
   onReady = () => {}
 }) => {
   const { route } = activity;
+  // Stops fold into a short beat instead of a rider frozen for many seconds.
+  const stops = detectStops(route);
   // Event-based pacing: rush through empty stretches, linger on collectibles and Flowlines.
   const pacing = replayPacing({
     startedAt: activity.startedAt,
     endedAt: activity.endedAt,
     baseSeconds: replayDurationSeconds(activityResult.duration ?? (activity.endedAt - activity.startedAt) / 1000),
     focus: replayFocusMoments(activity, activityResult),
+    stops: stops.map((stop) => ({ ...stop, holdSeconds: STOP_SECONDS[stop.kind] * REPLAY_PLAYBACK_RATE })),
     maxSeconds: MAX_REPLAY_SECONDS * REPLAY_PLAYBACK_RATE
   });
   const duration = pacing.durationSeconds;
@@ -244,6 +249,7 @@ export const mountReplayMap = async ({
   });
   const playSecondsFromCollect = (progress) => (timestampMs) =>
     (progress - pacing.progressAt(timestampMs)) * duration / REPLAY_PLAYBACK_RATE;
+  const stopOverlay = createStopOverlay(container, map, stops);
 
   const fitRoute = (padding = FIT_PADDING, { duration = 0 } = {}) => {
     overviewPadding = padding;
@@ -272,16 +278,20 @@ export const mountReplayMap = async ({
     const playSeconds = progress * duration / REPLAY_PLAYBACK_RATE;
     const blend = introOutroBlend(playSeconds, duration / REPLAY_PLAYBACK_RATE);
     // Activity time that passes per wall-clock second right now: sets windows and zoom.
-    const activityMsPerSecond = pacing.activityMsPerSecondAt(progress) * REPLAY_PLAYBACK_RATE;
+    // Capped at the ordinary rate: inside a folded stop time races, but the camera should not react.
+    const activityMsPerSecond = Math.min(pacing.activityMsPerSecondAt(progress), pacing.baseActivityMsPerSecond)
+      * REPLAY_PLAYBACK_RATE;
     const ahead = interpolatePosition(route, timestamp + activityMsPerSecond);
     const behind = interpolatePosition(route, timestamp - activityMsPerSecond);
     const metresPerSecond = Math.max(15, distanceBetween(behind, ahead) / 2);
     const follow = followCamera(route, timestamp, {
       centerWindowMs: activityMsPerSecond * 0.4,
       headingWindowMs: activityMsPerSecond * 1.5,
-      metresPerPlaySecond: metresPerSecond
+      metresPerPlaySecond: metresPerSecond,
+      headingRange: ridingRange(timestamp)
     });
-    if (distanceBetween(behind, ahead) < 30) follow.bearing = lastBearing; // standing still: keep facing
+    // Standing still (or in a stop, where GPS jitter fakes a heading): keep facing the same way.
+    if (distanceBetween(behind, ahead) < 30 || stopAt(stops, timestamp)) follow.bearing = lastBearing;
     lastBearing = follow.bearing;
     const focus = pacing.focusAt(timestamp);
     const target = { ...follow, zoom: follow.zoom + FOCUS_ZOOM * focus, pitch: FOLLOW_PITCH + FOCUS_PITCH * focus };
@@ -296,6 +306,11 @@ export const mountReplayMap = async ({
     const leadRoom = Math.round((container.clientHeight ?? 0) * LEAD_ROOM * blend);
     map.jumpTo({ center: camera.center, zoom: camera.zoom, bearing: camera.bearing, pitch: camera.pitch, padding: { top: leadRoom, bottom: 0, left: 0, right: 0 } });
   };
+  /** The riding time around `timestamp`: from the end of the previous stop to the start of the next. */
+  const ridingRange = (timestamp) => [
+    stops.findLast((stop) => stop.endMs <= timestamp)?.endMs ?? -Infinity,
+    stops.find((stop) => stop.startMs >= timestamp)?.startMs ?? Infinity
+  ];
   const resetCamera = () => { followSuspended = false; smoothed = undefined; lastFrameAt = undefined; };
 
   const render = (progress, { camera = false } = {}) => {
@@ -317,7 +332,9 @@ export const mountReplayMap = async ({
         timestamp
       ))
     );
-    momentOverlay.update(activeCollectibleMoment(moments, playSecondsFromCollect(progress)));
+    const secondsFrom = playSecondsFromCollect(progress);
+    momentOverlay.update(activeCollectibleMoment(moments, secondsFrom));
+    stopOverlay.update(timestamp, activeStopBeat(stops, timestamp, secondsFrom));
     onProgress(timestamp, progress);
   };
 
@@ -377,10 +394,27 @@ export const mountReplayMap = async ({
       replayStarted = true;
       render(0);
     },
+    /** Jumps to a playback progress (0..1); keeps playing if it was playing. */
+    seek: (progress) => {
+      const target = Math.max(0, Math.min(1, progress));
+      elapsed = target * duration;
+      startedAt = undefined;
+      smoothed = undefined;
+      lastFrameAt = undefined;
+      if (!replayStarted) {
+        replayStarted = true;
+        onReplayStart();
+      }
+      render(target, { camera: true });
+    },
+    /** Playback progress (0..1) at an activity timestamp, for placing things on a timeline. */
+    progressAt: (timestampMs) => pacing.progressAt(timestampMs),
+    stops,
     fitRoute,
     destroy: () => {
       if (frame !== undefined) cancelAnimationFrame(frame);
       momentOverlay.destroy();
+      stopOverlay.destroy();
       staza.destroy();
     }
   };
