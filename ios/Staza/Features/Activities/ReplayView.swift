@@ -20,6 +20,13 @@ struct ReplayView: View {
                 mapPanel(model).id(Self.mapAnchor)
                 RideCollectionSection(model: model) { scrollTo(Self.mapAnchor) }
                     .id(Self.collectionAnchor)
+            } else {
+                // Holds the map's place until the model exists, so the view has a size and its
+                // `.task` runs (an empty view is never shown, so it would never start).
+                StazaColor.map
+                    .overlay { StazaLoadingView(title: "activityDetail.loading") }
+                    .frame(height: 480)
+                    .clipShape(RoundedRectangle(cornerRadius: StazaRadius.panel, style: .continuous))
             }
         }
         .task {

@@ -9,7 +9,7 @@ struct ActivityDetailView: View {
     var body: some View {
         ScrollViewReader { proxy in
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: StazaSpacing.md) {
+            VStack(alignment: .leading, spacing: StazaSpacing.md) {
                 switch model?.state ?? .loading {
                 case .loading:
                     StazaLoadingView(title: "activityDetail.loading")
