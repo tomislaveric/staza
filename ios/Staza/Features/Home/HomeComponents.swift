@@ -11,27 +11,23 @@ struct LevelHeroCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: StazaSpacing.md) {
-            HStack(alignment: .bottom, spacing: StazaSpacing.md) {
-                VStack(alignment: .leading, spacing: 0) {
-                    OverlineText("home.levelLabel")
-                        .accessibilityLabel(Text("home.level \(StazaFormat.number(Double(progress.level), locale: locale))"))
-                    HeroNumber(text: StazaFormat.number(Double(progress.level), locale: locale))
-                        .fixedSize()
-                        .accessibilityHidden(true)
+            // Number and XP side by side; at large text sizes, where they no longer fit in one
+            // row, the XP column drops below the number and may wrap.
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .bottom, spacing: StazaSpacing.md) {
+                    levelColumn
+                    Spacer(minLength: StazaSpacing.sm)
+                    xpColumn(alignment: .trailing)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                        .padding(.bottom, StazaSpacing.sm)
                 }
-                Spacer(minLength: StazaSpacing.sm)
-                VStack(alignment: .trailing, spacing: StazaSpacing.xxs) {
-                    Text("home.xp \(StazaFormat.number(progress.currentLevelXp, locale: locale)) \(StazaFormat.number(progress.nextLevelXp, locale: locale))")
-                        .font(StazaFont.title3.monospacedDigit())
-                        .foregroundStyle(StazaColor.textPrimary)
-                    Text("home.remaining \(StazaFormat.number(progress.remainingXp, locale: locale)) \(StazaFormat.number(Double(progress.level + 1), locale: locale))")
-                        .font(StazaFont.caption)
-                        .foregroundStyle(StazaColor.textMuted)
+                VStack(alignment: .leading, spacing: StazaSpacing.xs) {
+                    levelColumn
+                    xpColumn(alignment: .leading)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-                .multilineTextAlignment(.trailing)
-                .padding(.bottom, StazaSpacing.sm)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
             TrailProgress(value: fraction)
                 .accessibilityLabel(Text("home.progress.accessibility"))
@@ -43,6 +39,28 @@ struct LevelHeroCard: View {
         }
         .padding(.vertical, StazaSpacing.sm)
         .accessibilityElement(children: .combine)
+    }
+
+    private var levelColumn: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            OverlineText("home.levelLabel")
+                .accessibilityLabel(Text("home.level \(StazaFormat.number(Double(progress.level), locale: locale))"))
+            HeroNumber(text: StazaFormat.number(Double(progress.level), locale: locale))
+                .fixedSize()
+                .accessibilityHidden(true)
+        }
+    }
+
+    private func xpColumn(alignment: HorizontalAlignment) -> some View {
+        VStack(alignment: alignment, spacing: StazaSpacing.xxs) {
+            Text("home.xp \(StazaFormat.number(progress.currentLevelXp, locale: locale)) \(StazaFormat.number(progress.nextLevelXp, locale: locale))")
+                .font(StazaFont.title3.monospacedDigit())
+                .foregroundStyle(StazaColor.textPrimary)
+            Text("home.remaining \(StazaFormat.number(progress.remainingXp, locale: locale)) \(StazaFormat.number(Double(progress.level + 1), locale: locale))")
+                .font(StazaFont.caption)
+                .foregroundStyle(StazaColor.textMuted)
+        }
+        .multilineTextAlignment(alignment == .trailing ? .trailing : .leading)
     }
 }
 

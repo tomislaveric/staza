@@ -4,6 +4,7 @@ import SwiftUI
 struct ProgressView_: View {
     @Environment(AppContainer.self) private var container
     @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var model: ProgressDashboardModel?
 
     private let gridColumns = [GridItem(.flexible(), spacing: StazaSpacing.md), GridItem(.flexible(), spacing: StazaSpacing.md)]
@@ -157,12 +158,13 @@ struct ProgressView_: View {
                                     Text(verbatim: item.activity.title)
                                         .font(StazaFont.headline)
                                         .foregroundStyle(StazaColor.textPrimary)
-                                        .lineLimit(1)
+                                        .lineLimit(dynamicTypeSize.isAccessibilitySize ? 3 : 1)
+                                    // At accessibility sizes the XP moves under the title so the
+                                    // title keeps the row's width.
+                                    if dynamicTypeSize.isAccessibilitySize { recentXp(item.activity) }
                                 }
                                 Spacer(minLength: StazaSpacing.sm)
-                                Text("activities.row.xp \(StazaFormat.number(item.activity.xpEarned, locale: locale))")
-                                    .font(StazaFont.metric.weight(.semibold))
-                                    .foregroundStyle(StazaColor.accent)
+                                if !dynamicTypeSize.isAccessibilitySize { recentXp(item.activity) }
                                 Image(systemName: "chevron.right")
                                     .font(StazaFont.footnote.weight(.semibold))
                                     .foregroundStyle(StazaColor.textSubtle)
@@ -178,6 +180,12 @@ struct ProgressView_: View {
                 .buttonStyle(.plain)
             }
         }
+    }
+
+    private func recentXp(_ activity: ActivityHistoryItem) -> some View {
+        Text("activities.row.xp \(StazaFormat.number(activity.xpEarned, locale: locale))")
+            .font(StazaFont.metric.weight(.semibold))
+            .foregroundStyle(StazaColor.accent)
     }
 
     private func activityMetrics(_ activity: ActivityHistoryItem) -> [String] {

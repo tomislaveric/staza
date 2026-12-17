@@ -9,6 +9,7 @@ struct TaskRow<Pills: View>: View {
     var goal: Text?
     var showsChevron = false
     @ViewBuilder let pills: Pills
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         HStack(alignment: .center, spacing: StazaSpacing.sm) {
@@ -22,7 +23,7 @@ struct TaskRow<Pills: View>: View {
                         title
                             .font(StazaFont.headline)
                             .foregroundStyle(completed ? StazaColor.textMuted : StazaColor.textPrimary)
-                            .lineLimit(1)
+                            .lineLimit(dynamicTypeSize.isAccessibilitySize ? 3 : 1)
                         if isNew {
                             StazaChip("quests.pill.new", tint: StazaColor.accent)
                         }
