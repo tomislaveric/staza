@@ -1,7 +1,7 @@
 import { formatDuration } from "./format-duration.js";
 import { getAppLocale } from "../app-locales.js";
 import { getActivityLabel } from "./activity-labels.js";
-import { QuestPill, difficultyLabel, failurePills, questStep } from "./quest-task.js";
+import { QuestPill, difficultyLabel, bestAttemptPills, questStep } from "./quest-task.js";
 
 const formatNumber = (value, maximumFractionDigits = 0) => new Intl.NumberFormat(getAppLocale(), {
   maximumFractionDigits
@@ -164,7 +164,7 @@ const UpNextQuest = (quest, moreCount) => `
     </span>
     <strong class="home-up-next-title" data-user-content>${escapeHtml(quest.title)}</strong>
     <span class="home-up-next-goal" data-user-content>${escapeHtml(quest.description)}</span>
-    ${quest.lastFailure ? `<span class="quest-pills">${failurePills(quest)}</span>` : ""}
+    ${quest.bestAttempt ? `<span class="quest-pills">${bestAttemptPills(quest)}</span>` : ""}
     <span class="home-up-next-footer">
       <span class="quest-pills">${QuestPill(difficultyLabel(quest.difficulty), "muted")}</span>
       <span class="home-up-next-reward">+${formatNumber(quest.xp)} XP</span>

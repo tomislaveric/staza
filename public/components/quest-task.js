@@ -13,12 +13,11 @@ export const QuestPill = (text, variant, title) =>
 
 const criterionValue = (criterion) => `${formatNumber(criterion.current)}/${formatNumber(criterion.required)}${criterion.unit ? ` ${criterion.unit}` : ""}`;
 
-export const failurePills = (quest) => quest.lastFailure
-  ? QuestPill("Fell short", "danger") + (quest.lastFailure.criteria ?? [])
-    .filter((criterion) => criterion.met === false)
-    .map((criterion) => QuestPill(criterionValue(criterion), "danger", criterion.label))
-    .join("")
-  : "";
+/** One neutral "Best 38/50 km" pill per unmet goal of the closest miss so far. */
+export const bestAttemptPills = (quest) => (quest.bestAttempt?.criteria ?? [])
+  .filter((criterion) => criterion.met === false)
+  .map((criterion) => QuestPill(`Best ${criterionValue(criterion)}`, "muted", criterion.label))
+  .join("");
 
 export const questStep = (quest) => Number.isFinite(quest.step) && Number.isFinite(quest.totalSteps)
   ? QuestPill(`Step ${formatNumber(quest.step)}/${formatNumber(quest.totalSteps)}`, "muted")
@@ -55,7 +54,7 @@ export const AuthoredQuestTask = (quest, { target } = {}) => TaskRow({
   className: "authored-quest",
   title: quest.title,
   goal: quest.description,
-  extra: quest.lastFailure ? `<span class="quest-pills">${failurePills(quest)}</span>` : "",
+  extra: quest.bestAttempt ? `<span class="quest-pills">${bestAttemptPills(quest)}</span>` : "",
   pills: `${quest.state === "completed" ? QuestPill("Completed", "success") : ""}${QuestPill(difficultyLabel(quest.difficulty), "muted")}${questStep(quest)}${QuestPill(`+${formatNumber(quest.xp)} XP`, "accent")}`,
   target,
   dataAttrs: { "data-authored-quest": quest.id }

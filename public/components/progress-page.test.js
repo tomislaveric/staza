@@ -155,10 +155,10 @@ describe("Authored quests on Progress", () => {
     expect(QuestBadges([quest({ state: "active" })])).toBe("");
   });
 
-  it("has no Start or Retry control, shows the last failure and flags new quests", () => {
+  it("has no Start or Retry control, shows the best attempt and flags new quests", () => {
     const html = AuthoredQuests([
       quest({ state: "active", isNew: true }),
-      quest({ id: "q:6", state: "active", lastFailure: { attemptCount: 1, failedAt: "x", criteria: [
+      quest({ id: "q:6", state: "active", bestAttempt: { attemptCount: 1, achievedAt: "x", criteria: [
         { label: "Distance <total>", current: 12, required: 30, met: false, unit: "km" },
         { label: "Elevation", current: 5, required: 5, met: true }
       ] } })
@@ -168,8 +168,9 @@ describe("Authored quests on Progress", () => {
     expect(html).not.toContain("your next activity decides");
     expect(html).toContain('authored-quest is-active is-new"');
     expect(html).toContain('<span class="quest-pill is-new">NEW</span>');
-    expect(html).toContain('<span class="quest-pill is-danger">Fell short</span>');
-    expect(html).toContain('title="Distance &lt;total&gt;">12/30 km</span>');
+    expect(html).not.toContain("Fell short");
+    expect(html).not.toContain("is-danger");
+    expect(html).toContain('<span class="quest-pill is-muted" title="Distance &lt;total&gt;">Best 12/30 km</span>');
     expect(html).not.toContain("5/5");
     expect(html).not.toContain("Elevation");
     expect(html).not.toContain("authored-quest-criteria");
