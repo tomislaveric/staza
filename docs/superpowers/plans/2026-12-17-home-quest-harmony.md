@@ -56,3 +56,16 @@
 - [ ] **Step 3:** Run the full suite: `xcodebuild test -project Staza.xcodeproj -scheme Staza -destination 'id=<simulator>'`. Expected: TEST SUCCEEDED.
 - [ ] **Step 4:** Build and launch against the local server. Screenshot Home (Up next and the exploration row), the Quests list, and the Progress Finished group (completed rows dimmed). Check German.
 - [ ] **Step 5:** Commit "iOS quests: one row style with chain overline and trailing XP".
+
+### Task 3: Home order and the slim level strip
+
+**Files:**
+- Modify: `ios/Staza/Features/Home/HomeView.swift` (`loaded`), `ios/Staza/Features/Home/HomeComponents.swift` (new `LevelStrip`)
+
+**Interfaces:**
+- Produces: `struct LevelStrip: View { let progress: PlayerProgress }`. The first row is "Level N" (`home.level %@`, headline) on the left and `home.xp` (`metric`) on the right. Below it is `TrailProgress`, and then `home.remaining` (caption, muted). It's one accessibility element.
+
+- [ ] **Step 1:** Add `LevelStrip`. Home uses it instead of `LevelHeroCard`. Progress is unchanged.
+- [ ] **Step 2:** Reorder `loaded`: strip, then Up next or onboarding, then Skill highlights, then Recent activity, then Achievements.
+- [ ] **Step 3:** Run the full suite. Expected: TEST SUCCEEDED. Then screenshot the first Home screen in EN and DE.
+- [ ] **Step 4:** Commit "iOS Home: slim level strip and new section order".

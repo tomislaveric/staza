@@ -41,3 +41,19 @@ icon tile. Yellow is spread over links, XP and chips, so it stops meaning "rewar
 
 *My calls:* trailing XP is top-aligned with the overline rather than centred; the overline text
 reuses the existing `quests.pill.step` string.
+
+## Home order (agreed 2026-12-17)
+
+Home answers "what do I do next?" and "what did my last ride give me?". New order:
+
+1. **Level strip:** slim, about a third of today's hero height. "Level 6" and "128/600 XP" on one
+   line, the trail below. Progress keeps the big `LevelHeroCard`.
+2. **Up next** (onboarding card before the first activity).
+3. **Skill Atlas highlights:** moved above Recent activity, because spending a Skill Point is the
+   one action that can be finished in the app right now. They're already hidden when there's nothing
+   to show.
+4. **Recent activity.**
+5. **Skills & Achievements.**
+
+This reverses the 2026-12-16 design pass, which had moved Recent activity up. That's a deliberate
+change.
