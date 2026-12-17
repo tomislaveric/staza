@@ -4,6 +4,8 @@ struct ReplayTrackPoint: Decodable, Equatable, Sendable {
     let latitude: Double
     let longitude: Double
     let timestampMs: Double
+    /// Altitude, only on rides imported after altitude was stored.
+    var elevationM: Double? = nil
 }
 
 struct ReplayFlowline: Decodable, Equatable, Sendable {
@@ -16,6 +18,16 @@ struct ReplayFlowline: Decodable, Equatable, Sendable {
     var fartlekGeometry: Geometry? = nil
     /// The player had not revealed this Flowline before riding it.
     var hiddenFound: Bool? = nil
+    var fartlekId: String? = nil
+    var elapsedTimeS: Double? = nil
+    var averageSpeedMps: Double? = nil
+    var maxSpeedMps: Double? = nil
+    /// `a_to_b` or `b_to_a`: the geometry is reversed for `b_to_a`.
+    var traversalDirection: String? = nil
+    var fartlekLengthMSnapshot: Double? = nil
+    var xp: Double? = nil
+    /// Best time on this Flowline from earlier rides; absent on a first run.
+    var previousBestElapsedTimeS: Double? = nil
 }
 
 struct ReplayCoordinate: Equatable, Sendable {

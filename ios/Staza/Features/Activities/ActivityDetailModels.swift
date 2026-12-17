@@ -54,14 +54,67 @@ struct ActivityDetail: Decodable, Equatable, Identifiable, Sendable {
     struct Replay: Decodable, Equatable, Sendable {
         let activity: Route?
         let activityResult: Result?
+        /// The frozen "what changed" of the import; missing on older rides.
+        var outcome: ReplayOutcome? = nil
+
+        init(activity: Route?, activityResult: Result?, outcome: ReplayOutcome? = nil) {
+            self.activity = activity
+            self.activityResult = activityResult
+            self.outcome = outcome
+        }
+
+        init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            activity = try container.decodeIfPresent(Route.self, forKey: .activity)
+            activityResult = try container.decodeIfPresent(Result.self, forKey: .activityResult)
+            // Presentation only: a malformed outcome falls back to the activity's own totals.
+            outcome = try? container.decodeIfPresent(ReplayOutcome.self, forKey: .outcome)
+        }
+
+        private enum CodingKeys: String, CodingKey { case activity, activityResult, outcome }
 
         struct Route: Decodable, Equatable, Sendable {
             let route: [ReplayTrackPoint]
+            var startedAt: Double? = nil
+            var endedAt: Double? = nil
         }
 
         struct Result: Decodable, Equatable, Sendable {
             let nearMisses: [ActivityNearMiss]?
             let fartlekCompletions: [ReplayFlowline]?
+            var duration: Double? = nil
+            var distance: Double? = nil
+            var totalPoints: Double? = nil
+            var baseXp: Double? = nil
+            var distanceXp: Double? = nil
+            var distanceXpRewards: [ReplayDistanceReward]? = nil
+            var events: [ReplayEvent]? = nil
+            var collectibles: [ReplayCollectible]? = nil
+
+            init(nearMisses: [ActivityNearMiss]?, fartlekCompletions: [ReplayFlowline]?) {
+                self.nearMisses = nearMisses
+                self.fartlekCompletions = fartlekCompletions
+            }
+
+            init(from decoder: Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                nearMisses = try container.decodeIfPresent([ActivityNearMiss].self, forKey: .nearMisses)
+                fartlekCompletions = try container.decodeIfPresent([ReplayFlowline].self, forKey: .fartlekCompletions)
+                // The replay-only fields never fail the whole detail: an odd entry drops out.
+                duration = try? container.decodeIfPresent(Double.self, forKey: .duration)
+                distance = try? container.decodeIfPresent(Double.self, forKey: .distance)
+                totalPoints = try? container.decodeIfPresent(Double.self, forKey: .totalPoints)
+                baseXp = try? container.decodeIfPresent(Double.self, forKey: .baseXp)
+                distanceXp = try? container.decodeIfPresent(Double.self, forKey: .distanceXp)
+                distanceXpRewards = try? container.decodeIfPresent(Lenient<ReplayDistanceReward>.self, forKey: .distanceXpRewards)?.values
+                events = try? container.decodeIfPresent(Lenient<ReplayEvent>.self, forKey: .events)?.values
+                collectibles = try? container.decodeIfPresent(Lenient<ReplayCollectible>.self, forKey: .collectibles)?.values
+            }
+
+            private enum CodingKeys: String, CodingKey {
+                case nearMisses, fartlekCompletions, duration, distance, totalPoints, baseXp, distanceXp
+                case distanceXpRewards, events, collectibles
+            }
         }
     }
 
