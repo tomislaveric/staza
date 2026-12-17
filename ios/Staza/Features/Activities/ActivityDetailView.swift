@@ -5,8 +5,6 @@ struct ActivityDetailView: View {
     @Environment(AppContainer.self) private var container
     @State private var model: ActivityDetailModel?
     let activity: ActivityHistoryItem
-    /// True right after an import: the XP payoff plays above the replay.
-    var showsImportPayoff = false
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -20,9 +18,6 @@ struct ActivityDetailView: View {
                         Task { await model?.load() }
                     }
                 case .loaded(let detail):
-                    if showsImportPayoff, let payoff = detail.replay?.outcome.flatMap(ImportPayoff.init(outcome:)) {
-                        ImportPayoffCard(payoff: payoff, importID: activity.id)
-                    }
                     if ReplayTimeline(detail: detail) != nil {
                         ReplayView(detail: detail) { anchor in
                             withAnimation(.snappy) { proxy.scrollTo(anchor, anchor: anchor == ReplayView.mapAnchor ? .center : .top) }
