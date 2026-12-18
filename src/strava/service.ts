@@ -34,6 +34,8 @@ export interface StravaRecentActivity {
   startDate?: string;
   distanceMeters?: number;
   movingTimeSeconds?: number;
+  /** Wall-clock duration; this is what Staza stores as the imported activity's duration. */
+  elapsedTimeSeconds?: number;
   hasRoute: boolean;
   beforeJourneyStart: boolean;
   importedActivityId?: string;
@@ -166,6 +168,7 @@ export class StravaService {
         const importedActivityId = imported.get(id);
         const distanceMeters = finite(summary.distance);
         const movingTimeSeconds = finite(summary.moving_time);
+        const elapsedTimeSeconds = finite(summary.elapsed_time);
         return {
           id,
           name: typeof summary.name === "string" && summary.name.trim() ? summary.name.trim().slice(0, 200) : "Strava activity",
@@ -174,6 +177,7 @@ export class StravaService {
           ...(Number.isFinite(startMs) ? { startDate: new Date(startMs).toISOString() } : {}),
           ...(distanceMeters === undefined ? {} : { distanceMeters }),
           ...(movingTimeSeconds === undefined ? {} : { movingTimeSeconds }),
+          ...(elapsedTimeSeconds === undefined ? {} : { elapsedTimeSeconds }),
           hasRoute: hasRoute(summary),
           beforeJourneyStart: Boolean(
             !isStravaOnboarding

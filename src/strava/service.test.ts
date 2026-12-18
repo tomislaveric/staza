@@ -10,6 +10,7 @@ const summary = {
   start_date: "2026-05-01T08:00:00Z",
   distance: 1500,
   moving_time: 300,
+  elapsed_time: 420,
   map: { summary_polyline: "abc" }
 };
 const streams = { latlng: { data: [[48.2, 16.3], [48.21, 16.31]] }, time: { data: [0, 300] } };
@@ -131,6 +132,12 @@ describe("StravaService activities", () => {
         expect.objectContaining({ id: "1001", importedActivityId: "staza-1", hasRoute: true, beforeJourneyStart: false, activityType: "cycling" })
       ]
     });
+  });
+
+  it("passes elapsed time through, the duration an import is stored with", async () => {
+    const { service } = setup();
+    const list = await service.listRecent("player");
+    expect(list.activities[0]).toMatchObject({ movingTimeSeconds: 300, elapsedTimeSeconds: 420 });
   });
 
   it("shows only the newest configured number of GPS activities from one page", async () => {
