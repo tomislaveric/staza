@@ -24,8 +24,13 @@ final class APIClient: Sendable {
         self.encoder = JSONEncoder()
     }
 
-    func get<Response: Decodable>(_ path: String, query: [URLQueryItem] = [], as type: Response.Type = Response.self) async throws -> Response {
-        try await perform(method: "GET", path: path, query: query, body: Optional<EmptyResponse>.none, authenticated: true)
+    func get<Response: Decodable>(
+        _ path: String,
+        query: [URLQueryItem] = [],
+        authenticated: Bool = true,
+        as type: Response.Type = Response.self
+    ) async throws -> Response {
+        try await perform(method: "GET", path: path, query: query, body: Optional<EmptyResponse>.none, authenticated: authenticated)
     }
 
     func post<Body: Encodable, Response: Decodable>(

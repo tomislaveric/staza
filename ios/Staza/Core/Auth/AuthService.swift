@@ -43,6 +43,21 @@ final class AuthService {
         passkeySetupPending = registering
     }
 
+    // MARK: Dev sign-in
+
+    /// Local accounts to sign in as without a passkey. The server only answers on a developer's own
+    /// computer (`src/devSignIn.ts`), so this is empty everywhere else.
+    func devAccounts() async -> [DevAccount] {
+        guard let response: DevAccountsResponse = try? await api.get("/api/dev/accounts", authenticated: false) else { return [] }
+        return response.accounts
+    }
+
+    func devSignIn(email: String) async throws {
+        let response: SignInResponse = try await api.post("/api/dev/sign-in", body: EmailCodeRequest(email: email), authenticated: false)
+        guard let credentials = response.credentials else { throw AuthFlowError.missingCredentials }
+        try await session.signIn(credentials: credentials, user: response.user ?? SessionUser(email: email, emailVerified: true))
+    }
+
     // MARK: Passkeys
 
     func signInWithPasskey() async throws {

@@ -13,6 +13,27 @@ final class AuthFlowModelTests: XCTestCase {
         return (flow, transport, state)
     }
 
+    func testDevAccountsAreListedWhenTheServerOffersThem() async {
+        let (flow, transport, _) = makeFlow([.init(status: 200, body: #"{"accounts":[{"email":"rider@example.test","activityCount":3}]}"#)])
+        await flow.loadDevAccounts()
+        XCTAssertEqual(flow.devAccounts, [DevAccount(email: "rider@example.test", activityCount: 3)])
+        XCTAssertEqual(transport.requests.map { $0.url?.path }, ["/api/dev/accounts"])
+    }
+
+    func testNoDevAccountsWhenTheServerRefuses() async {
+        let (flow, _, _) = makeFlow([.init(status: 404, body: #"{"error":"Not found."}"#)])
+        await flow.loadDevAccounts()
+        XCTAssertEqual(flow.devAccounts, [])
+        XCTAssertNil(flow.errorMessage)
+    }
+
+    func testDevSignInSignsIn() async {
+        let (flow, transport, state) = makeFlow([.init(status: 200, body: credentialsJSON(access: "acc", refresh: "ref"))])
+        await flow.signIn(as: DevAccount(email: "rider@example.test", activityCount: 3))
+        XCTAssertEqual(state.status, .signedIn)
+        XCTAssertEqual(transport.requests.map { $0.url?.path }, ["/api/dev/sign-in"])
+    }
+
     func testRequestCodeFailureStaysOnEmailStepWithError() async {
         let (flow, _, _) = makeFlow([.init(status: 429, body: #"{"error":"Too many requests."}"#)])
         await flow.requestCode()

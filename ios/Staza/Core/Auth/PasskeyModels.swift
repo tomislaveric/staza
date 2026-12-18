@@ -81,3 +81,11 @@ struct PasskeyInfo: Decodable, Identifiable, Equatable, Sendable {
     let createdAt: String
     let lastUsedAt: String?
 }
+
+/// A local account offered for dev sign-in (`GET /api/dev/accounts`).
+struct DevAccount: Decodable, Equatable, Hashable, Sendable {
+    let email: String
+    let activityCount: Int
+}
+
+struct DevAccountsResponse: Decodable, Sendable { let accounts: [DevAccount] }

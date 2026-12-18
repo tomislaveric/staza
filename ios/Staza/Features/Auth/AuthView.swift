@@ -52,6 +52,8 @@ private struct AuthForm: View {
                 }
 
                 modeSwitch
+
+                if model.mode == .signIn && !model.devAccounts.isEmpty { devSignIn }
             }
             .padding(.horizontal, StazaSpacing.md)
             .padding(.top, StazaSpacing.xl)
@@ -60,6 +62,36 @@ private struct AuthForm: View {
         }
         .scrollDismissesKeyboard(.interactively)
         .stazaScreen()
+        .task { await model.loadDevAccounts() }
+    }
+
+    /// Dev sign-in, only on a developer's own computer (the simulator against localhost).
+    private var devSignIn: some View {
+        VStack(alignment: .leading, spacing: StazaSpacing.xs) {
+            Text(verbatim: "DEV SIGN-IN · LOCALHOST ONLY")
+                .font(.system(.caption2, design: .monospaced).weight(.medium))
+                .foregroundStyle(StazaColor.accent)
+            ForEach(model.devAccounts, id: \.email) { account in
+                Button { Task { await model.signIn(as: account) } } label: {
+                    HStack {
+                        Text(verbatim: account.email).lineLimit(1).truncationMode(.middle)
+                        Spacer(minLength: StazaSpacing.sm)
+                        Text(verbatim: "\(account.activityCount)").foregroundStyle(StazaColor.textMuted)
+                    }
+                    .font(StazaFont.subheadline)
+                    .foregroundStyle(StazaColor.textPrimary)
+                    .padding(.horizontal, StazaSpacing.md)
+                    .frame(minHeight: 44)
+                    .background(StazaColor.surface, in: RoundedRectangle(cornerRadius: StazaRadius.card, style: .continuous))
+                }
+                .buttonStyle(.plain)
+                .disabled(model.isBusy)
+                .accessibilityIdentifier("devSignInAccount")
+            }
+        }
+        .padding(StazaSpacing.sm)
+        .overlay(RoundedRectangle(cornerRadius: StazaRadius.card, style: .continuous)
+            .strokeBorder(StazaColor.accent.opacity(0.35), style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
     }
 
     private var header: some View {

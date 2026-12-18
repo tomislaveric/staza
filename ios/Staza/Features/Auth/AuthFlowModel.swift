@@ -25,6 +25,8 @@ final class AuthFlowModel {
     private(set) var isBusy = false
     private(set) var errorMessage: String?
     private(set) var notice: Notice?
+    /// Local accounts for dev sign-in; only filled on a developer's own computer.
+    private(set) var devAccounts: [DevAccount] = []
 
     init(service: AuthService) { self.service = service }
 
@@ -69,6 +71,15 @@ final class AuthFlowModel {
                 // The user dismissed the system sheet; not an error.
             }
         }
+    }
+
+    func loadDevAccounts() async {
+        devAccounts = await service.devAccounts()
+    }
+
+    func signIn(as account: DevAccount) async {
+        guard !isBusy else { return }
+        await run { try await self.service.devSignIn(email: account.email) }
     }
 
     func changeEmail() {
