@@ -205,6 +205,39 @@ export class AuthService {
     return { sessionToken: session.token, user: sessionUser, ...(session.native ? { native: session.native } : {}) };
   }
 
+  /**
+   * Dev sign-in (see `devSignIn.ts`): a session for an existing local account without a passkey or
+   * email code. The caller must have checked that dev tools are on and the request is local.
+   */
+  async devLogin(rawEmail: unknown, options: SessionOptions = {}): Promise<SessionResult> {
+    const email = canonicalEmail(rawEmail);
+    const user = await this.pool.query<{ id: string }>(
+      "SELECT id FROM users WHERE email = $1 AND deleted_at IS NULL", [email]
+    );
+    if (user.rowCount !== 1) throw new AuthenticationError("No local account has that email.");
+    await this.ensurePlayer(user.rows[0].id);
+    const session = await this.createSession(user.rows[0].id, false, options.native);
+    await this.event(user.rows[0].id, "dev_login", true);
+    const sessionUser = await this.getSessionUser(session.token);
+    if (!sessionUser) throw new Error("A player could not be created for the account.");
+    return { sessionToken: session.token, user: sessionUser, ...(session.native ? { native: session.native } : {}) };
+  }
+
+  /** The local accounts for dev sign-in, most activities first. */
+  async devAccounts(): Promise<Array<{ email: string; activityCount: number }>> {
+    const result = await this.pool.query<{ email: string; activity_count: string }>(
+      `SELECT users.email, count(activities.id) AS activity_count
+       FROM users
+       LEFT JOIN players ON players.user_id = users.id
+       LEFT JOIN activities ON activities.player_id = players.id
+       WHERE users.deleted_at IS NULL
+       GROUP BY users.email
+       ORDER BY count(activities.id) DESC, users.email
+       LIMIT 20`
+    );
+    return result.rows.map((row) => ({ email: row.email, activityCount: Number(row.activity_count) }));
+  }
+
   async getSessionUser(rawToken: string | undefined): Promise<SessionUser | undefined> {
     if (!rawToken) return undefined;
     const hash = opaqueTokenHash(rawToken);

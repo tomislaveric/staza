@@ -79,6 +79,12 @@
 .auth-primary:disabled, .auth-secondary:disabled, .auth-text-action:disabled { cursor: wait; opacity: .62; }
 .auth-security-note { color: #3c3f48; font-family: var(--font-display); font-size: 11px; letter-spacing: .55px; line-height: 16.5px; margin: 24px 0 0; text-align: center; }
 .auth-account-link { align-items: center; border-top: 1px solid rgb(255 255 255 / 5%); color: #3c3f48; display: flex; font-family: var(--font-display); font-size: 14px; gap: 8px; justify-content: center; line-height: 20px; margin: 32px 0 0; padding-top: 16px; }
+.auth-dev { border: 1px dashed rgb(232 184 10 / 35%); border-radius: 12px; display: flex; flex-direction: column; gap: 6px; margin: 24px 0 0; padding: 12px; }
+.auth-dev-title { color: #e8b80a; font-family: var(--font-mono, monospace); font-size: 11px; letter-spacing: .08em; margin: 0 0 2px; text-transform: uppercase; }
+.auth-dev-account { align-items: baseline; background: #111318; border: 1px solid rgb(255 255 255 / 8%); border-radius: 8px; color: #ede9e2; cursor: pointer; display: flex; font-family: var(--font-display); font-size: 13px; gap: 8px; justify-content: space-between; min-height: 40px; padding: 8px 12px; text-align: left; }
+.auth-dev-account:hover { border-color: rgb(232 184 10 / 45%); }
+.auth-dev-account span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.auth-dev-account small { color: #6b6f7a; flex: none; font-size: 11px; }
 .auth-account-link button, .auth-text-action, .auth-back { background: transparent; border: 0; color: #3c3f48; cursor: pointer; font: inherit; padding: 0; text-decoration: underline; text-underline-offset: 2px; }
 .auth-back { align-items: center; display: inline-flex; font-family: var(--font-display); font-size: 12px; gap: 6px; line-height: 16px; margin: 0; text-decoration: none; }
 .auth-back img { display: block; height: 14px; width: 14px; }

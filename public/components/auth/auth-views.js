@@ -49,7 +49,18 @@ export const renderAuthSessionLoading = () => `
     </div>
   </main>`;
 
-export const renderAuthSignIn = ({ busy, message, messageType }) =>
+/** Local accounts to sign in as without a passkey; only offered on a developer's own computer. */
+const devSignIn = (accounts = [], busy = false) => accounts.length === 0 ? "" : `
+    <section class="auth-dev" aria-label="Dev sign-in" data-user-content>
+      <p class="auth-dev-title" translate="no">Dev sign-in · localhost only</p>
+      ${accounts.map((account) => `
+        <button class="auth-dev-account" type="button" data-auth-dev-account="${escapeHtml(account.email)}"${disabled(busy)}>
+          <span>${escapeHtml(account.email)}</span>
+          <small>${account.activityCount} ${account.activityCount === 1 ? "activity" : "activities"}</small>
+        </button>`).join("")}
+    </section>`;
+
+export const renderAuthSignIn = ({ busy, message, messageType, devAccounts }) =>
   layout({
     screen: "sign-in",
     busy,
@@ -68,7 +79,8 @@ export const renderAuthSignIn = ({ busy, message, messageType }) =>
       <button class="auth-secondary" type="button" data-auth-email-login${disabled(busy)}>Use email code</button>
     </div>
     <p class="auth-security-note">Secure, passwordless sign-in</p>
-    <p class="auth-account-link">New to Staza? <button type="button" data-auth-register${disabled(busy)}>Create an account</button></p>`,
+    <p class="auth-account-link">New to Staza? <button type="button" data-auth-register${disabled(busy)}>Create an account</button></p>
+    ${devSignIn(devAccounts, busy)}`,
   });
 
 export const renderAuthEmailRequest = ({

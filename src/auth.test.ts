@@ -21,6 +21,16 @@ describeAuth("AuthService", () => {
     await pool?.end();
   });
 
+  it("dev sign-in issues a session for an existing account and refuses unknown ones", async () => {
+    await pool!.query("INSERT INTO users (id, email, email_verified_at) VALUES ($1, 'dev@example.test', now())", [randomUUID()]);
+    const session = await auth!.devLogin("Dev@Example.test");
+    expect(session.user.email).toBe("dev@example.test");
+    expect(await auth!.getSessionUser(session.sessionToken)).toMatchObject({ email: "dev@example.test" });
+    expect((await auth!.devLogin("dev@example.test", { native: true })).native?.refreshToken).toBeTruthy();
+    await expect(auth!.devLogin("nobody@example.test")).rejects.toBeInstanceOf(AuthenticationError);
+    expect(await auth!.devAccounts()).toEqual([{ email: "dev@example.test", activityCount: 0 }]);
+  });
+
   it("creates a Player before issuing an email-login session for a legacy account", async () => {
     const userId = randomUUID();
     const email = "legacy@example.test";

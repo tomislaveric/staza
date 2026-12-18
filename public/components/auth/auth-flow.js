@@ -46,7 +46,8 @@ export const mountAuthFlow = (root, {
     email: "",
     busy: false,
     message: initialMessage,
-    messageType: initialMessage ? "error" : "status"
+    messageType: initialMessage ? "error" : "status",
+    devAccounts: []
   };
 
   const show = (next) => {
@@ -99,6 +100,31 @@ export const mountAuthFlow = (root, {
       else onAuthenticated();
     } catch {
       show({ busy: false, message: "This code is invalid or has expired. Request a new one.", messageType: "error" });
+    }
+  };
+
+  // Dev sign-in: the server only answers on a developer's own computer (see src/devSignIn.ts).
+  const loadDevAccounts = async () => {
+    try {
+      const response = await request("/api/dev/accounts");
+      if (!response.ok) return;
+      const { accounts } = await response.json();
+      if (Array.isArray(accounts) && accounts.length > 0 && state.screen === "sign-in") show({ devAccounts: accounts });
+    } catch {
+      // Not offered: nothing to show.
+    }
+  };
+
+  const signInAsDevAccount = async (email) => {
+    show({ busy: true, message: "", messageType: "status" });
+    try {
+      const body = await json(await request("/api/dev/sign-in", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email })
+      }));
+      onSession(body);
+      onAuthenticated();
+    } catch {
+      show({ busy: false, message: "Dev sign-in failed.", messageType: "error" });
     }
   };
 
@@ -155,6 +181,9 @@ export const mountAuthFlow = (root, {
 
   const bind = () => {
     root.querySelector("[data-auth-passkey]")?.addEventListener("click", signInWithPasskey);
+    root.querySelectorAll("[data-auth-dev-account]").forEach((button) => {
+      button.addEventListener("click", () => signInAsDevAccount(button.dataset.authDevAccount));
+    });
     root.querySelector("[data-auth-email-login]")?.addEventListener("click", () => show({ screen: "email-request", purpose: "login", message: "", messageType: "status" }));
     root.querySelector("[data-auth-register]")?.addEventListener("click", () => show({ screen: "email-request", purpose: "register", message: "", messageType: "status" }));
     root.querySelector("[data-auth-back]")?.addEventListener("click", () => {
@@ -188,4 +217,5 @@ export const mountAuthFlow = (root, {
   };
 
   show(state);
+  loadDevAccounts();
 };

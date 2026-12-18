@@ -54,6 +54,7 @@ import { ExplorationError, ExplorationService } from "./exploration/service.js";
 import { mediaDirectoryFor } from "./persistence/mediaCleanup.js";
 import { resetPlayerData } from "./persistence/resetPlayerData.js";
 import { AuthService, AuthenticationError, EmailSender, type SessionResult, type SessionUser } from "./auth.js";
+import { isLocalDevRequest } from "./devSignIn.js";
 import { androidAssetLinks, appleAppSiteAssociation } from "./nativeAssociation.js";
 import { createWikidataDescriptionReader, withPlaceCards } from "./wikidataPlaceCard.js";
 
@@ -679,6 +680,29 @@ app.post("/api/auth/passkeys/login/verify", authLimiter, async (request, respons
     sendSession(request, response, session, { user: { email: session.user.email, emailVerified: session.user.emailVerified }, csrfToken: session.user.csrfToken });
   } catch (error) { next(error); }
 });
+// Dev sign-in: only with dev tools on, and only for requests straight from this computer.
+const requireLocalDev = (request: Request, response: Response, next: NextFunction): void => {
+  if (!isLocalDevRequest({ remoteAddress: request.socket.remoteAddress, host: request.header("Host"), headers: request.headers })) {
+    response.status(404).json({ error: "Not found." });
+    return;
+  }
+  next();
+};
+if (config.devTools) {
+  app.get("/api/dev/accounts", requireLocalDev, async (_request, response, next) => {
+    try { response.json({ accounts: await authService.devAccounts() }); } catch (error) { next(error); }
+  });
+  app.post("/api/dev/sign-in", requireLocalDev, async (request, response, next) => {
+    try {
+      const session = await authService.devLogin(request.body?.email, { native: isNativeClient(request) });
+      sendSession(request, response, session, {
+        authenticated: true,
+        user: { email: session.user.email, emailVerified: session.user.emailVerified },
+        csrfToken: session.user.csrfToken
+      });
+    } catch (error) { next(error); }
+  });
+}
 app.post("/api/auth/native/refresh", authLimiter, async (request, response, next) => {
   try {
     response.json({ credentials: await authService.refreshNativeSession(request.body?.refreshToken) });
