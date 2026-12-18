@@ -16,8 +16,8 @@ private enum HUDStyle {
     // metric voice (`StazaFont.metric*`).
     static let xp = Font.title2.weight(.bold).width(.condensed).monospacedDigit()
     static let xpCompact = Font.headline.weight(.bold).width(.condensed).monospacedDigit()
-    static let runSpeed = Font.title2.weight(.bold).width(.condensed).monospacedDigit()
-    static let runVerdict = Font.title3.weight(.bold).width(.condensed).monospacedDigit()
+    static let runSpeed = Font.title3.weight(.bold).width(.condensed).monospacedDigit()
+    static let runVerdict = Font.headline.weight(.bold).width(.condensed).monospacedDigit()
     /// The uppercase "FLOWLINE" tag keeps the web HUD's mono label look.
     static let tag = Font.system(.caption2, design: .monospaced).weight(.medium)
 }
@@ -107,63 +107,64 @@ struct ReplayHUDOverlay: View {
     }
 }
 
-/// The Flowline panel: full width, two rows. Row 1: name, then live speed, elapsed time and the gap
-/// to the best (or the verdict, "New best −0:08", once finished). Row 2: progress and elevation (or
-/// the summary, "4:12 · 34.2 km/h avg · +50 XP").
+/// The Flowline panel, beside the compact XP: the name leads, with a line of its own. Line 2: live
+/// speed, elapsed time and the gap to the best (or the verdict, "New best −0:08", once finished),
+/// and the distance. Line 3: a small Flowline tag with the progress and elevation (or the summary,
+/// "4:12 · 34.2 km/h avg · +50 XP").
 struct ReplayRunHUD: View {
     @Environment(\.locale) private var locale
-    @Environment(\.dynamicTypeSize) private var typeSize
     let run: ReplayHUDState.Run
 
     var body: some View {
         HUDPanel(border: HUDStyle.flowTeal.opacity(0.28)) {
-            VStack(alignment: .leading, spacing: 5) {
-                // The name is cut off to keep the numbers beside it; only at accessibility text sizes
-                // do the numbers drop under the name.
-                if typeSize.isAccessibilitySize {
-                    VStack(alignment: .leading, spacing: 4) {
-                        title
-                        trailing
-                    }
-                } else {
-                    HStack(alignment: .center, spacing: StazaSpacing.sm) {
-                        title.layoutPriority(-1)
-                        Spacer(minLength: 0)
-                        trailing
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(alignment: .firstTextBaseline, spacing: StazaSpacing.xs + 2) {
+                    Text(run.name)
+                        .font(StazaFont.callout.weight(.semibold))
+                        .foregroundStyle(StazaColor.textPrimary)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                    if run.isNew {
+                        Text("replay.run.new").font(Font.caption2.weight(.semibold)).foregroundStyle(StazaColor.accent).fixedSize()
                     }
                 }
-                if run.finished {
-                    Text(verbatim: summary)
-                        .font(StazaFont.metricTiny)
-                        .foregroundStyle(StazaColor.textMuted)
-                        .lineLimit(1)
-                } else {
-                    progressRow
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .firstTextBaseline, spacing: StazaSpacing.sm) {
+                        numbers
+                        Spacer(minLength: 0)
+                        distance
+                    }
+                    numbers
+                }
+                HStack(spacing: StazaSpacing.sm) {
+                    Text("replay.run.kind")
+                        .font(HUDStyle.tag)
+                        .textCase(.uppercase)
+                        .foregroundStyle(HUDStyle.flowTeal)
+                        .fixedSize()
+                    if run.finished {
+                        Text(verbatim: summary)
+                            .font(StazaFont.metricTiny)
+                            .foregroundStyle(StazaColor.textMuted)
+                            .lineLimit(1)
+                    } else {
+                        ThinBar(fraction: run.fraction).frame(minWidth: 40)
+                        if let profile = run.profile, !profile.isEmpty { elevation(profile) }
+                    }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
-    private var title: some View {
-        HStack(alignment: .firstTextBaseline, spacing: StazaSpacing.xs + 2) {
-            Text("replay.run.kind")
-                .font(HUDStyle.tag)
-                .textCase(.uppercase)
-                .foregroundStyle(HUDStyle.flowTeal)
-                .fixedSize()
-            Text(run.name)
-                .font(StazaFont.callout.weight(.semibold))
-                .foregroundStyle(StazaColor.textPrimary)
-                .lineLimit(1)
-                .truncationMode(.tail)
-            if run.isNew {
-                Text("replay.run.new").font(Font.caption2.weight(.semibold)).foregroundStyle(StazaColor.accent).fixedSize()
-            }
-        }
+    private var distance: some View {
+        Text("replay.run.of \(StazaFormat.number(run.distanceMeters / 1000, locale: locale, fractionDigits: 1)) \(StazaFormat.number(run.lengthMeters / 1000, locale: locale, fractionDigits: 1))")
+            .font(StazaFont.metricTiny)
+            .foregroundStyle(StazaColor.textMuted)
+            .fixedSize()
     }
 
-    @ViewBuilder private var trailing: some View {
+    @ViewBuilder private var numbers: some View {
         if run.finished {
             Text(verbatim: ReplayFlowlineRuns.verdictLabel(elapsedS: run.runElapsedS, previousBestS: run.previousBestS))
                 .font(HUDStyle.runVerdict)
@@ -176,7 +177,7 @@ struct ReplayRunHUD: View {
                     Text(verbatim: StazaFormat.number(run.speedKmh, locale: locale))
                         .font(HUDStyle.runSpeed)
                         .foregroundStyle(StazaColor.textPrimary)
-                        .frame(minWidth: 26, alignment: .trailing)
+                        .frame(minWidth: 22, alignment: .trailing)
                     Text("replay.run.kmh").font(StazaFont.metricTiny).foregroundStyle(StazaColor.textMuted)
                 }
                 Text(verbatim: replayClock(run.elapsedS))
@@ -185,17 +186,6 @@ struct ReplayRunHUD: View {
                 gapLine
             }
             .fixedSize()
-        }
-    }
-
-    private var progressRow: some View {
-        HStack(spacing: StazaSpacing.sm) {
-            ThinBar(fraction: run.fraction).frame(minWidth: 40)
-            Text("replay.run.of \(StazaFormat.number(run.distanceMeters / 1000, locale: locale, fractionDigits: 1)) \(StazaFormat.number(run.lengthMeters / 1000, locale: locale, fractionDigits: 1))")
-                .font(StazaFont.metricTiny)
-                .foregroundStyle(StazaColor.textMuted)
-                .fixedSize()
-            if let profile = run.profile, !profile.isEmpty { elevation(profile) }
         }
     }
 

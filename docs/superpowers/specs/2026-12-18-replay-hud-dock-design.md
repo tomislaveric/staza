@@ -47,18 +47,14 @@ camera stops following and nothing brings it back until the next replay.
   too much space): the XP box gets compact (smaller number, level bar, no level text) and the
   Flowline panel sits beside it in the same row, filling the rest of the width (on web it keeps
   clear of the map's top-right controls). On phones the `FLOWLINE` tag is hidden on web, and the
-  name is cut off so the numbers stay on its line. The panel has two lines:
-  - Row 1: `FLOWLINE` tag, name (cut off with an ellipsis), `NEW` when new; on the trailing side
-    live speed `34 km/h`, elapsed time `4:12` and the gap to the best (`−0:08`, coloured as now;
-    or `Best 4:20` when there is no gap yet).
-  - Row 2: progress bar with `2.1 / 3.4 km`, then the elevation line and the climb (`+50 m`)
-    when there is a profile.
-  - When the run is finished, row 1 shows the verdict (`New best −0:08`) on the trailing side
-    instead of the live numbers, and row 2 shows the summary (`4:12 · 34.2 km/h avg · +50 XP`)
-    in place of the progress and elevation.
-  - Speed is smaller than today's large title so it fits a single row (about title2 condensed).
-  - At the largest text sizes, row 1's trailing numbers may wrap under the name; the panel never
-    gets more than that.
+  panel puts the Flowline's name first (changed again after review):
+  - Line 1: the name, the panel's most prominent text, with the whole width to itself (cut off
+    only when longer than the panel), then `NEW` when new.
+  - Line 2: live speed `34 km/h`, elapsed time `4:12` and the gap to the best (`−0:08`, coloured;
+    or `Best 4:20`), and on the trailing side `2.1 / 3.4 km`. When finished, the verdict
+    (`New best −0:08`) replaces the live numbers.
+  - Line 3: a small `FLOWLINE` tag, then the progress bar and the elevation line with the climb;
+    when finished, the tag and the summary (`4:12 · 34.2 km/h avg · +50 XP`).
 
 ### Bottom bar
 
