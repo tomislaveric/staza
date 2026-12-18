@@ -1,7 +1,9 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "" : {},
+    "" : {
+
+    },
     "action.addActivity" : {
       "localizations" : {
         "de" : {
@@ -196,22 +198,6 @@
         }
       }
     },
-    "activityDetail.replay.mapUnavailable" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Die Karte konnte nicht geladen werden."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The map could not be loaded."
-          }
-        }
-      }
-    },
     "activityDetail.replay.center" : {
       "localizations" : {
         "de" : {
@@ -228,6 +214,55 @@
         }
       }
     },
+    "activityDetail.replay.mapUnavailable" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Karte konnte nicht geladen werden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The map could not be loaded."
+          }
+        }
+      }
+    },
+    "activityDetail.replay.pause" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pause"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pause"
+          }
+        }
+      }
+    },
+    "activityDetail.replay.play" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abspielen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Play"
+          }
+        }
+      }
+    },
     "activityDetail.replay.restart" : {
       "localizations" : {
         "de" : {
@@ -240,6 +275,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Replay again"
+          }
+        }
+      }
+    },
+    "activityDetail.replay.scrubber" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Replay-Position"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Replay position"
           }
         }
       }
@@ -272,54 +323,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Play at 2× speed"
-          }
-        }
-      }
-    },
-    "activityDetail.replay.pause" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pause"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pause"
-          }
-        }
-      }
-    },
-    "activityDetail.replay.play" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abspielen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Play"
-          }
-        }
-      }
-    },
-    "activityDetail.replay.scrubber" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Replay-Position"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Replay position"
           }
         }
       }
