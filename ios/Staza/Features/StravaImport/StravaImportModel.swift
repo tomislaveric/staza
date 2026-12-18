@@ -16,6 +16,8 @@ struct StravaRecentActivity: Decodable, Equatable, Identifiable, Sendable {
     let startDate: String?
     let distanceMeters: Double?
     let movingTimeSeconds: Double?
+    /// Wall-clock duration, the value Staza records for the imported activity. Older servers omit it.
+    var elapsedTimeSeconds: Double?
     let beforeJourneyStart: Bool
     let importedActivityId: String?
 

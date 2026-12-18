@@ -118,11 +118,22 @@ struct StravaImportView: View {
                         .lineLimit(2)
                     let metrics = metrics(activity)
                     if !metrics.isEmpty { MetricLine(items: metrics) }
+                    if model?.importingID == activity.id {
+                        // One request does the whole import, so there is no real progress to show; say what is happening.
+                        Text("strava.importing.hint")
+                            .font(StazaFont.footnote)
+                            .foregroundStyle(StazaColor.textMuted)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
                 .accessibilityElement(children: .combine)
                 Spacer(minLength: StazaSpacing.sm)
                 if model?.importingID == activity.id {
-                    ProgressView().tint(StazaColor.accent)
+                    HStack(spacing: StazaSpacing.xs) {
+                        ProgressView().tint(StazaColor.accent)
+                        Text("strava.importing").font(StazaFont.subheadline).foregroundStyle(StazaColor.accent)
+                    }
+                    .accessibilityElement(children: .combine)
                 } else if activity.isImported {
                     StazaChip("strava.imported", systemImage: "checkmark", tint: StazaColor.success)
                 } else {
@@ -145,8 +156,9 @@ struct StravaImportView: View {
         if let meters = activity.distanceMeters {
             parts.append(StazaFormat.distance(meters: meters, locale: locale))
         }
-        if let seconds = activity.movingTimeSeconds, seconds > 0 {
-            parts.append(Duration.seconds(seconds).formatted(.units(allowed: [.hours, .minutes], width: .abbreviated)))
+        // Elapsed time, formatted like activity rows, so the list matches the imported activity.
+        if let seconds = activity.elapsedTimeSeconds ?? activity.movingTimeSeconds, seconds > 0 {
+            parts.append(ActivityStyle.duration(seconds: seconds, locale: locale))
         }
         return parts
     }
