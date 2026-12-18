@@ -8,9 +8,17 @@ enum StazaFormat {
     }
 
     static func date(_ date: Date, locale: Locale, timeZone: TimeZone = .current) -> String {
+        let locale = dateLocale(locale)
         var style = Date.FormatStyle(date: .abbreviated, time: .omitted, locale: locale, timeZone: timeZone)
         style.locale = locale
         return date.formatted(style)
+    }
+
+    /// The locale date labels are written in: the language alone, as on the web (`en` / `de`). With the region
+    /// kept, English on a German-region device renders hybrids such as "Sun 6. Dec 2026".
+    static func dateLocale(_ locale: Locale) -> Locale {
+        guard let language = locale.language.languageCode?.identifier else { return locale }
+        return Locale(identifier: language)
     }
 
     /// Distance in meters rendered with the locale's measurement system

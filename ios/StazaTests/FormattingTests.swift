@@ -11,4 +11,12 @@ final class FormattingTests: XCTestCase {
         XCTAssertTrue(StazaFormat.distance(meters: 5000, locale: Locale(identifier: "de_DE")).contains("km"))
         XCTAssertTrue(StazaFormat.distance(meters: 5000, locale: Locale(identifier: "en_US")).contains("mi"))
     }
+
+    func testDateLabelsFollowTheLanguageNotARegionFromAnotherLanguage() {
+        let date = ISO8601DateFormatter().date(from: "2026-12-06T10:00:00Z")!
+        let englishInGermany = ActivityStyle.overlineDate(date, locale: Locale(identifier: "en_DE"))
+        XCTAssertEqual(englishInGermany, ActivityStyle.overlineDate(date, locale: Locale(identifier: "en")))
+        XCTAssertFalse(englishInGermany.contains("6."), englishInGermany)
+        XCTAssertTrue(ActivityStyle.overlineDate(date, locale: Locale(identifier: "de_DE")).contains("Dez"))
+    }
 }

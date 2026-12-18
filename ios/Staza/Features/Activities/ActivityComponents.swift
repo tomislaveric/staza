@@ -20,8 +20,9 @@ enum ActivityStyle {
         return Duration.seconds(seconds).formatted(.units(allowed: units, width: .narrow).locale(locale))
     }
 
-    /// Date label such as "Sat 26 Sep 2026".
+    /// Date label such as "Sat, Sep 26, 2026" / "Sa. 26. Sept. 2026".
     static func overlineDate(_ date: Date, locale: Locale) -> String {
+        let locale = StazaFormat.dateLocale(locale)
         var style = Date.FormatStyle(locale: locale).weekday(.abbreviated).day().month(.abbreviated).year()
         style.locale = locale
         return date.formatted(style)
