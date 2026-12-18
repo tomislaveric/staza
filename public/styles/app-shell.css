@@ -2483,11 +2483,28 @@ button.home-tile {
     border-radius: 8px;
     box-sizing: border-box;
     display: none;
-    flex: 1 0 100%;
+    flex: 1 1 0;
     flex-direction: column;
     gap: 5px;
     min-width: 0;
     padding: 7px 12px 8px;
+}
+/* During a run, XP and the Flowline panel share one row: XP gets smaller and drops the level. */
+.activity-replay-map.is-run .replay-hud {
+    flex-wrap: nowrap;
+}
+.activity-replay-map.is-run .replay-hud-xp {
+    align-self: stretch;
+    justify-content: center;
+}
+.activity-replay-map.is-run .replay-hud-xp strong {
+    font-size: 16px;
+}
+.activity-replay-map.is-run .replay-hud-xp small {
+    display: none;
+}
+.activity-replay-map.is-run .replay-hud-track {
+    width: 100%;
 }
 .activity-replay-map.is-run .replay-hud-run {
     animation: replay-run-in 260ms ease-out;
@@ -3873,10 +3890,16 @@ button.home-tile {
         gap: 6px;
     }
 
+    .activity-replay-map.is-run .replay-hud {
+        flex-direction: row;
+    }
+
+    .replay-hud-run-kind {
+        display: none;
+    }
+
     .replay-hud-run {
-        flex: none;
         gap: 4px;
-        width: 100%;
         padding: 6px 10px 7px;
     }
 
