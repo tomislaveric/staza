@@ -1,13 +1,13 @@
 import { mountReplayMap, mountReplayStill } from "./activity-replay-map.js";
 import { escapeHtml } from "./collected-list.js";
 import { formatDistance, formatElapsed, formatSpeed } from "./world/route-format.js";
-import { getAppLocale } from "../app-locales.js";
+import { getAppLocale, translateAppText } from "../app-locales.js";
 import { replayWallSeconds } from "../replay.js";
 import { levelStateAt } from "./activity-outcome.js";
 import { collectibleMoments } from "../replay-moment.js";
 import { momentIconUrl } from "./replay-moment-overlay.js";
 import { collectibleCategoryLabel, formatCollectibleDistance } from "./world/collectible-detail.js";
-import { hudDistanceLabel, routeDistanceAt, timelineMarks } from "../replay-hud.js";
+import { hudDistanceLabel, replayButtonState, routeDistanceAt, timelineMarks } from "../replay-hud.js";
 import { formatGap, profilePoints, runVerdict } from "../replay-flowline.js";
 
 const REWARD_WINDOW_MS = 1_500;
@@ -28,21 +28,22 @@ export const ReplayTab = ({ resultBar = "" } = {}) => `
         <span class="replay-hud-track"><span data-hud-fill></span></span>
         <small data-hud-level></small>
       </div>
-      <div class="replay-hud-clock">
-        <strong data-hud-distance></strong>
-        <small data-hud-time></small>
-      </div>
       ${FlowlineRunHud}
     </div>
     <div class="replay-dock" data-replay-dock>
       ${resultBar}
       <div class="replay-controls">
-        <button class="activity-replay-play" type="button" aria-label="Play replay" aria-pressed="false" disabled>
-          <img src="/assets/activity-detail-play.svg" width="16" height="16" alt="">
+        <button class="activity-replay-play" type="button" aria-label="Play replay" data-replay-button="play" disabled>
+          <img src="/assets/activity-detail-play.svg" width="16" height="16" alt="" data-replay-icon>
+          <span class="activity-replay-speed" data-replay-speed hidden></span>
         </button>
         <div class="replay-timeline" data-replay-timeline role="slider" tabindex="0" aria-label="Replay position" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
           <span class="replay-timeline-track"><span class="replay-timeline-fill" data-timeline-fill></span></span>
           <span class="replay-timeline-marks" data-timeline-marks></span>
+        </div>
+        <div class="replay-readout" aria-hidden="true">
+          <strong data-hud-distance></strong>
+          <small data-hud-time></small>
         </div>
       </div>
     </div>
@@ -50,36 +51,38 @@ export const ReplayTab = ({ resultBar = "" } = {}) => `
 `;
 
 /**
- * The HUD during a Flowline run: it takes the place of the normal HUD (same corner) and carries
- * the run's live numbers, then its result. Filled in by `updateRunHud`.
+ * The HUD during a Flowline run: a full-width panel under the XP HUD, two rows. Row 1: name and the
+ * live numbers (speed, time, gap), or the verdict once finished. Row 2: progress and elevation, or
+ * the result summary. Filled in by `updateRunHud`.
  */
-const PROFILE_WIDTH = 132;
-const PROFILE_HEIGHT = 22;
+const PROFILE_WIDTH = 96;
+const PROFILE_HEIGHT = 18;
 const FlowlineRunHud = `
   <div class="replay-hud-run" data-run-hud>
-    <header class="replay-hud-run-head">
+    <div class="replay-hud-run-row">
       <span class="replay-hud-run-kind">Flowline</span>
-      <strong data-run-name></strong>
+      <strong class="replay-hud-run-name" data-run-name></strong>
       <small class="replay-hud-run-new" data-run-new hidden>New</small>
-    </header>
-    <div class="replay-hud-run-live" data-run-live>
-      <div class="replay-hud-run-speed"><strong data-run-speed>0</strong><small>km/h</small></div>
-      <div class="replay-hud-run-time"><strong data-run-time>0:00</strong><small data-run-gap></small></div>
+      <div class="replay-hud-run-live" data-run-live>
+        <span class="replay-hud-run-speed"><strong data-run-speed>0</strong><small>km/h</small></span>
+        <strong class="replay-hud-run-time" data-run-time>0:00</strong>
+        <small data-run-gap></small>
+      </div>
+      <strong class="replay-hud-run-verdict" data-run-result data-run-verdict hidden></strong>
     </div>
-    <div class="replay-hud-run-result" data-run-result hidden>
-      <strong data-run-verdict></strong>
-      <small data-run-summary></small>
-    </div>
-    <div class="replay-hud-run-progress">
-      <span class="replay-hud-run-track"><span data-run-fill></span></span>
-      <small data-run-distance></small>
-    </div>
-    <div class="replay-hud-run-elevation" data-run-elevation hidden>
-      <svg viewBox="0 0 ${PROFILE_WIDTH} ${PROFILE_HEIGHT}" width="${PROFILE_WIDTH}" height="${PROFILE_HEIGHT}" aria-hidden="true">
-        <polyline data-run-profile fill="none"></polyline>
-        <line data-run-cursor y1="0" y2="${PROFILE_HEIGHT}"></line>
-      </svg>
-      <small><span data-run-elevation-now></span> <span data-run-gain></span></small>
+    <div class="replay-hud-run-row">
+      <div class="replay-hud-run-progress" data-run-progress>
+        <span class="replay-hud-run-track"><span data-run-fill></span></span>
+        <small data-run-distance></small>
+      </div>
+      <div class="replay-hud-run-elevation" data-run-elevation hidden>
+        <svg viewBox="0 0 ${PROFILE_WIDTH} ${PROFILE_HEIGHT}" width="${PROFILE_WIDTH}" height="${PROFILE_HEIGHT}" aria-hidden="true">
+          <polyline data-run-profile fill="none"></polyline>
+          <line data-run-cursor y1="0" y2="${PROFILE_HEIGHT}"></line>
+        </svg>
+        <small><span data-run-elevation-now></span> <span data-run-gain></span></small>
+      </div>
+      <small class="replay-hud-run-summary" data-run-summary hidden></small>
     </div>
   </div>
 `;
@@ -449,6 +452,7 @@ export const mountReplayTab = (mountPoint, replay, basemap, activity) => {
     verdict: runHud.querySelector("[data-run-verdict]"),
     summary: runHud.querySelector("[data-run-summary]"),
     fill: runHud.querySelector("[data-run-fill]"),
+    progress: runHud.querySelector("[data-run-progress]"),
     distance: runHud.querySelector("[data-run-distance]"),
     elevation: runHud.querySelector("[data-run-elevation]"),
     profile: runHud.querySelector("[data-run-profile]"),
@@ -482,10 +486,31 @@ export const mountReplayTab = (mountPoint, replay, basemap, activity) => {
   mountPoint.querySelector("[data-replay-see-collection]")?.addEventListener("click", () => {
     collectionHost?.scrollIntoView?.({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
   });
+  // One round button: play, then the next speed (2×, 4×), then skip to the end; restart once
+  // ended; "center on rider" while playing after the map was moved by hand.
+  const buttonIcon = button.querySelector("[data-replay-icon]");
+  const buttonSpeed = button.querySelector("[data-replay-speed]");
+  const buttonIcons = {
+    play: "/assets/activity-detail-play.svg",
+    skip: "/assets/replay-skip.svg",
+    restart: "/assets/replay-restart.svg",
+    center: "/assets/replay-center.svg"
+  };
+  const playback = { ready: false, playing: false, ended: false, speed: 1, followSuspended: false };
+  let buttonState = replayButtonState(playback);
+  const renderButton = () => {
+    buttonState = replayButtonState({ ...playback, speed: player?.speed ?? playback.speed });
+    button.dataset.replayButton = buttonState.kind;
+    button.setAttribute("aria-label", translateAppText(buttonState.label, getAppLocale()));
+    const isSpeed = buttonState.kind === "speed";
+    buttonSpeed.hidden = !isSpeed;
+    buttonIcon.hidden = isSpeed;
+    if (isSpeed) buttonSpeed.textContent = `${buttonState.nextSpeed}\u00d7`;
+    else if (buttonIcon.getAttribute("src") !== buttonIcons[buttonState.kind]) buttonIcon.setAttribute("src", buttonIcons[buttonState.kind]);
+  };
   const setPlayingUi = (isPlaying) => {
-    button.classList.toggle("is-playing", isPlaying);
-    button.setAttribute("aria-label", isPlaying ? "Pause replay" : "Play replay");
-    button.setAttribute("aria-pressed", String(isPlaying));
+    playback.playing = isPlaying;
+    renderButton();
   };
 
   const updateCollection = mountRideCollection(collectionHost, replay);
@@ -606,6 +631,9 @@ export const mountReplayTab = (mountPoint, replay, basemap, activity) => {
     const finished = phase === "result";
     run.live.hidden = finished;
     run.result.hidden = !finished;
+    run.summary.hidden = !finished;
+    run.progress.hidden = finished;
+    runHud.classList.toggle("is-finished", finished);
     run.speed.textContent = decimalFormatter(phase === "approach" ? 0 : stats.speedMps * 3.6, 0);
     run.time.textContent = formatElapsed(stats.elapsedS);
     const showGap = stats.gapS !== undefined && phase === "run" && stats.fraction > 0.05;
@@ -615,7 +643,7 @@ export const mountReplayTab = (mountPoint, replay, basemap, activity) => {
     if (finished) {
       const verdict = runVerdict(current);
       run.verdict.textContent = verdict.label;
-      run.verdict.className = `is-${verdict.kind}`;
+      run.verdict.className = `replay-hud-run-verdict is-${verdict.kind}`;
       run.summary.textContent = [
         formatElapsed(current.elapsedS),
         `${decimalFormatter(current.averageSpeedMps * 3.6, 1)} km/h avg`,
@@ -640,7 +668,12 @@ export const mountReplayTab = (mountPoint, replay, basemap, activity) => {
   const updateReplayPresentation = (timestampMs, progress) => {
     updateCollection(timestampMs);
     updateHud(timestampMs);
-    if (progress >= 1) {
+    const ended = progress >= 1;
+    if (Number.isFinite(progress) && ended !== playback.ended) {
+      playback.ended = ended;
+      renderButton();
+    }
+    if (ended) {
       showResult();
       previousProgress = progress;
       return;
@@ -698,7 +731,9 @@ export const mountReplayTab = (mountPoint, replay, basemap, activity) => {
       const reachMs = Number(element.dataset.reachMs);
       if (!player || !Number.isFinite(reachMs)) return;
       player.seek(momentSeekProgress(player.progressAt(reachMs), player.playbackSeconds));
+      player.setSpeed(1);
       player.play();
+      renderButton();
       section?.scrollIntoView?.({ behavior: reduceMotion ? "auto" : "smooth", block: "center" });
     });
   });
@@ -715,8 +750,16 @@ export const mountReplayTab = (mountPoint, replay, basemap, activity) => {
       setXpTarget(0, true);
     },
     onReplayComplete: showResult,
-    onReady: () => button.removeAttribute("disabled"),
-    onFlowlineRun: updateRunHud
+    onReady: () => {
+      button.removeAttribute("disabled");
+      playback.ready = true;
+      renderButton();
+    },
+    onFlowlineRun: updateRunHud,
+    onFollowChange: (suspended) => {
+      playback.followSuspended = suspended;
+      renderButton();
+    }
   });
 
   mounted.then((instance) => {
@@ -731,8 +774,13 @@ export const mountReplayTab = (mountPoint, replay, basemap, activity) => {
 
   button.addEventListener("click", () => {
     if (!player) return;
-    if (button.getAttribute("aria-pressed") === "true") player.pause();
-    else player.play();
+    switch (buttonState.kind) {
+      case "speed": player.setSpeed(buttonState.nextSpeed); break;
+      case "skip": player.skipToEnd(); break;
+      case "center": player.recenter(); break;
+      default: player.play();
+    }
+    renderButton();
   });
 
   return () => {

@@ -152,10 +152,13 @@ describe("mountReplayMap replay lifecycle", () => {
     const firstFrame = frames.get(firstFrameId);
     frames.delete(firstFrameId);
     firstFrame(0);
-    const finalFrameId = [...frames.keys()].at(-1);
-    const finalFrame = frames.get(finalFrameId);
-    frames.delete(finalFrameId);
-    finalFrame(120_000); // well past the end: pacing adds hold time to the base length
+    // Each frame advances at most 100 ms, so play frame by frame until the end.
+    for (let now = 100; frames.size > 0 && now < 600_000; now += 100) {
+      const id = [...frames.keys()].at(-1);
+      const next = frames.get(id);
+      frames.delete(id);
+      next(now);
+    }
     expect(onReplayComplete).toHaveBeenCalledTimes(1);
 
     player.play();
@@ -165,6 +168,66 @@ describe("mountReplayMap replay lifecycle", () => {
     expect(onReplayStart).toHaveBeenCalledTimes(3);
     expect(onReplayComplete).toHaveBeenCalledTimes(1);
     player.destroy();
+  });
+});
+
+describe("mountReplayMap speed and skip", () => {
+  const mountWithFrames = async (callbacks = {}) => {
+    const frames = new Map();
+    let nextFrameId = 0;
+    vi.stubGlobal("requestAnimationFrame", (callback) => {
+      const id = ++nextFrameId;
+      frames.set(id, callback);
+      return id;
+    });
+    vi.stubGlobal("cancelAnimationFrame", (id) => frames.delete(id));
+    const player = await mountReplayMap({
+      container: {},
+      activity: { startedAt: 1_000, endedAt: 3_000, route },
+      activityResult: { duration: 12, collectibles: [], events: [], fartlekCompletions: [] },
+      ...callbacks
+    });
+    const framesToEnd = () => {
+      let count = 0;
+      for (let now = 0; frames.size > 0 && count < 100_000; now += 100, count += 1) {
+        const id = [...frames.keys()].at(-1);
+        const next = frames.get(id);
+        frames.delete(id);
+        next(now);
+      }
+      return count;
+    };
+    return { player, framesToEnd };
+  };
+
+  it("plays 4× as fast at speed 4, and restarts at 1×", async () => {
+    const { player, framesToEnd } = await mountWithFrames();
+    player.play();
+    const normal = framesToEnd();
+    player.play();
+    expect(player.speed).toBe(1);
+    player.setSpeed(4);
+    const fast = framesToEnd();
+    expect(fast).toBeGreaterThan(normal / 4 - 3);
+    expect(fast).toBeLessThan(normal / 4 + 3);
+    player.play();
+    expect(player.speed).toBe(1);
+    player.destroy();
+    vi.unstubAllGlobals();
+  });
+
+  it("skips to the end like a natural completion", async () => {
+    const onReplayComplete = vi.fn();
+    const onPlaybackStateChange = vi.fn();
+    const onProgress = vi.fn();
+    const { player } = await mountWithFrames({ onReplayComplete, onPlaybackStateChange, onProgress });
+    player.play();
+    player.skipToEnd();
+    expect(onReplayComplete).toHaveBeenCalledTimes(1);
+    expect(onPlaybackStateChange).toHaveBeenLastCalledWith(false);
+    expect(onProgress.mock.calls.at(-1)[1]).toBe(1);
+    player.destroy();
+    vi.unstubAllGlobals();
   });
 });
 

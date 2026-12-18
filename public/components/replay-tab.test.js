@@ -294,7 +294,14 @@ vi.mock("./activity-replay-map.js", () => ({
 describe("mountReplayTab", () => {
   const fakeMountPoint = () => {
     const elements = {
-      ".activity-replay-play": { classList: { toggle() {}, add() {}, remove() {} }, setAttribute() {}, addEventListener() {}, removeAttribute() {} },
+      ".activity-replay-play": {
+        classList: { toggle() {}, add() {}, remove() {} },
+        dataset: {},
+        setAttribute() {},
+        addEventListener() {},
+        removeAttribute() {},
+        querySelector: () => ({ hidden: false, setAttribute() {}, getAttribute() {} })
+      },
       "[data-replay-map]": {}
     };
     return { elements, querySelector: (selector) => elements[selector] ?? null, querySelectorAll: () => [] };

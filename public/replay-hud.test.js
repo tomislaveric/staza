@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hudDistanceLabel, routeDistanceAt, timelineMarks } from "./replay-hud.js";
+import { hudDistanceLabel, replayButtonState, routeDistanceAt, timelineMarks } from "./replay-hud.js";
 
 // 0.0009° latitude ≈ 100 m per minute.
 const route = Array.from({ length: 11 }, (_, i) => ({ latitude: 48 + i * 0.0009, longitude: 8, timestampMs: i * 60_000 }));
@@ -43,5 +43,24 @@ describe("hudDistanceLabel", () => {
   it("uses one decimal below 100 km", () => {
     expect(hudDistanceLabel(64_230)).toBe("64.2 km");
     expect(hudDistanceLabel(107_400)).toBe("107 km");
+  });
+});
+
+describe("replayButtonState", () => {
+  const base = { ready: true, playing: true, ended: false, speed: 1, followSuspended: false };
+  it("offers play before the replay runs", () => {
+    expect(replayButtonState({ ...base, ready: false, playing: false })).toEqual({ kind: "play", label: "Play replay" });
+    expect(replayButtonState({ ...base, playing: false, followSuspended: true })).toEqual({ kind: "play", label: "Play replay" });
+  });
+  it("shows the next speed, then skip to the end", () => {
+    expect(replayButtonState(base)).toEqual({ kind: "speed", nextSpeed: 2, label: "Play at 2× speed" });
+    expect(replayButtonState({ ...base, speed: 2 })).toEqual({ kind: "speed", nextSpeed: 4, label: "Play at 4× speed" });
+    expect(replayButtonState({ ...base, speed: 4 })).toEqual({ kind: "skip", label: "Skip to end" });
+  });
+  it("offers restart at the end, even after the map was moved", () => {
+    expect(replayButtonState({ ...base, playing: false, ended: true, followSuspended: true })).toEqual({ kind: "restart", label: "Replay again" });
+  });
+  it("offers to center again while playing with the map moved by hand", () => {
+    expect(replayButtonState({ ...base, speed: 4, followSuspended: true })).toEqual({ kind: "center", label: "Center on rider" });
   });
 });

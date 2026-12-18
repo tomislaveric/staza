@@ -74,3 +74,16 @@ export const hudDistanceLabel = (meters, formatNumber = (value, digits) => value
   const km = meters / 1000;
   return `${formatNumber(km, km < 100 ? 1 : 0)} km`;
 };
+
+/**
+ * What the replay's one round button shows, and so what a tap does: the next speed (2×, 4×), then
+ * skip to the end; restart once ended; "center on rider" while playing after the map was moved.
+ */
+export const replayButtonState = ({ ready, playing, ended, speed, followSuspended }) => {
+  if (ended) return { kind: "restart", label: "Replay again" };
+  if (!ready || !playing) return { kind: "play", label: "Play replay" };
+  if (followSuspended) return { kind: "center", label: "Center on rider" };
+  if (speed < 2) return { kind: "speed", nextSpeed: 2, label: "Play at 2× speed" };
+  if (speed < 4) return { kind: "speed", nextSpeed: 4, label: "Play at 4× speed" };
+  return { kind: "skip", label: "Skip to end" };
+};

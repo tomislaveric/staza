@@ -2432,8 +2432,7 @@ button.home-tile {
 .activity-replay-map:not(.is-replaying) .replay-hud {
     opacity: 0;
 }
-.replay-hud-xp,
-.replay-hud-clock {
+.replay-hud-xp {
     background: rgb(11 12 15 / 86%);
     border: 1px solid var(--border-faint);
     border-radius: 8px;
@@ -2465,8 +2464,7 @@ button.home-tile {
     transition: width 200ms ease;
     width: 0;
 }
-.replay-hud-xp small,
-.replay-hud-clock small {
+.replay-hud-xp small {
     color: var(--text-muted);
     font-family: var(--font-mono);
     font-size: 11px;
@@ -2478,27 +2476,18 @@ button.home-tile {
     0%, 100% { color: var(--text-muted); }
     30% { color: var(--accent-yellow); }
 }
-.replay-hud-clock {
-    align-items: flex-end;
-    justify-content: center;
-}
-.replay-hud-clock strong {
-    color: var(--text-primary);
-    font-family: var(--font-mono);
-    font-size: 13px;
-    font-variant-numeric: tabular-nums;
-    font-weight: 500;
-}
-/* Flowline run: its own HUD beside the XP HUD while a run is ridden (replay-tab.js, FlowlineRunHud). */
+/* Flowline run: a full-width, two-row panel under the XP HUD while a run is ridden (replay-tab.js, FlowlineRunHud). */
 .replay-hud-run {
     background: rgb(11 12 15 / 88%);
     border: 1px solid rgb(159 211 228 / 28%);
     border-radius: 8px;
+    box-sizing: border-box;
     display: none;
+    flex: 1 0 100%;
     flex-direction: column;
-    gap: 6px;
-    min-width: 200px;
-    padding: 8px 12px 9px;
+    gap: 5px;
+    min-width: 0;
+    padding: 7px 12px 8px;
 }
 .activity-replay-map.is-run .replay-hud-run {
     animation: replay-run-in 260ms ease-out;
@@ -2507,8 +2496,8 @@ button.home-tile {
 @keyframes replay-run-in {
     from { opacity: 0; transform: translateY(-6px); }
 }
-.replay-hud-run-head {
-    align-items: baseline;
+.replay-hud-run-row {
+    align-items: center;
     display: flex;
     gap: 8px;
     min-width: 0;
@@ -2521,60 +2510,55 @@ button.home-tile {
     letter-spacing: 0.08em;
     text-transform: uppercase;
 }
-.replay-hud-run-head strong {
+.replay-hud-run-name {
     color: var(--text-primary);
+    flex: 0 1 auto;
     font-family: var(--font-display);
-    font-size: 16px;
+    font-size: 15px;
     font-weight: 600;
-    max-width: 14rem;
+    min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
 .replay-hud-run-new {
     color: var(--accent-yellow);
+    flex: none;
     font-family: var(--font-display);
     font-size: 11px;
 }
-.replay-hud-run-new[hidden],
-.replay-hud-run-live[hidden],
-.replay-hud-run-result[hidden],
-.replay-hud-run-elevation[hidden] {
-    display: none;
+.replay-hud-run [hidden] {
+    display: none !important;
+}
+.replay-hud-run-live,
+.replay-hud-run-verdict {
+    flex: none;
+    margin-left: auto;
 }
 .replay-hud-run-live {
-    align-items: flex-end;
+    align-items: baseline;
     display: flex;
-    gap: 18px;
-    justify-content: space-between;
-}
-.replay-hud-run-speed,
-.replay-hud-run-time {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
+    gap: 10px;
 }
 .replay-hud-run-speed {
     align-items: baseline;
-    flex-direction: row;
-    gap: 4px;
+    display: flex;
+    gap: 3px;
 }
 .replay-hud-run-speed strong {
     color: var(--text-primary);
     font-family: var(--font-display);
-    font-size: 34px;
+    font-size: 22px;
     font-variant-numeric: tabular-nums;
     font-weight: 700;
-    line-height: 0.9;
+    line-height: 1;
     min-width: 2ch;
+    text-align: right;
 }
 .replay-hud-run-time {
-    align-items: flex-end;
-}
-.replay-hud-run-time strong {
     color: var(--text-primary);
     font-family: var(--font-mono);
-    font-size: 15px;
+    font-size: 14px;
     font-variant-numeric: tabular-nums;
     font-weight: 500;
 }
@@ -2583,32 +2567,31 @@ button.home-tile {
     font-family: var(--font-mono);
     font-size: 11px;
     font-variant-numeric: tabular-nums;
+    white-space: nowrap;
 }
-.replay-hud-run-time small.is-ahead,
-.replay-hud-run-result strong.is-best {
+.replay-hud-run small.is-ahead,
+.replay-hud-run-verdict.is-best {
     color: var(--accent-success);
 }
-.replay-hud-run-time small.is-behind,
-.replay-hud-run-result strong.is-slower {
+.replay-hud-run small.is-behind,
+.replay-hud-run-verdict.is-slower {
     color: #e8735f;
 }
-.replay-hud-run-result {
+.replay-hud-run-verdict {
     animation: replay-run-in 260ms ease-out;
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-}
-.replay-hud-run-result strong {
     color: var(--text-primary);
     font-family: var(--font-display);
-    font-size: 22px;
+    font-size: 18px;
     font-weight: 700;
     line-height: 1;
+    white-space: nowrap;
 }
 .replay-hud-run-progress {
     align-items: center;
     display: flex;
+    flex: 1;
     gap: 8px;
+    min-width: 0;
 }
 .replay-hud-run-track {
     background: #2c3039;
@@ -2616,6 +2599,7 @@ button.home-tile {
     display: block;
     flex: 1;
     height: 3px;
+    min-width: 40px;
     overflow: hidden;
 }
 .replay-hud-run-track span {
@@ -2627,7 +2611,11 @@ button.home-tile {
 .replay-hud-run-elevation {
     align-items: center;
     display: flex;
+    flex: none;
     gap: 8px;
+}
+.replay-hud-run.is-finished .replay-hud-run-elevation {
+    display: none;
 }
 .replay-hud-run-elevation svg {
     flex: none;
@@ -2641,6 +2629,10 @@ button.home-tile {
 .replay-hud-run-elevation line {
     stroke: var(--accent-yellow);
     stroke-width: 1.5;
+}
+.replay-hud-run-summary {
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 /* Action mode: the map edges darken while a run is ridden (--replay-action, 0..1). */
 .activity-replay-map::after {
@@ -2677,6 +2669,30 @@ button.home-tile {
 .replay-controls .activity-replay-play {
     flex: none;
     margin: 0;
+}
+/* Distance ridden and time of day, at the end of the timeline. */
+.replay-readout {
+    align-items: flex-end;
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: 2px;
+    pointer-events: none;
+    text-shadow: 0 1px 3px rgb(0 0 0 / 70%);
+}
+.replay-readout strong {
+    color: var(--text-primary);
+    font-family: var(--font-mono);
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    font-weight: 500;
+    line-height: 1.1;
+}
+.replay-readout small {
+    color: var(--text-muted);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    line-height: 1.1;
 }
 /* Timeline beside the play button: markers by activity time, click or drag to jump. */
 .replay-timeline {
@@ -3375,7 +3391,7 @@ button.home-tile {
 @media (prefers-reduced-motion: reduce) {
     .replay-run-finish.is-done .replay-run-gate-bar,
     .activity-replay-map.is-run .replay-hud-run,
-    .replay-hud-run-result { animation: none; }
+    .replay-hud-run-verdict { animation: none; }
 }
 .activity-replay-play[disabled] {
     cursor: default;
@@ -3399,19 +3415,19 @@ button.home-tile {
     height: 16px;
     width: 16px;
 }
-.activity-replay-play.is-playing img {
+.activity-replay-play img[hidden],
+.activity-replay-speed[hidden] {
     display: none;
 }
-.activity-replay-play.is-playing::before {
-    background: linear-gradient(
-        to right,
-        #0b0c0f 0 4px,
-        transparent 4px 6px,
-        #0b0c0f 6px 10px
-    );
-    content: "";
-    height: 16px;
-    width: 10px;
+/* The next speed ("2×", "4×") on the replay button. */
+.activity-replay-speed {
+    color: #0b0c0f;
+    font-family: var(--font-display);
+    font-size: 15px;
+    font-variant-numeric: tabular-nums;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1;
 }
 .quest-collectible-row {
     align-items: center;
@@ -3857,26 +3873,18 @@ button.home-tile {
         gap: 6px;
     }
 
-    .replay-hud-clock {
-        align-items: flex-start;
-        flex-direction: row;
-        gap: 8px;
-        padding: 5px 10px;
-    }
-
     .replay-hud-run {
+        align-self: stretch;
         gap: 4px;
-        min-width: 0;
         padding: 6px 10px 7px;
-        width: min(240px, calc(100vw - 64px));
     }
 
     .replay-hud-run-speed strong {
-        font-size: 28px;
+        font-size: 20px;
     }
 
     .replay-hud-run-elevation svg {
-        width: 96px;
+        width: 64px;
     }
 
     .activity-replay-map-canvas {

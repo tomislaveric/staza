@@ -283,7 +283,9 @@ export const mountReplayMap = async ({
   onReplayComplete = () => {},
   onReady = () => {},
   /** Each frame: the Flowline run at this moment (`{ active, stats, profile, presence, action }`) or undefined. */
-  onFlowlineRun = () => {}
+  onFlowlineRun = () => {},
+  /** The camera stopped (true, the person moved the map) or started again (false) following the rider. */
+  onFollowChange = () => {}
 }) => {
   const { route } = activity;
   const reduceMotion = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
@@ -382,7 +384,11 @@ export const mountReplayMap = async ({
   let lastBearing = 0;
   let lastFrameAt;
   for (const type of ["dragstart", "zoomstart", "rotatestart", "pitchstart"]) {
-    map.on?.(type, (event) => { if (event?.originalEvent) followSuspended = true; });
+    map.on?.(type, (event) => {
+      if (!event?.originalEvent || followSuspended) return;
+      followSuspended = true;
+      onFollowChange(true);
+    });
   }
   const overviewCamera = () => {
     const fit = map.cameraForBounds?.(bounds, { padding: overviewPadding, maxZoom: 15 });
@@ -447,7 +453,13 @@ export const mountReplayMap = async ({
     stops.findLast((stop) => stop.endMs <= timestamp)?.endMs ?? -Infinity,
     stops.find((stop) => stop.startMs >= timestamp)?.startMs ?? Infinity
   ];
-  const resetCamera = () => { followSuspended = false; smoothed = undefined; lastFrameAt = undefined; };
+  const resetCamera = () => {
+    const wasSuspended = followSuspended;
+    followSuspended = false;
+    smoothed = undefined;
+    lastFrameAt = undefined;
+    if (wasSuspended) onFollowChange(false);
+  };
 
   let shownCollectibleKey;
   let shownFlowlineCount;
@@ -485,14 +497,18 @@ export const mountReplayMap = async ({
     onProgress(timestamp, progress);
   };
 
-  let startedAt;
+  let lastTickAt;
   let elapsed = 0;
   let frame;
   let replayStarted = false;
+  /** Playback speed: 1, 2 or 4. */
+  let speed = 1;
 
   const play = (now) => {
-    if (startedAt === undefined) startedAt = now - elapsed * 1000 / REPLAY_PLAYBACK_RATE;
-    elapsed = Math.min(duration, (now - startedAt) / 1000 * REPLAY_PLAYBACK_RATE);
+    // Capped so a background tab or a long frame never jumps the replay ahead.
+    const dt = lastTickAt === undefined ? 0 : Math.min(0.1, (now - lastTickAt) / 1000);
+    lastTickAt = now;
+    elapsed = Math.min(duration, elapsed + dt * REPLAY_PLAYBACK_RATE * speed);
     render(elapsed / duration, { camera: true });
     if (elapsed < duration) frame = requestAnimationFrame(play);
     else {
@@ -505,7 +521,7 @@ export const mountReplayMap = async ({
   const pause = () => {
     if (frame !== undefined) cancelAnimationFrame(frame);
     frame = undefined;
-    startedAt = undefined;
+    lastTickAt = undefined;
     onPlaybackStateChange(false);
   };
 
@@ -518,11 +534,12 @@ export const mountReplayMap = async ({
       const replayEnded = elapsed >= duration;
       if (replayEnded) {
         elapsed = 0;
-        startedAt = undefined;
+        speed = 1;
         replayStarted = false;
         resetCamera();
       }
       lastFrameAt = undefined;
+      lastTickAt = undefined;
       if (!replayStarted) {
         replayStarted = true;
         onReplayStart();
@@ -535,6 +552,7 @@ export const mountReplayMap = async ({
     restart: () => {
       pause();
       elapsed = 0;
+      speed = 1;
       replayStarted = false;
       resetCamera();
       onReplayStart();
@@ -545,14 +563,32 @@ export const mountReplayMap = async ({
     seek: (progress) => {
       const target = Math.max(0, Math.min(1, progress));
       elapsed = target * duration;
-      startedAt = undefined;
-      smoothed = undefined;
-      lastFrameAt = undefined;
+      lastTickAt = undefined;
+      resetCamera();
       if (!replayStarted) {
         replayStarted = true;
         onReplayStart();
       }
       render(target, { camera: true });
+    },
+    get speed() { return speed; },
+    /** Sets the playback speed (1, 2 or 4); takes effect on the next frame. */
+    setSpeed: (value) => { speed = value; },
+    /** Jumps to the end: the final state, as if played through. */
+    skipToEnd: () => {
+      if (frame !== undefined) cancelAnimationFrame(frame);
+      frame = undefined;
+      lastTickAt = undefined;
+      elapsed = duration;
+      replayStarted = true;
+      render(1);
+      onPlaybackStateChange(false);
+      onReplayComplete();
+    },
+    /** Follows the rider again after the person moved the map. */
+    recenter: () => {
+      resetCamera();
+      if (frame === undefined) render(elapsed / duration, { camera: true });
     },
     /** Playback progress (0..1) at an activity timestamp, for placing things on a timeline. */
     progressAt: (timestampMs) => pacing.progressAt(timestampMs),
