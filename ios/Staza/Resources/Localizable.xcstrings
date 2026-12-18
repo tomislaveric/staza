@@ -276,22 +276,6 @@
         }
       }
     },
-    "activityDetail.replay.speed4" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mit 4× Geschwindigkeit abspielen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Play at 4× speed"
-          }
-        }
-      }
-    },
     "activityDetail.replay.pause" : {
       "localizations" : {
         "de" : {

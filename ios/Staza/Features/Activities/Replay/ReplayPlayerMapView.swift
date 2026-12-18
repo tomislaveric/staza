@@ -258,15 +258,30 @@ struct ReplayPlayerMapView: UIViewRepresentable {
 
         private func fitOverview(animated: Bool) {
             guard let map, let bounds else { return }
-            let camera = map.cameraThatFitsCoordinateBounds(bounds, edgePadding: overviewPadding)
-            camera.pitch = 0
-            camera.heading = 0
             settingCamera = true
+            let camera = flatFit(map, bounds: bounds)
             // The fitted camera centres the route in the padded area only when set with the same padding.
             map.setCamera(camera, withDuration: animated ? 0.36 : 0, animationTimingFunction: nil,
                           edgePadding: overviewPadding, completionHandler: nil)
             settingCamera = false
             placeOverlays()
+        }
+
+        /// The camera that fits the route seen flat and facing north. MapLibre fits for the map's
+        /// current pitch and heading, so while the follow camera is tilted the fit comes out far too
+        /// close (the replay skipped to its end, or the map was moved by hand). Fit on a flat view,
+        /// then put the current view back before anything is drawn.
+        private func flatFit(_ map: MLNMapView, bounds: MLNCoordinateBounds) -> MLNMapCamera {
+            let current = map.camera
+            if current.pitch != 0 || current.heading != 0 {
+                let flat = MLNMapCamera(lookingAtCenter: current.centerCoordinate, altitude: current.altitude, pitch: 0, heading: 0)
+                map.setCamera(flat, animated: false)
+            }
+            let fit = map.cameraThatFitsCoordinateBounds(bounds, edgePadding: overviewPadding)
+            fit.pitch = 0
+            fit.heading = 0
+            if current.pitch != 0 || current.heading != 0 { map.setCamera(current, animated: false) }
+            return fit
         }
 
         private func overviewCamera(_ map: MLNMapView) -> ReplayCameraState? {

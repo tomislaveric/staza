@@ -161,7 +161,7 @@ enum ReplayHUD {
 }
 
 /// What the replay's one round button shows, and so what a tap does (`replay-hud.js`
-/// `replayButtonState`): the next speed (2×, 4×), then skip to the end; restart once ended;
+/// `replayButtonState`): 2×, then skip to the end; restart once ended;
 /// "center on rider" while playing after the map was moved by hand.
 enum ReplayButton: Equatable {
     case play
@@ -175,11 +175,10 @@ enum ReplayButton: Equatable {
         if !ready || !playing { return .play }
         if followSuspended { return .center }
         if speed < 2 { return .speed(next: 2) }
-        if speed < 4 { return .speed(next: 4) }
         return .skip
     }
 
-    /// The SF Symbol, or nil for a speed ("2×", "4×") shown as text.
+    /// The SF Symbol, or nil for the speed ("2×") shown as text.
     var systemImage: String? {
         switch self {
         case .play: "play.fill"
@@ -193,8 +192,7 @@ enum ReplayButton: Equatable {
     var accessibilityLabel: LocalizedStringResource {
         switch self {
         case .play: "activityDetail.replay.play"
-        case .speed(next: 2): "activityDetail.replay.speed2"
-        case .speed: "activityDetail.replay.speed4"
+        case .speed: "activityDetail.replay.speed2"
         case .skip: "activityDetail.replay.skip"
         case .restart: "activityDetail.replay.restart"
         case .center: "activityDetail.replay.center"

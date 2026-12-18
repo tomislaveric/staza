@@ -135,7 +135,7 @@ private struct ReplayDock: View {
     }
 }
 
-/// The round button left of the timeline: play, the next speed (2×, 4×), skip to the end, restart,
+/// The round button left of the timeline: play, 2×, skip to the end, restart,
 /// or center again after the map was moved (`ReplayButton`).
 private struct ReplayRoundButton: View {
     let model: ReplayModel

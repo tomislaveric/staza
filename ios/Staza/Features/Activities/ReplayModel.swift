@@ -78,7 +78,7 @@ final class ReplayModel {
     var resultDismissed = false
     private(set) var progress: Double = 0
     private(set) var hud = ReplayHUDState()
-    /// Playback speed: 1, 2 or 4.
+    /// Playback speed: 1 or 2.
     private(set) var speed = 1
     /// The person moved the map, so the camera stopped following the rider (set by the renderer).
     var followSuspended = false

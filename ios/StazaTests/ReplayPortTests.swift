@@ -743,10 +743,9 @@ final class ReplayButtonTests: XCTestCase {
         XCTAssertEqual(state(playing: false, followSuspended: true), .play)
     }
 
-    func testShowsTheNextSpeedThenSkip() {
+    func testOffersTwiceTheSpeedThenSkip() {
         XCTAssertEqual(state(speed: 1), .speed(next: 2))
-        XCTAssertEqual(state(speed: 2), .speed(next: 4))
-        XCTAssertEqual(state(speed: 4), .skip)
+        XCTAssertEqual(state(speed: 2), .skip)
     }
 
     func testOffersRestartAtTheEndEvenAfterTheMapWasMoved() {
@@ -754,6 +753,6 @@ final class ReplayButtonTests: XCTestCase {
     }
 
     func testOffersCenterWhilePlayingWithTheMapMoved() {
-        XCTAssertEqual(state(speed: 4, followSuspended: true), .center)
+        XCTAssertEqual(state(speed: 2, followSuspended: true), .center)
     }
 }
