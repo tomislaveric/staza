@@ -2485,9 +2485,9 @@ button.home-tile {
     display: none;
     flex: 1 1 0;
     flex-direction: column;
-    gap: 5px;
+    gap: 4px;
     min-width: 0;
-    padding: 7px 12px 8px;
+    padding: 6px 12px 7px;
 }
 /* During a run, XP and the Flowline panel share one row: XP gets smaller and drops the level. */
 .activity-replay-map.is-run .replay-hud {
@@ -2523,16 +2523,18 @@ button.home-tile {
     color: #9fd3e4;
     flex: none;
     font-family: var(--font-mono);
-    font-size: 10px;
+    font-size: 9px;
     letter-spacing: 0.08em;
     text-transform: uppercase;
 }
+/* The name leads the panel, with a line of its own, so it is cut off only when longer than the panel. */
 .replay-hud-run-name {
     color: var(--text-primary);
     flex: 0 1 auto;
     font-family: var(--font-display);
     font-size: 15px;
     font-weight: 600;
+    line-height: 1.15;
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -2550,6 +2552,8 @@ button.home-tile {
 .replay-hud-run-live,
 .replay-hud-run-verdict {
     flex: none;
+}
+.replay-hud-run-distance {
     margin-left: auto;
 }
 .replay-hud-run-live {
@@ -2565,7 +2569,7 @@ button.home-tile {
 .replay-hud-run-speed strong {
     color: var(--text-primary);
     font-family: var(--font-display);
-    font-size: 22px;
+    font-size: 18px;
     font-variant-numeric: tabular-nums;
     font-weight: 700;
     line-height: 1;
@@ -2598,7 +2602,7 @@ button.home-tile {
     animation: replay-run-in 260ms ease-out;
     color: var(--text-primary);
     font-family: var(--font-display);
-    font-size: 18px;
+    font-size: 16px;
     font-weight: 700;
     line-height: 1;
     white-space: nowrap;
@@ -3894,17 +3898,17 @@ button.home-tile {
         flex-direction: row;
     }
 
-    .replay-hud-run-kind {
-        display: none;
-    }
-
     .replay-hud-run {
         gap: 4px;
         padding: 6px 10px 7px;
     }
 
     .replay-hud-run-speed strong {
-        font-size: 20px;
+        font-size: 16px;
+    }
+
+    .replay-hud-run-elevation small {
+        display: none;
     }
 
     .replay-hud-run-elevation svg {

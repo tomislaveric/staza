@@ -51,29 +51,32 @@ export const ReplayTab = ({ resultBar = "" } = {}) => `
 `;
 
 /**
- * The HUD during a Flowline run: a full-width panel under the XP HUD, two rows. Row 1: name and the
- * live numbers (speed, time, gap), or the verdict once finished. Row 2: progress and elevation, or
- * the result summary. Filled in by `updateRunHud`.
+ * The HUD during a Flowline run, beside the compact XP HUD. The name leads, with the whole width to
+ * itself. Line 2: the live numbers (speed, time, gap) and the distance, or the verdict once finished.
+ * Line 3: a small Flowline tag, progress and elevation, or the result summary. Filled in by
+ * `updateRunHud`.
  */
 const PROFILE_WIDTH = 96;
 const PROFILE_HEIGHT = 18;
 const FlowlineRunHud = `
   <div class="replay-hud-run" data-run-hud>
     <div class="replay-hud-run-row">
-      <span class="replay-hud-run-kind">Flowline</span>
       <strong class="replay-hud-run-name" data-run-name></strong>
       <small class="replay-hud-run-new" data-run-new hidden>New</small>
+    </div>
+    <div class="replay-hud-run-row">
       <div class="replay-hud-run-live" data-run-live>
         <span class="replay-hud-run-speed"><strong data-run-speed>0</strong><small>km/h</small></span>
         <strong class="replay-hud-run-time" data-run-time>0:00</strong>
         <small data-run-gap></small>
       </div>
       <strong class="replay-hud-run-verdict" data-run-result data-run-verdict hidden></strong>
+      <small class="replay-hud-run-distance" data-run-distance></small>
     </div>
     <div class="replay-hud-run-row">
+      <span class="replay-hud-run-kind">Flowline</span>
       <div class="replay-hud-run-progress" data-run-progress>
         <span class="replay-hud-run-track"><span data-run-fill></span></span>
-        <small data-run-distance></small>
       </div>
       <div class="replay-hud-run-elevation" data-run-elevation hidden>
         <svg viewBox="0 0 ${PROFILE_WIDTH} ${PROFILE_HEIGHT}" width="${PROFILE_WIDTH}" height="${PROFILE_HEIGHT}" aria-hidden="true">
