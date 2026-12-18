@@ -83,6 +83,9 @@ struct WorldMapView: UIViewRepresentable {
 
     func makeCoordinator() -> Coordinator { Coordinator(palette: palette) }
 
+    /// Where the map opens without a known position: Karlsruhe, as the web's `DEFAULT_CENTER`.
+    static let defaultCenter = CLLocationCoordinate2D(latitude: 49.0069, longitude: 8.4037)
+
     func makeUIView(context: Context) -> MLNMapView {
         let map = MLNMapView(frame: .zero, styleURL: styleURL)
         map.delegate = context.coordinator
@@ -90,7 +93,11 @@ struct WorldMapView: UIViewRepresentable {
         map.automaticallyAdjustsContentInset = false
         map.logoView.isHidden = false
         map.showsUserLocation = true
-        map.zoomLevel = 12
+        // Without a center the map opens at 0°/0° in the open ocean, which renders as an empty map until a
+        // location fix arrives (or forever, when access is still being asked for).
+        let lastKnown = CLLocationManager().location?.coordinate
+        let center = lastKnown.flatMap { CLLocationCoordinate2DIsValid($0) ? $0 : nil } ?? Self.defaultCenter
+        map.setCenter(center, zoomLevel: 12, animated: false)
         map.contentInset = UIEdgeInsets(top: 0, left: 0, bottom: bottomInset, right: 0)
         map.userTrackingMode = tracking.mapMode
         context.coordinator.appliedInset = bottomInset
@@ -99,6 +106,7 @@ struct WorldMapView: UIViewRepresentable {
             tap.require(toFail: recognizer)
         }
         map.addGestureRecognizer(tap)
+        context.coordinator.map = map
         context.coordinator.requestLocationAccess()
         return map
     }
@@ -152,6 +160,9 @@ struct WorldMapView: UIViewRepresentable {
         private var applied: MapData?
 
         private let locationManager = CLLocationManager()
+        weak var map: MLNMapView?
+        /// Set while the system asks for location access: MapLibre drops follow mode during the prompt.
+        private var awaitingAuthorization = false
         private var explorationRouteSource: MLNShapeSource?
         private var collectibleSource: MLNShapeSource?
         private var flowlineSource: MLNShapeSource?
@@ -162,13 +173,24 @@ struct WorldMapView: UIViewRepresentable {
         func requestLocationAccess() {
             locationManager.delegate = self
             if locationManager.authorizationStatus == .notDetermined {
+                awaitingAuthorization = true
                 locationManager.requestWhenInUseAuthorization()
             }
         }
 
         func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
-            let denied = manager.authorizationStatus == .denied || manager.authorizationStatus == .restricted
+            let status = manager.authorizationStatus
+            let denied = status == .denied || status == .restricted
             DispatchQueue.main.async { [onLocationDenied] in onLocationDenied(denied) }
+            guard awaitingAuthorization, status != .notDetermined else { return }
+            awaitingAuthorization = false
+            // Access was just granted: start following, as Explore does when access already existed.
+            if status == .authorizedWhenInUse || status == .authorizedAlways {
+                DispatchQueue.main.async { [weak map] in
+                    guard let map, map.userTrackingMode == .none else { return }
+                    map.setUserTrackingMode(.follow, animated: true, completionHandler: nil)
+                }
+            }
         }
 
         func mapView(_ map: MLNMapView, didChange mode: MLNUserTrackingMode, animated: Bool) {
