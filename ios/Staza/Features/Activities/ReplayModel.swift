@@ -78,6 +78,16 @@ final class ReplayModel {
     var resultDismissed = false
     private(set) var progress: Double = 0
     private(set) var hud = ReplayHUDState()
+    /// Playback speed: 1, 2 or 4.
+    private(set) var speed = 1
+    /// The person moved the map, so the camera stopped following the rider (set by the renderer).
+    var followSuspended = false
+
+    /// What the round button shows and does.
+    var button: ReplayButton {
+        ReplayButton.state(ready: basemap != nil, playing: isPlaying, ended: isEnded, speed: speed,
+                           followSuspended: followSuspended)
+    }
     var reduceMotion = false
 
     @ObservationIgnored weak var renderer: ReplayRendering? {
@@ -136,8 +146,10 @@ final class ReplayModel {
         guard !isPlaying else { return }
         if progress >= 1 {
             progress = 0
+            speed = 1
             replayStarted = false
             renderer?.resetCamera(resumeFollowing: true)
+            followSuspended = false
         }
         if !replayStarted {
             replayStarted = true
@@ -161,7 +173,31 @@ final class ReplayModel {
         isPlaying = false
     }
 
-    func toggle() { isPlaying ? pause() : play() }
+    /// The round button: next speed, skip to the end, center again, or play.
+    func tapButton() {
+        switch button {
+        case .speed(let next): speed = next
+        case .skip: skipToEnd()
+        case .center: recenter()
+        case .play, .restart: play()
+        }
+    }
+
+    /// Jumps to the end: the final state, as if played through.
+    func skipToEnd() {
+        pause()
+        progress = 1
+        replayStarted = true
+        renderer?.render(progress: 1, moveCamera: false)
+        finish()
+    }
+
+    /// Follows the rider again after the person moved the map.
+    func recenter() {
+        renderer?.resetCamera(resumeFollowing: true)
+        followSuspended = false
+        if !isPlaying { frame(now: CACurrentMediaTime(), moveCamera: true) }
+    }
 
     /// Jumps to a playback progress (0..1); keeps playing if it was playing.
     func seek(to target: Double) {
@@ -169,6 +205,7 @@ final class ReplayModel {
         lastTick = nil
         replayStarted = true
         renderer?.resetCamera(resumeFollowing: true)
+        followSuspended = false
         if progress < 1 { isEnded = false }
         frame(now: CACurrentMediaTime(), moveCamera: true)
     }
@@ -176,6 +213,7 @@ final class ReplayModel {
     /// Jumps to a few seconds before a collectible moment and plays.
     func playMoment(at timestampMs: Double) {
         seek(to: ReplayHUD.momentSeekProgress(script.pacing.progressAt(timestampMs), playbackSeconds: playbackSeconds))
+        speed = 1
         play()
     }
 
@@ -187,7 +225,7 @@ final class ReplayModel {
         let dt = lastTick.map { min(0.1, now - $0) } ?? 0
         lastTick = now
         // Replay units per wall second, as a share of the paced length.
-        progress = min(1, progress + dt * ReplayClock.playbackRate / max(duration, 0.001))
+        progress = min(1, progress + dt * ReplayClock.playbackRate * Double(speed) / max(duration, 0.001))
         frame(now: now, moveCamera: true)
         if progress >= 1 {
             pause()

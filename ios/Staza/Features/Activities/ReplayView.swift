@@ -124,25 +124,67 @@ private struct ReplayDock: View {
 
     private var controls: some View {
         HStack(spacing: StazaSpacing.md) {
-            Button {
-                model.toggle()
-            } label: {
-                Image(systemName: model.isPlaying ? "pause.fill" : (model.isEnded ? "arrow.counterclockwise" : "play.fill"))
-                    .font(.title3.weight(.bold))
-                    .foregroundStyle(StazaColor.onAccent)
-                    .frame(width: 44, height: 44)
-                    .background(StazaColor.accent, in: Circle())
-                    .contentTransition(.symbolEffect(.replace))
-            }
-            .buttonStyle(.plain)
-            .disabled(model.basemap == nil)
-            .accessibilityLabel(model.isPlaying ? Text("activityDetail.replay.pause") : Text("activityDetail.replay.play"))
-            .accessibilityIdentifier("replayPlayPause")
+            ReplayRoundButton(model: model)
             ReplayTimelineBar(model: model)
+            ReplayReadout(model: model)
         }
         .padding(.leading, StazaSpacing.xs + StazaSpacing.xxs)
         .padding(.trailing, StazaSpacing.md)
         .padding(.vertical, StazaSpacing.xs + StazaSpacing.xxs)
         .stazaGlass(cornerRadius: StazaRadius.panel + StazaSpacing.xs)
+    }
+}
+
+/// The round button left of the timeline: play, the next speed (2×, 4×), skip to the end, restart,
+/// or center again after the map was moved (`ReplayButton`).
+private struct ReplayRoundButton: View {
+    let model: ReplayModel
+
+    var body: some View {
+        let state = model.button
+        Button {
+            model.tapButton()
+        } label: {
+            Group {
+                if let symbol = state.systemImage {
+                    Image(systemName: symbol)
+                        .font(.title3.weight(.bold))
+                        .contentTransition(.symbolEffect(.replace))
+                } else if case .speed(let next) = state {
+                    Text(verbatim: "\(next)×")
+                        .font(.system(size: 17, weight: .bold).width(.condensed).monospacedDigit())
+                }
+            }
+            .foregroundStyle(StazaColor.onAccent)
+            .frame(width: 44, height: 44)
+            .background(StazaColor.accent, in: Circle())
+        }
+        .buttonStyle(.plain)
+        .disabled(model.basemap == nil)
+        .animation(.snappy, value: state)
+        .accessibilityLabel(Text(state.accessibilityLabel))
+        .accessibilityIdentifier("replayPlayPause")
+    }
+}
+
+/// Distance ridden and time of day, at the trailing end of the timeline.
+private struct ReplayReadout: View {
+    @Environment(\.locale) private var locale
+    let model: ReplayModel
+
+    var body: some View {
+        let hud = model.hud
+        VStack(alignment: .trailing, spacing: 2) {
+            Text(verbatim: ReplayHUD.distanceLabel(hud.distanceMeters, locale: locale))
+                .font(Font.footnote.weight(.medium).width(.condensed).monospacedDigit())
+                .foregroundStyle(StazaColor.textPrimary)
+            Text(Date(timeIntervalSince1970: hud.timestampMs / 1000), format: .dateTime.hour().minute())
+                .font(StazaFont.metricTiny)
+                .foregroundStyle(StazaColor.textMuted)
+        }
+        .lineLimit(1)
+        .fixedSize()
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        .accessibilityElement(children: .combine)
     }
 }

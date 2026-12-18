@@ -212,6 +212,86 @@
         }
       }
     },
+    "activityDetail.replay.center" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf Fahrer zentrieren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Center on rider"
+          }
+        }
+      }
+    },
+    "activityDetail.replay.restart" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erneut abspielen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Replay again"
+          }
+        }
+      }
+    },
+    "activityDetail.replay.skip" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zum Ende springen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skip to end"
+          }
+        }
+      }
+    },
+    "activityDetail.replay.speed2" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit 2× Geschwindigkeit abspielen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Play at 2× speed"
+          }
+        }
+      }
+    },
+    "activityDetail.replay.speed4" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit 4× Geschwindigkeit abspielen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Play at 4× speed"
+          }
+        }
+      }
+    },
     "activityDetail.replay.pause" : {
       "localizations" : {
         "de" : {

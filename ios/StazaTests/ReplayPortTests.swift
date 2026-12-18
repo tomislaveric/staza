@@ -731,3 +731,29 @@ final class ReplayPayloadTests: XCTestCase {
         XCTAssertEqual(detail.replay?.activityResult?.events?.map(\.sourceId), ["ok"])
     }
 }
+
+final class ReplayButtonTests: XCTestCase {
+    private func state(ready: Bool = true, playing: Bool = true, ended: Bool = false, speed: Int = 1,
+                       followSuspended: Bool = false) -> ReplayButton {
+        ReplayButton.state(ready: ready, playing: playing, ended: ended, speed: speed, followSuspended: followSuspended)
+    }
+
+    func testOffersPlayBeforeTheReplayRuns() {
+        XCTAssertEqual(state(ready: false, playing: false), .play)
+        XCTAssertEqual(state(playing: false, followSuspended: true), .play)
+    }
+
+    func testShowsTheNextSpeedThenSkip() {
+        XCTAssertEqual(state(speed: 1), .speed(next: 2))
+        XCTAssertEqual(state(speed: 2), .speed(next: 4))
+        XCTAssertEqual(state(speed: 4), .skip)
+    }
+
+    func testOffersRestartAtTheEndEvenAfterTheMapWasMoved() {
+        XCTAssertEqual(state(playing: false, ended: true, followSuspended: true), .restart)
+    }
+
+    func testOffersCenterWhilePlayingWithTheMapMoved() {
+        XCTAssertEqual(state(speed: 4, followSuspended: true), .center)
+    }
+}

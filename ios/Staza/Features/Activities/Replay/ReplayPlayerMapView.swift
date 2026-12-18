@@ -225,7 +225,10 @@ struct ReplayPlayerMapView: UIViewRepresentable {
             let gestures: MLNCameraChangeReason = [.gesturePan, .gesturePinch, .gestureRotate, .gestureZoomIn, .gestureZoomOut,
                                                    .gestureOneFingerZoom, .gestureTilt]
             // Moving the map yourself stops following until the next replay.
-            if !settingCamera && !reason.intersection(gestures).isEmpty { followSuspended = true }
+            if !settingCamera && !reason.intersection(gestures).isEmpty {
+                followSuspended = true
+                if model.isPlaying && !model.followSuspended { model.followSuspended = true }
+            }
         }
 
         func mapViewRegionIsChanging(_ map: MLNMapView) {
