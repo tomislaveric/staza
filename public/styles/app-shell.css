@@ -3874,8 +3874,9 @@ button.home-tile {
     }
 
     .replay-hud-run {
-        align-self: stretch;
+        flex: none;
         gap: 4px;
+        width: 100%;
         padding: 6px 10px 7px;
     }
 
