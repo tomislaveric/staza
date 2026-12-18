@@ -52,15 +52,14 @@ describe("replayButtonState", () => {
     expect(replayButtonState({ ...base, ready: false, playing: false })).toEqual({ kind: "play", label: "Play replay" });
     expect(replayButtonState({ ...base, playing: false, followSuspended: true })).toEqual({ kind: "play", label: "Play replay" });
   });
-  it("shows the next speed, then skip to the end", () => {
+  it("offers 2×, then skip to the end", () => {
     expect(replayButtonState(base)).toEqual({ kind: "speed", nextSpeed: 2, label: "Play at 2× speed" });
-    expect(replayButtonState({ ...base, speed: 2 })).toEqual({ kind: "speed", nextSpeed: 4, label: "Play at 4× speed" });
-    expect(replayButtonState({ ...base, speed: 4 })).toEqual({ kind: "skip", label: "Skip to end" });
+    expect(replayButtonState({ ...base, speed: 2 })).toEqual({ kind: "skip", label: "Skip to end" });
   });
   it("offers restart at the end, even after the map was moved", () => {
     expect(replayButtonState({ ...base, playing: false, ended: true, followSuspended: true })).toEqual({ kind: "restart", label: "Replay again" });
   });
   it("offers to center again while playing with the map moved by hand", () => {
-    expect(replayButtonState({ ...base, speed: 4, followSuspended: true })).toEqual({ kind: "center", label: "Center on rider" });
+    expect(replayButtonState({ ...base, speed: 2, followSuspended: true })).toEqual({ kind: "center", label: "Center on rider" });
   });
 });

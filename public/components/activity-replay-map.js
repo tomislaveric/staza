@@ -374,7 +374,16 @@ export const mountReplayMap = async ({
 
   const fitRoute = (padding = FIT_PADDING, { duration = 0 } = {}) => {
     overviewPadding = padding;
-    if (bounds) map.fitBounds(bounds, { padding, maxZoom: 15, duration });
+    if (!bounds) return;
+    // The follow camera leaves its lead room as top padding on the map, and fitBounds adds its own
+    // padding to it. Clear it while framing, or the route lands low and small whenever the replay
+    // ends without the outro easing it away (skip to the end, or after the map was moved by hand).
+    const fit = map.cameraForBounds?.(bounds, { padding, maxZoom: 15 });
+    if (fit && map.easeTo) {
+      map.easeTo({ ...fit, bearing: 0, pitch: 0, padding: { top: 0, right: 0, bottom: 0, left: 0 }, duration });
+    } else {
+      map.fitBounds(bounds, { padding, maxZoom: 15, duration });
+    }
   };
   fitRoute();
 
@@ -501,7 +510,7 @@ export const mountReplayMap = async ({
   let elapsed = 0;
   let frame;
   let replayStarted = false;
-  /** Playback speed: 1, 2 or 4. */
+  /** Playback speed: 1 or 2. */
   let speed = 1;
 
   const play = (now) => {
@@ -572,7 +581,7 @@ export const mountReplayMap = async ({
       render(target, { camera: true });
     },
     get speed() { return speed; },
-    /** Sets the playback speed (1, 2 or 4); takes effect on the next frame. */
+    /** Sets the playback speed (1 or 2); takes effect on the next frame. */
     setSpeed: (value) => { speed = value; },
     /** Jumps to the end: the final state, as if played through. */
     skipToEnd: () => {

@@ -489,7 +489,7 @@ export const mountReplayTab = (mountPoint, replay, basemap, activity) => {
   mountPoint.querySelector("[data-replay-see-collection]")?.addEventListener("click", () => {
     collectionHost?.scrollIntoView?.({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
   });
-  // One round button: play, then the next speed (2×, 4×), then skip to the end; restart once
+  // One round button: play, then 2×, then skip to the end; restart once
   // ended; "center on rider" while playing after the map was moved by hand.
   const buttonIcon = button.querySelector("[data-replay-icon]");
   const buttonSpeed = button.querySelector("[data-replay-speed]");

@@ -532,7 +532,6 @@ const germanCopy = {
   "Play replay": "Wiedergabe starten",
   "Pause replay": "Wiedergabe pausieren",
   "Play at 2× speed": "Mit 2× Geschwindigkeit abspielen",
-  "Play at 4× speed": "Mit 4× Geschwindigkeit abspielen",
   "Skip to end": "Zum Ende springen",
   "Replay again": "Erneut abspielen",
   "Center on rider": "Auf Fahrer zentrieren",

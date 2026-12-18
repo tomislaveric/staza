@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createStazaMap } from "./shared/map/staza-map.js";
+import { pointsToBounds } from "./shared/map/staza-map-utils.js";
 import {
   activityCollectibleSources,
   activityFlowlineSources,
@@ -28,7 +29,7 @@ vi.mock("./shared/map/staza-collectible-features.js", () => ({
 vi.mock("./shared/map/staza-map-utils.js", () => ({
   lineFeature: () => ({ type: "Feature" }),
   pointFeature: () => ({ type: "Feature" }),
-  pointsToBounds: () => undefined
+  pointsToBounds: vi.fn(() => undefined)
 }));
 
 const route = [
@@ -200,16 +201,16 @@ describe("mountReplayMap speed and skip", () => {
     return { player, framesToEnd };
   };
 
-  it("plays 4× as fast at speed 4, and restarts at 1×", async () => {
+  it("plays twice as fast at speed 2, and restarts at 1×", async () => {
     const { player, framesToEnd } = await mountWithFrames();
     player.play();
     const normal = framesToEnd();
     player.play();
     expect(player.speed).toBe(1);
-    player.setSpeed(4);
+    player.setSpeed(2);
     const fast = framesToEnd();
-    expect(fast).toBeGreaterThan(normal / 4 - 3);
-    expect(fast).toBeLessThan(normal / 4 + 3);
+    expect(fast).toBeGreaterThan(normal / 2 - 3);
+    expect(fast).toBeLessThan(normal / 2 + 3);
     player.play();
     expect(player.speed).toBe(1);
     player.destroy();
@@ -228,6 +229,39 @@ describe("mountReplayMap speed and skip", () => {
     expect(onProgress.mock.calls.at(-1)[1]).toBe(1);
     player.destroy();
     vi.unstubAllGlobals();
+  });
+});
+
+describe("mountReplayMap fitRoute", () => {
+  it("clears the follow camera's lead room when it frames the route", async () => {
+    vi.stubGlobal("requestAnimationFrame", () => 0);
+    vi.stubGlobal("cancelAnimationFrame", () => {});
+    const sources = new Map();
+    const map = {
+      addSource: (id, config) => sources.set(id, { ...config, setData() {} }),
+      addLayer: vi.fn(),
+      getSource: (id) => sources.get(id),
+      fitBounds: vi.fn(),
+      cameraForBounds: vi.fn(() => ({ center: [8, 48], zoom: 11 })),
+      easeTo: vi.fn()
+    };
+    createStazaMap.mockResolvedValueOnce({ map, ready: Promise.resolve(), destroy: vi.fn() });
+    pointsToBounds.mockReturnValue([[0, 0], [10, 20]]);
+    const player = await mountReplayMap({
+      container: {},
+      activity: { startedAt: 1_000, endedAt: 3_000, route },
+      activityResult: { duration: 12, collectibles: [], events: [], fartlekCompletions: [] }
+    });
+    const dockPadding = { top: 18, right: 18, bottom: 120, left: 18 };
+    player.fitRoute(dockPadding, { duration: 360 });
+    expect(map.cameraForBounds).toHaveBeenLastCalledWith(expect.anything(), { padding: dockPadding, maxZoom: 15 });
+    expect(map.easeTo).toHaveBeenLastCalledWith({
+      center: [8, 48], zoom: 11, bearing: 0, pitch: 0,
+      padding: { top: 0, right: 0, bottom: 0, left: 0 },
+      duration: 360
+    });
+    player.destroy();
+    pointsToBounds.mockReturnValue(undefined);
   });
 });
 
