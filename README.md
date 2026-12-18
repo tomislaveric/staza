@@ -65,6 +65,9 @@ Single-container POC for turning a FIT ride into collectible game events and an 
   parity with web Home: NEXT recommendation/onboarding, skills, achievements and
   summary tiles, and a recent-activity card with a static route map; iOS maps
   use the web colors from a served map palette and show completed Flowlines.
+- [Home and quest style harmony](features/home-quest-harmony/README.md) — iOS:
+  one quest card style on Home, the Quests list and Progress, with Home's Up next
+  as a larger hero; yellow only for XP and rewards; new Home order and slim level strip.
 - [Import data workflow](features/import-data-workflow/README.md) — import
   quäldich, OSM/Wikidata, and Fartlek snapshots into DEV or PROD through GitHub
   Actions while keeping PostgreSQL private on the VPS.
@@ -170,6 +173,9 @@ Single-container POC for turning a FIT ride into collectible game events and an 
 - [Reduce unnecessary detours in generated routes](features/reduce-unnecessary-detours-in-generated-routes/README.md)
   — filter or rank low-quality area routes while preserving road geometry,
   route bounds, and destination coverage.
+- [Quest best attempt](features/quest-best-attempt/README.md) — a missed quest
+  keeps the player's closest attempt and shows neutral "Best 38/50 km" chips
+  instead of a red "Fell short".
 - [Quest Route Exploration V1](features/quest-route-exploration-v1/README.md) —
   *planner reused by Explore this Area*; explore a quest by generating scored ride-route proposals via the standalone
   routing service, then commit the quest and selected PlannedRoute together.
@@ -192,6 +198,9 @@ Single-container POC for turning a FIT ride into collectible game events and an 
 - [Renderer resilience output validation](features/renderer-resilience-output-validation/README.md)
   — harden highlight rendering with media inspection, timestamp-safe concat, and
   final MP4 validation.
+- [Replay HUD dock](features/replay-hud-dock/README.md) — Web and iOS replay map:
+  only XP at the top, distance and time in the bottom dock, a compact Flowline
+  panel during runs, and a 2× / skip / restart / recenter button instead of play/pause.
 - [Robust sync](features/robust-sync/README.md) — validate the existing FIT/GPS5
   synchronization against manually verified reference events.
 - [Route generation v2](features/route-generation-v2/README.md) — Explore this area
