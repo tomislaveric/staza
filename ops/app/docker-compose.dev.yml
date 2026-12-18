@@ -14,6 +14,8 @@ services:
       WEBAUTHN_RP_ID: ${WEBAUTHN_RP_ID}
       WEBAUTHN_RP_NAME: ${WEBAUTHN_RP_NAME}
       WEBAUTHN_ORIGIN: ${WEBAUTHN_ORIGIN}
+      # Apps allowed to use this domain for passkeys (served in /.well-known/apple-app-site-association).
+      APPLE_APP_IDS: ${APPLE_APP_IDS:-XA7W2473SC.world.staza.app.dev,XA7W2473SC.world.staza.app}
       SMTP_HOST: ${SMTP_HOST}
       SMTP_PORT: ${SMTP_PORT}
       SMTP_SECURE: ${SMTP_SECURE}

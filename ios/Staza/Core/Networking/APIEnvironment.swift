@@ -2,7 +2,9 @@ import Foundation
 
 /// Deployment origin the app talks to. Debug builds use the local server in the
 /// simulator and the DEV stage on a device (where localhost is the phone itself).
-/// Override at runtime with the `STAZA_API_BASE_URL` environment variable.
+/// The Dev configuration (`STAZA_DEV`, "Staza Dev" scheme) always uses the DEV stage;
+/// Release uses production.
+/// Override at runtime with the `STAZA_API_BASE_URL` environment variable (Xcode launches only).
 enum APIEnvironment: String, Sendable {
     case development
     case devStage
@@ -19,7 +21,7 @@ enum APIEnvironment: String, Sendable {
     static var current: APIEnvironment {
         #if DEBUG && targetEnvironment(simulator)
         .development
-        #elseif DEBUG
+        #elseif DEBUG || STAZA_DEV
         .devStage
         #else
         .production

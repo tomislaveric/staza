@@ -23,9 +23,20 @@ Native SwiftUI app shell. Open `Staza.xcodeproj` in Xcode 16+.
 
 ## Configuration
 
-Debug builds use `http://localhost:3000` in the simulator and `https://dev.play.staza.world`
-on a device; release builds use `https://play.staza.world`.
-Override with the `STAZA_API_BASE_URL` environment variable.
+| Scheme | Run / Archive config | Server | Bundle ID | Name on device |
+| --- | --- | --- | --- | --- |
+| `Staza` | Debug / Release | localhost in the simulator, DEV on a device / production | `world.staza.app` | Staza |
+| `Staza Dev` | Dev / Dev | `https://dev.play.staza.world` | `world.staza.app.dev` | Staza Dev |
+
+- **DEV builds:** archive the `Staza Dev` scheme and upload it to internal TestFlight only.
+  It uses `Staza-Dev.entitlements` (`webcredentials:dev.play.staza.world`).
+- **Releases:** archive the `Staza` scheme (Release, `https://play.staza.world`), test it in
+  TestFlight, then submit that same build for review.
+- **Passkeys:** each server's `APPLE_APP_IDS` must list its app: `XA7W2473SC.world.staza.app.dev`
+  on DEV and `XA7W2473SC.world.staza.app` on production.
+
+The `STAZA_API_BASE_URL` environment variable overrides the server, but only when Xcode
+launches the app; archived builds never see it.
 
 ## URL scheme and document types
 
