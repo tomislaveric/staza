@@ -43,8 +43,11 @@ camera stops following and nothing brings it back until the next replay.
 
 - Only the XP box stays in the top-leading corner (XP, level bar, level), as it is now.
 - The km/time box is removed from the top.
-- **Flowline panel**, while a run is on: full width (with the same 12 pt inset as the HUD; on web
-  it keeps clear of the map's top-right controls), under the XP box, two rows:
+- **During a run, one band** (changed after the first build: stacking XP above the panel took
+  too much space): the XP box gets compact (smaller number, level bar, no level text) and the
+  Flowline panel sits beside it in the same row, filling the rest of the width (on web it keeps
+  clear of the map's top-right controls). On phones the `FLOWLINE` tag is hidden on web, and the
+  name is cut off so the numbers stay on its line. The panel has two lines:
   - Row 1: `FLOWLINE` tag, name (cut off with an ellipsis), `NEW` when new; on the trailing side
     live speed `34 km/h`, elapsed time `4:12` and the gap to the best (`−0:08`, coloured as now;
     or `Best 4:20` when there is no gap yet).

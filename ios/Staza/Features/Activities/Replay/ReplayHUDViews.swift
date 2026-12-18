@@ -15,6 +15,7 @@ private enum HUDStyle {
     // Fonts sit on text styles so the HUD scales with Dynamic Type; numbers use the condensed
     // metric voice (`StazaFont.metric*`).
     static let xp = Font.title2.weight(.bold).width(.condensed).monospacedDigit()
+    static let xpCompact = Font.headline.weight(.bold).width(.condensed).monospacedDigit()
     static let runSpeed = Font.title2.weight(.bold).width(.condensed).monospacedDigit()
     static let runVerdict = Font.title3.weight(.bold).width(.condensed).monospacedDigit()
     /// The uppercase "FLOWLINE" tag keeps the web HUD's mono label look.
@@ -58,21 +59,23 @@ private struct ThinBar: View {
     }
 }
 
-/// The live HUD on the map: XP with the level bar, and under it the full-width Flowline panel while
-/// a run is on (`replay-tab.js`). Distance and time of day sit in the dock (`ReplayReadout`).
+/// The live HUD on the map: XP with the level bar; while a run is on, a compact XP (no level) and the
+/// Flowline panel share one row (`replay-tab.js`). Distance and time of day sit in the dock
+/// (`ReplayReadout`).
 struct ReplayHUDOverlay: View {
     @Environment(\.locale) private var locale
     let model: ReplayModel
 
     var body: some View {
         let hud = model.hud
-        VStack(alignment: .leading, spacing: StazaSpacing.sm) {
-            xpPanel(hud)
+        HStack(alignment: .top, spacing: StazaSpacing.sm) {
+            xpPanel(hud, compact: hud.run != nil)
             if let run = hud.run {
                 ReplayRunHUD(run: run)
                     .transition(.opacity.combined(with: .move(edge: .top)))
             }
         }
+        .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity, alignment: .leading)
         .animation(.easeOut(duration: 0.26), value: hud.run?.id)
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
@@ -80,14 +83,16 @@ struct ReplayHUDOverlay: View {
         .accessibilityHidden(true)
     }
 
-    private func xpPanel(_ hud: ReplayHUDState) -> some View {
+    private func xpPanel(_ hud: ReplayHUDState, compact: Bool) -> some View {
         HUDPanel {
             VStack(alignment: .leading, spacing: 3) {
                 Text("replay.xp \(StazaFormat.number(hud.xp, locale: locale))")
-                    .font(HUDStyle.xp)
+                    .font(compact ? HUDStyle.xpCompact : HUDStyle.xp)
                     .foregroundStyle(StazaColor.accent)
                     .lineLimit(1)
-                if let level = hud.level {
+                if compact {
+                    ThinBar(fraction: hud.levelProgress)
+                } else if let level = hud.level {
                     ThinBar(fraction: hud.levelProgress).frame(width: 112)
                     Text("replay.level \(StazaFormat.number(Double(level), locale: locale))")
                         .font(StazaFont.metricTiny)
@@ -96,7 +101,8 @@ struct ReplayHUDOverlay: View {
                         .animation(.snappy, value: level)
                 }
             }
-            .fixedSize()
+            .fixedSize(horizontal: true, vertical: false)
+            .frame(maxHeight: .infinity, alignment: compact ? .center : .top)
         }
     }
 }
@@ -106,20 +112,23 @@ struct ReplayHUDOverlay: View {
 /// the summary, "4:12 · 34.2 km/h avg · +50 XP").
 struct ReplayRunHUD: View {
     @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var typeSize
     let run: ReplayHUDState.Run
 
     var body: some View {
         HUDPanel(border: HUDStyle.flowTeal.opacity(0.28)) {
             VStack(alignment: .leading, spacing: 5) {
-                // The numbers drop under the name only when both cannot fit on one line.
-                ViewThatFits(in: .horizontal) {
-                    HStack(alignment: .center, spacing: StazaSpacing.sm) {
-                        title
-                        Spacer(minLength: StazaSpacing.xs)
-                        trailing
-                    }
+                // The name is cut off to keep the numbers beside it; only at accessibility text sizes
+                // do the numbers drop under the name.
+                if typeSize.isAccessibilitySize {
                     VStack(alignment: .leading, spacing: 4) {
                         title
+                        trailing
+                    }
+                } else {
+                    HStack(alignment: .center, spacing: StazaSpacing.sm) {
+                        title.layoutPriority(-1)
+                        Spacer(minLength: 0)
                         trailing
                     }
                 }
@@ -152,7 +161,6 @@ struct ReplayRunHUD: View {
                 Text("replay.run.new").font(Font.caption2.weight(.semibold)).foregroundStyle(StazaColor.accent).fixedSize()
             }
         }
-        .frame(minWidth: 90, alignment: .leading)
     }
 
     @ViewBuilder private var trailing: some View {
