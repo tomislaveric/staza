@@ -2,7 +2,7 @@
 
 Brand and screens get the look of the video: light in the dark.
 
-**Status:** design approved by the user on 2026-12-25, being built on the branch `neon-look`.
+**Status:** design approved by the user on 2026-12-25, built on the branch `neon-look`. Open: the run on a real iPhone.
 Concept: [light-up-your-world](../light-up-your-world/README.md).
 
 ## Goal
@@ -197,60 +197,86 @@ cd ios && xcodebuild test -project Staza.xcodeproj -scheme Staza -destination 'p
 
 Files in `ios/Staza/Features/Activities/TrailPicture/`, tests in `ios/StazaTests/TrailPictureTests.swift`.
 
-- [ ] `TrailView.swift`: `TrailFraming` (aspect of the picture, box the trail has to fit into, both for the card) and `TrailCamera`, the
+- [x] `TrailCamera.swift`: `TrailFraming` (aspect of the picture and the box the trail has to fit into, one for the card and one for small tiles) and `TrailCamera`, the
   camera of the final view for a route and a framing, which maps places to the picture. Tests: a long, a tiny and a north-south track lie
   inside the box and touch it on one axis; north is up.
-- [ ] `LightRideRenderer.encode(... framing:)`: draws the end of a clip through that camera. Without a framing nothing changes. The compiled
+- [x] `LightRideRenderer.encode(... framing:)`: draws the end of a clip through that camera. Without a framing nothing changes. The compiled
   shaders are shared by all renderers, because compiling them for each picture is the largest cost. `LightRideTilePlan` for the end only.
-- [ ] `TrailTrack.swift`: id, style, fingerprint and line of one activity from `LitWorldResponse.Activity`, with the hidden stretch cut off by
+- [x] `TrailTrack.swift`: id, style, fingerprint and line of one activity from `LitWorldResponse.Activity`, with the hidden stretch cut off by
   `LightRideRoute`. Tests: nothing within 500 m of start and finish; nil for a missing or too short track; key changes with style and track.
-- [ ] `TrailPictureMaker.swift`: activity and style to a picture, off the main thread, stops when cancelled.
-- [ ] `TrailPictureCache.swift`: files in the caches folder, named by a hash of the key, not backed up, limited by size, oldest use first out.
+- [x] `TrailPictureMaker.swift`: activity and style to a picture, off the main thread, stops when cancelled.
+- [x] `TrailPictureCache.swift`: files in the caches folder, named by a hash of the key, not backed up, limited by size, oldest use first out.
   Tests: kept, found, limited, cleared; a write that started before clearing leaves nothing.
-- [ ] `TrailPictures.swift` (`@MainActor @Observable`, in `AppContainer`): `load()` for the tracks, `picture(for:)` one at a time, waits while a
+- [x] `TrailPictures.swift` (`@MainActor @Observable`, in `AppContainer`): `load()` for the tracks, `picture(for:)` one at a time, waits while a
   video is open, `forget()` from `AuthState.onSignedOut`. Tests: one at a time, cancelled ones are skipped, forget.
-- [ ] A finished video hands its closing picture over, so its card needs no work of its own.
-- [ ] Measure time per picture, memory and size of the files with the sample rides and look at the pictures. Results go below.
+- [x] A finished video hands its closing picture over, so its card needs no work of its own.
+- [x] Measure time per picture, memory and size of the files with the sample rides and look at the pictures. Results go below.
 - [ ] Scrolling with 100 activities on a real iPhone. **If it stutters, stop and let the user decide.**
 
 ### Task 2: tokens, glow and button
 
-- [ ] `Tokens.swift`: `core`, `accent` (gold), `glow`; darker, more neutral canvas and surfaces. `AccentColor`. Test: every text colour has 4.5:1 on
+- [x] `Tokens.swift`: `core`, `accent` (gold), `glow`; darker, more neutral canvas and surfaces. `AccentColor`. Test: every text colour has 4.5:1 on
   every surface, dark text on gold as well.
-- [ ] `DesignSystem/GlowLine.swift`: `GlowLine(path, style, width)` draws halo, colour and core once in a `Canvas`. Used by logo, cards, Profile.
-- [ ] Main button: amber shine around it, none when disabled or `glows: false`.
+- [x] `DesignSystem/GlowLine.swift`: `GlowLine(path, style, width)` draws halo, colour and core once in a `Canvas`. Used by cards and Profile; icon and
+  logo are pictures.
+- [x] Main button: amber shine around it, none when disabled or `glows: false`.
 
 ### Task 3: icon and logo
 
-- [ ] A script draws `AppIcon` (normal, dark, tinted) and `StazaLogo` from the same S. Checked at 180, 120, 87, 60 and 40 pixels.
-- [ ] `StazaTrailMark` as neon tube for the sign-in screen; new logo and gold distance in `LightRideBranding`.
+- [x] `ios/design/render-brand.py` draws `AppIcon` (normal, dark, tinted) and `StazaLogo` from the same S. Checked at 180, 120, 87, 60 and 40 pixels.
+- [x] The S as neon tube (`StazaMark`) for the sign-in screen instead of the drawn `StazaTrailMark`; new logo and gold distance in `LightRideBranding`.
 
 ### Task 4: Trails
 
-- [ ] `TrailCard`: date with dot, room for the trail, title, distance and time. The picture belongs to the room, so larger text makes the card
+- [x] `TrailCard`: date with dot, room for the trail, title, distance and time. The picture belongs to the room, so larger text makes the card
   taller and never covers the trail. The picture fades in, at once with Reduce Motion.
-- [ ] Map credits once at the end of the list. Totals, order, tap and dot stay.
+- [x] Map credits once, under the totals: at the end of 100 activities nobody would see them. Totals, order, tap and dot stay.
 
 ### Task 5: signing in
 
-- [ ] A short film (about three seconds, HEVC, plus its last picture), made with the light ride and an invented route along public roads. The test
+- [x] A short film (about three seconds, HEVC, plus its last picture), made with the light ride and an invented route along public roads. The test
   target holds the tool that makes it, so it can be made again.
-- [ ] `AuthBackdrop`: plays once per appearance of the screen, last picture with Reduce Motion, makes room for keyboard and large text, credits.
-- [ ] Only the button of the current step glows.
+- [x] `AuthBackdrop`: plays once per appearance of the screen, last picture with Reduce Motion, makes room for keyboard and large text, credits.
+- [x] Only the button of the current step glows.
 
 ### Task 6: Profile
 
-- [ ] `TrailWall`: up to 24 newest trails as lines, each fitted into an equal cell. Total distance large, activities and places small, then name and
+- [x] `TrailWall`: up to 24 newest trails as lines, each fitted into an equal cell. Total distance large, activities and places small, then name and
   email. Grey icons, only danger is red. Empty state with one line that leads to adding an activity.
 
 ### Task 7: the rest
 
-- [ ] Empty and error states without the circle; card for new activities with the line of the newest; "+" in My World no longer grows over its
+- [x] Empty and error states without the circle; card for new activities with the line of the newest; "+" in My World no longer grows over its
   circle; upload, add activity, Strava, passkey and confirmation sheets use the tokens only.
 
 ### Task 8: validation and finish
 
-- [ ] The list under Validation; pictures of every changed screen and the icon for the user; one independent review of the branch; documents.
+- [x] The list under Validation except for the iPhone; pictures of every changed screen and the icon for the user; one independent review of the branch; documents.
+
+### Results
+
+Measured on 2026-12-25 with a release build in the simulator on a Mac, seven rides of 6 to 168 km:
+
+| | Result |
+|---|---|
+| Picture, map data not yet on the device | 0.28 to 1.41 s |
+| Picture, map data already there | 0.17 to 0.59 s |
+| Memory while drawing | from about 44 MB to a peak of 50 to 91 MB |
+| File | 52 to 254 kB, written in 0.06 to 0.13 s |
+| Scrolling through 100 activities | about 2,100 pictures of the screen, 3 late, the longest 64 ms |
+| Memory while scrolling through them | from 65 MB to at most 129 MB |
+
+A real iPhone has not been measured yet. The test for it scrolls by itself through 100 invented activities and prints late pictures and memory; the
+number is how many seconds one may scroll by hand afterwards. It installs a test build over the Staza app on the iPhone:
+
+```bash
+cd ios && TEST_RUNNER_TRAIL_SCROLL=60 xcodebuild test -project Staza.xcodeproj -scheme Staza -configuration Release \
+  ENABLE_TESTABILITY=YES DEVELOPMENT_TEAM=<team> -destination 'platform=iOS,name=<iPhone>' \
+  -only-testing:StazaTests/TrailScrollTests
+```
+
+The film of the sign-in screen is made by `SignInFilmTests`, which also describes how. Its route is invented and draws the S on public
+streets in the middle of Berlin. The boxes with accounts for developers lie below the first screen.
 
 ## Left to the builder
 
