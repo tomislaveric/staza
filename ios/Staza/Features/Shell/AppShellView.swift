@@ -14,7 +14,7 @@ enum AppTab: Hashable, CaseIterable {
     var systemImage: String {
         switch self {
         case .world: "globe.europe.africa.fill"
-        case .activities: "list.bullet.rectangle.fill"
+        case .activities: "point.topleft.down.to.point.bottomright.curvepath"
         case .profile: "person.crop.circle.fill"
         }
     }
@@ -25,7 +25,8 @@ struct AppShellView: View {
     @State private var selection: AppTab = .world
     @Environment(AppContainer.self) private var container
     @Environment(\.scenePhase) private var scenePhase
-    @State private var isAddingActivity = false
+    /// Set while the sheet for adding is open.
+    @State private var adding: AddActivityView.Start?
     /// True until the sheet is gone; only then can the overlay appear.
     @State private var isAddSheetUp = false
 
@@ -48,14 +49,14 @@ struct AppShellView: View {
             }
         }
         .tint(StazaColor.accent)
-        .sheet(isPresented: $isAddingActivity, onDismiss: { isAddSheetUp = false }) {
-            AddActivityView()
+        .sheet(item: $adding, onDismiss: { isAddSheetUp = false }) { start in
+            AddActivityView(start: start)
                 .onAppear { isAddSheetUp = true }
                 .presentationBackground(StazaColor.canvas)
                 .presentationCornerRadius(StazaRadius.panel)
         }
         .onChange(of: container.overlay.current) { _, route in
-            if route != nil { isAddingActivity = false }
+            if route != nil { adding = nil }
         }
         .fullScreenCover(item: shown) { ActivityOverlayView(route: $0.route, onShowWorld: showWorld) }
         .task(id: container.dataRevision) { _ = await container.newActivities.load() }
@@ -68,7 +69,7 @@ struct AppShellView: View {
 
     private var shown: Binding<Shown?> {
         Binding {
-            isAddingActivity || isAddSheetUp ? nil : container.overlay.current.map(Shown.init)
+            adding != nil || isAddSheetUp ? nil : container.overlay.current.map(Shown.init)
         } set: {
             if $0 == nil { closeOverlay() }
         }
@@ -88,9 +89,9 @@ struct AppShellView: View {
     @ViewBuilder
     private func content(for tab: AppTab) -> some View {
         switch tab {
-        case .world: LitWorldView(onAddActivity: { isAddingActivity = true })
+        case .world: LitWorldView(onAddActivity: { adding = $0 })
         case .activities:
-            ActivitiesView(onAddActivity: { isAddingActivity = true })
+            ActivitiesView(onAddActivity: { adding = .choice })
         case .profile: ProfileView()
         }
     }

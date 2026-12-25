@@ -92,6 +92,23 @@ final class NewActivitiesStoreTests: XCTestCase {
         XCTAssertTrue(store.isUnopened(try decoded(answer)[0]))
     }
 
+    func testOpeningTheNewestOfThreeSettlesAllAndKeepsTwoDots() async throws {
+        let answer = list(item("a3"), item("a2"), item("a1"))
+        let transport = StubTransport([answer, ok, ok])
+        let store = store(transport)
+        _ = await store.load()
+
+        // What a tap on the card does.
+        let newest = try XCTUnwrap(store.card.first?.id)
+        await store.settle()
+        await store.opened(newest)
+
+        XCTAssertTrue(store.card.isEmpty)
+        XCTAssertEqual(try decoded(answer).map(store.isUnopened), [false, true, true])
+        XCTAssertEqual(body(transport, at: 1), #"{"ids":["a3","a2","a1"]}"#)
+        XCTAssertEqual(paths(transport).last, "/api/activities/a3/opened")
+    }
+
     func testSettlingAnEmptyCardSendsNothing() async {
         let transport = StubTransport([list()])
         let store = store(transport)

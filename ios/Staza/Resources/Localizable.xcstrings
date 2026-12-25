@@ -113,6 +113,22 @@
         }
       }
     },
+    "activities.unopened" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neu"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New"
+          }
+        }
+      }
+    },
     "activityDetail.error.title" : {
       "localizations" : {
         "de" : {
@@ -1281,22 +1297,6 @@
         }
       }
     },
-    "litWorld.empty.action" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Erste Aktivität hochladen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Upload first activity"
-          }
-        }
-      }
-    },
     "litWorld.empty.body" : {
       "localizations" : {
         "de" : {
@@ -1309,6 +1309,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Upload your first activity and watch it light up."
+          }
+        }
+      }
+    },
+    "litWorld.empty.file" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Datei hochladen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Upload a file"
+          }
+        }
+      }
+    },
+    "litWorld.empty.strava" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Strava verbinden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connect Strava"
           }
         }
       }
@@ -1389,6 +1421,70 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Loading profile…"
+          }
+        }
+      }
+    },
+    "newActivity.dismiss" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ausblenden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dismiss"
+          }
+        }
+      }
+    },
+    "newActivity.several %lld" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld neue Aktivitäten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld new activities"
+          }
+        }
+      }
+    },
+    "newActivity.title" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neue Aktivität"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New activity"
+          }
+        }
+      }
+    },
+    "newActivity.watch" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ansehen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Watch"
           }
         }
       }
@@ -2214,13 +2310,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aktivitäten"
+            "value" : "Spuren"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Activities"
+            "value" : "Trails"
           }
         }
       }

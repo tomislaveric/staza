@@ -3,38 +3,89 @@ import SwiftUI
 /// The player's own world in full screen: a still map on which every ride glows in its colour.
 struct LitWorldView: View {
     @Environment(AppContainer.self) private var container
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var model: LitWorldModel?
-    var onAddActivity: () -> Void = {}
+    var onAddActivity: (AddActivityView.Start) -> Void = { _ in }
 
     var body: some View {
         ZStack {
-            Color(LitWorldStyle.night)
+            Color(LitWorldStyle.night).ignoresSafeArea()
             switch model?.state ?? .loading {
             case .loading:
-                StazaLoadingView(title: "litWorld.loading")
+                message { StazaLoadingView(title: "litWorld.loading") }
             case .empty:
-                StazaStateView(systemImage: "moon.stars.fill", tint: StazaColor.accent, title: Text("litWorld.empty.title"), message: Text("litWorld.empty.body")) {
-                    Button { onAddActivity() } label: { Label("litWorld.empty.action", systemImage: "plus") }
-                        .buttonStyle(.stazaPrimaryWide)
-                        .accessibilityIdentifier("litWorldAddFirst")
+                message { empty }
+            case .failed(let failure):
+                message {
+                    StazaErrorView(title: "litWorld.error.title", message: failure, retryTitle: "action.retry") { Task { await load() } }
+                        .padding(.horizontal, StazaSpacing.lg)
                 }
-                .padding(.horizontal, StazaSpacing.lg)
-                .accessibilityIdentifier("litWorldEmpty")
-            case .failed(let message):
-                StazaErrorView(title: "litWorld.error.title", message: message, retryTitle: "action.retry") { Task { await load() } }
-                    .padding(.horizontal, StazaSpacing.lg)
             case .loaded(let content):
                 LitWorldMapView(content: content)
+                    .ignoresSafeArea()
                     .accessibilityLabel(Text("litWorld.accessibility \(content.count)"))
                     .accessibilityIdentifier("litWorldMap")
             }
         }
-        .ignoresSafeArea()
         .overlay(alignment: .topTrailing) { if isLoaded { addButton } }
-        .overlay(alignment: .bottom) { if isLoaded { credits } }
+        // An inset, so that the card never lies on a message or its buttons; the map runs on underneath.
+        .safeAreaInset(edge: .bottom, spacing: 0) { bottom }
         .toolbar(.hidden, for: .navigationBar)
         .toolbarBackground(.hidden, for: .tabBar)
         .task(id: Trigger(revision: container.dataRevision, focus: container.litWorldFocus)) { await load() }
+    }
+
+    /// Centred, and scrollable when large text needs more than the screen.
+    private func message(@ViewBuilder _ content: () -> some View) -> some View {
+        let content = content()
+        return GeometryReader { proxy in
+            ScrollView {
+                content.frame(maxWidth: .infinity, minHeight: proxy.size.height)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+        }
+    }
+
+    private var empty: some View {
+        StazaStateView(systemImage: "moon.stars.fill", tint: StazaColor.accent, title: Text("litWorld.empty.title"), message: Text("litWorld.empty.body")) {
+            VStack(spacing: StazaSpacing.sm) {
+                Button("litWorld.empty.strava") { onAddActivity(.strava) }
+                    .buttonStyle(.stazaPrimaryWide)
+                    .accessibilityIdentifier("litWorldAddFirst")
+                Button("litWorld.empty.file") { onAddActivity(.file) }
+                    .buttonStyle(StazaButtonStyle(kind: .secondary, fullWidth: true))
+                    .accessibilityIdentifier("litWorldUploadFile")
+            }
+            // Large text wraps the button titles.
+            .multilineTextAlignment(.center)
+        }
+        .padding(.horizontal, StazaSpacing.lg)
+        .accessibilityIdentifier("litWorldEmpty")
+    }
+
+    private var bottom: some View {
+        let card = container.newActivities.card
+        return VStack(spacing: StazaSpacing.sm) {
+            if !card.isEmpty {
+                NewActivityCard(activities: card, onOpen: openNewest, onSettle: settle)
+                    .padding(.horizontal, StazaSpacing.md)
+                    .transition(.asymmetric(insertion: .move(edge: .bottom).combined(with: .opacity), removal: .opacity))
+            }
+            if isLoaded { credits }
+        }
+        .padding(.bottom, card.isEmpty && !isLoaded ? 0 : StazaSpacing.sm)
+        .animation(reduceMotion ? nil : .snappy, value: card.isEmpty)
+    }
+
+    private func openNewest() {
+        // Read before settling, which empties the card.
+        guard let newest = container.newActivities.card.first?.id else { return }
+        settle()
+        container.overlay.open(.activity(newest))
+    }
+
+    private func settle() {
+        Task { await container.newActivities.settle() }
     }
 
     private struct Trigger: Equatable {
@@ -51,7 +102,7 @@ struct LitWorldView: View {
     }
 
     private var addButton: some View {
-        Button { onAddActivity() } label: {
+        Button { onAddActivity(.choice) } label: {
             Image(systemName: "plus")
                 .font(.headline)
                 .foregroundStyle(StazaColor.textPrimary)
@@ -71,7 +122,6 @@ struct LitWorldView: View {
             .padding(.horizontal, StazaSpacing.sm)
             .padding(.vertical, StazaSpacing.xs)
             .background(.black.opacity(0.45), in: Capsule())
-            .padding(.bottom, StazaSpacing.sm)
             .allowsHitTesting(false)
     }
 }

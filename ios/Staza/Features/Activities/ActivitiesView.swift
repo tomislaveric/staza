@@ -69,8 +69,11 @@ struct ActivitiesView: View {
         StazaCard {
             HStack(alignment: .center, spacing: StazaSpacing.md) {
                 VStack(alignment: .leading, spacing: StazaSpacing.xs) {
-                    if let date = activity.startedDate {
-                        OverlineText(verbatim: ActivityStyle.overlineDate(date, locale: locale))
+                    HStack(spacing: StazaSpacing.xs) {
+                        if container.newActivities.isUnopened(activity) { unopenedDot }
+                        if let date = activity.startedDate {
+                            OverlineText(verbatim: ActivityStyle.overlineDate(date, locale: locale))
+                        }
                     }
                     Text(activity.title)
                         .font(StazaFont.headline)
@@ -87,6 +90,14 @@ struct ActivitiesView: View {
         }
         .contentShape(RoundedRectangle(cornerRadius: StazaRadius.card, style: .continuous))
         .accessibilityElement(children: .combine)
+    }
+
+    private var unopenedDot: some View {
+        Circle()
+            .fill(StazaColor.accent)
+            .frame(width: StazaSpacing.sm, height: StazaSpacing.sm)
+            .accessibilityElement()
+            .accessibilityLabel(Text("activities.unopened"))
     }
 }
 

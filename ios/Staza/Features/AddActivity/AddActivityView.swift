@@ -7,14 +7,34 @@ extension UTType {
 
 /// The choice between a file and Strava. Either way goes on in the overlay, for which the shell closes this sheet.
 struct AddActivityView: View {
+    /// Where the sheet begins: at the choice, or already one step further.
+    enum Start: Hashable, Identifiable {
+        case choice, file, strava
+        var id: Self { self }
+    }
+
     @Environment(\.dismiss) private var dismiss
     @Environment(AppContainer.self) private var container
     @State private var isPicking = false
     @State private var failure: String?
+    @State private var path: [Start]
+    /// Only the first appearance opens the picker; after cancelling it the choice stays.
+    @State private var opensPicker: Bool
+
+    init(start: Start = .choice) {
+        _path = State(initialValue: start == .strava ? [.strava] : [])
+        _opensPicker = State(initialValue: start == .file)
+    }
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             choices
+                .navigationDestination(for: Start.self) { _ in StravaImportView() }
+                .onAppear {
+                    guard opensPicker else { return }
+                    opensPicker = false
+                    isPicking = true
+                }
                 .navigationTitle("action.addActivity")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
@@ -36,7 +56,7 @@ struct AddActivityView: View {
                 .accessibilityHint(Text("addActivity.choose"))
                 .accessibilityIdentifier("chooseFitButton")
 
-                NavigationLink { StravaImportView() } label: {
+                NavigationLink(value: Start.strava) {
                     AddActivityOptionCard(systemImage: "arrow.down.circle", title: "addActivity.strava", caption: "strava.connect.hint")
                 }
                 .buttonStyle(AddActivityCardButtonStyle())
