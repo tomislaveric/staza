@@ -49,6 +49,11 @@ struct LightRideView: View {
             Button("action.close", role: .cancel) {}
         } message: { failure in Text(message(failure)) }
         .onChange(of: scenePhase) { if scenePhase == .background { share.interrupt() } }
+        // The last picture is the one on the card in Trails.
+        .task(id: LastPicture(isSeen: clock.isFinished && !share.isBusy, style: model?.style)) {
+            guard clock.isFinished, !share.isBusy, let model, let picture = await model.lastPicture() else { return }
+            container.trails.handOver(picture.image, of: detail.id, style: picture.style)
+        }
         // Another activity waits meanwhile instead of taking the video away.
         .onChange(of: share.isBusy) { container.overlay.setBusy(share.isBusy, for: .activity(detail.id)) }
         .statusBarHidden()
@@ -68,6 +73,11 @@ struct LightRideView: View {
             let container = container
             Task { if await container.lightStyles.finish() { container.playerDataChanged() } }
         }
+    }
+
+    private struct LastPicture: Equatable {
+        let isSeen: Bool
+        let style: LightStyle?
     }
 
     /// Nil while there is no picture to control.
@@ -306,7 +316,7 @@ struct LightRideView: View {
             container.lightStyles.choose(style, for: detail.id)
         } label: {
             Circle()
-                .fill(LinearGradient(colors: [color(style.trail), color(style.windowC)], startPoint: .topLeading, endPoint: .bottomTrailing))
+                .fill(LinearGradient(colors: [LightStyle.color(style.trail), LightStyle.color(style.windowC)], startPoint: .topLeading, endPoint: .bottomTrailing))
                 .frame(width: 32, height: 32)
                 .overlay(Circle().strokeBorder(.white.opacity(isSelected ? 0.95 : 0.25), lineWidth: isSelected ? 3 : 1))
                 .frame(width: 44, height: 44)
@@ -316,10 +326,6 @@ struct LightRideView: View {
         .accessibilityLabel(Text(name(style)))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityIdentifier("lightStyle-\(style.id)")
-    }
-
-    private func color(_ value: SIMD3<Float>) -> Color {
-        Color(.sRGBLinear, red: Double(value.x), green: Double(value.y), blue: Double(value.z))
     }
 
     private func name(_ style: LightStyle) -> LocalizedStringKey {

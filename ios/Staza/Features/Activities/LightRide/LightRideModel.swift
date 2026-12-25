@@ -1,6 +1,7 @@
 import Foundation
 import Metal
 import Observation
+import UIKit
 
 /// Prepares a light ride: finds its moments on the route, loads the map around it and builds the
 /// scene. The city itself streams in while the ride plays.
@@ -30,6 +31,7 @@ final class LightRideModel {
         let field: LightField
         let overview: LightRideOverview
         let tiles: LightRideTileCache
+        let isOverviewComplete: Bool
     }
 
     private(set) var state = State.loading
@@ -114,6 +116,15 @@ final class LightRideModel {
         return renderer
     }
 
+    /// What the clip that is showing ends with, for the card in Trails. Only once it has ended: then nothing else draws.
+    /// Nil when parts of the map are missing, because the picture is kept.
+    func lastPicture() async -> (image: UIImage, style: LightStyle)? {
+        guard case .loaded(let renderer) = state, let scene, scene.isOverviewComplete, await scene.tiles.isComplete,
+              let drawing = try? TrailPictureMaker.Drawing(renderer, framing: .card) else { return nil }
+        let style = renderer.style
+        return (try? await drawing.image()).map { ($0, style) }
+    }
+
     private func show(_ mode: LightRideTimeline.Mode, _ scene: Scene) async throws {
         let renderer: LightRideRenderer
         if let clip = clips[mode] {
@@ -164,7 +175,8 @@ final class LightRideModel {
             template = try await LightRideTiles.template(styleURL: styleURL, session: session)
         }
         guard let (route, field) = await field else { throw Failure.tooShort }
-        let coarse = try await LightRideTiles.load(LightRideOverview.tiles(for: route), template: template, session: session)
+        let coarseIds = LightRideOverview.tiles(for: route)
+        let coarse = try await LightRideTiles.load(coarseIds, template: template, session: session)
         try Task.checkCancellation()
         let tiles = known ?? LightRideTileCache(template: template, session: session)
         return await Task.detached(priority: .userInitiated) {
@@ -175,7 +187,8 @@ final class LightRideModel {
                 overview.add(tile, id: id, route: route)
             }
             return Scene(device: device, template: template, route: route, moments: source.moments(on: route) + overview.cityMoments(route: route),
-                         field: field, overview: overview, tiles: tiles)
+                         field: field, overview: overview, tiles: tiles,
+                         isOverviewComplete: coarse.count == coarseIds.count)
         }.value
     }
 }
@@ -250,6 +263,8 @@ actor LightRideTileCache {
     private let template: String
     private let session: URLSession
     private var tiles: [LightRideCity.TileID: Data] = [:]
+    /// Everything asked for was there.
+    private(set) var isComplete = true
 
     init(template: String, session: URLSession) {
         self.template = template
@@ -266,6 +281,7 @@ actor LightRideTileCache {
                 return data
             }
         }
+        if !Task.isCancelled { isComplete = false }
         return nil
     }
 }

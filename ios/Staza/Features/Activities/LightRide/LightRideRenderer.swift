@@ -1,5 +1,6 @@
 import Foundation
 import Metal
+import os
 import simd
 
 /// Draws the light ride with Metal: HDR scene, bloom, tone mapping. It draws a clip time into any
@@ -65,7 +66,7 @@ final class LightRideRenderer: @unchecked Sendable {
     var style = LightStyle.sodium
     var reduceMotion = false
 
-    private var pipelines: [String: MTLRenderPipelineState] = [:]
+    private let pipelines: [String: MTLRenderPipelineState]
     private let depthWrite: MTLDepthStencilState, depthRead: MTLDepthStencilState, depthNone: MTLDepthStencilState
     private let field: LightField, fieldTexture: MTLTexture
     let stream: LightRideStream?
@@ -162,7 +163,7 @@ final class LightRideRenderer: @unchecked Sendable {
         depthWrite = try depth(.less, write: true)
         depthRead = try depth(.less, write: false)
         depthNone = try depth(.always, write: false)
-        try makePipelines()
+        pipelines = try Self.pipelines(device)
     }
 
     private static func coarse(_ line: [SIMD2<Float>], _ stretch: Range<Int>, step: Int, radius: Int) -> [(place: SIMD2<Float>, meters: Float)] {
@@ -180,7 +181,20 @@ final class LightRideRenderer: @unchecked Sendable {
 
     private enum Blend { case none, over, add }
 
-    private func makePipelines() throws {
+    private static let known = OSAllocatedUnfairLock(uncheckedState: [UInt64: [String: MTLRenderPipelineState]]())
+
+    /// Compiled once: every clip and every still picture uses the same ones.
+    private static func pipelines(_ device: MTLDevice) throws -> [String: MTLRenderPipelineState] {
+        try known.withLockUnchecked { known in
+            if let pipelines = known[device.registryID] { return pipelines }
+            let made = try makePipelines(device)
+            known[device.registryID] = made
+            return made
+        }
+    }
+
+    private static func makePipelines(_ device: MTLDevice) throws -> [String: MTLRenderPipelineState] {
+        var pipelines: [String: MTLRenderPipelineState] = [:]
         let library = try device.makeLibrary(source: LightRideShaders.source, options: nil)
         func make(_ name: String, _ vertex: String, _ fragment: String, _ blend: Blend, format: MTLPixelFormat, scene: Bool) throws {
             let descriptor = MTLRenderPipelineDescriptor()
@@ -222,14 +236,27 @@ final class LightRideRenderer: @unchecked Sendable {
         try make("down", "screenVertex", "downFragment", .none, format: hdr, scene: false)
         try make("up", "screenVertex", "upFragment", .add, format: hdr, scene: false)
         try make("final", "screenVertex", "finalFragment", .none, format: Self.outputFormat, scene: false)
+        return pipelines
     }
 
     // MARK: Drawing
 
     func encode(time: Double, into output: MTLTexture, commands: MTLCommandBuffer) {
+        let aspect = Float(output.width) / Float(output.height)
+        encode(timeline.frame(at: time, aspect: aspect, reduceMotion: reduceMotion), time: time, into: output, commands: commands)
+    }
+
+    /// The end of the clip as a still picture with the trail where `framing` wants it.
+    func encodeEnd(framing: TrailFraming, into output: MTLTexture, commands: MTLCommandBuffer) {
+        let time = timeline.duration, camera = TrailCamera(line: timeline.route.line, framing: framing)
+        var frame = timeline.frame(at: time, aspect: framing.aspect, reduceMotion: true)
+        (frame.eye, frame.target) = (camera.eye, camera.target)
+        encode(frame, time: time, into: output, commands: commands)
+    }
+
+    func encode(_ frame: LightRideTimeline.Frame, time: Double, into output: MTLTexture, commands: MTLCommandBuffer) {
         guard let targets = prepareTargets(width: output.width, height: output.height) else { return }
         let aspect = Float(output.width) / Float(output.height)
-        let frame = timeline.frame(at: time, aspect: aspect, reduceMotion: reduceMotion)
         var uniforms = uniforms(frame, time: time, aspect: aspect)
         let meshes = stream?.visible(at: time) ?? []
         let size = MemoryLayout<Uniforms>.stride

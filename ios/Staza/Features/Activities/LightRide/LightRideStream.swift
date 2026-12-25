@@ -23,25 +23,7 @@ struct LightRideTilePlan {
 
     init(timeline: LightRideTimeline, gates: [SIMD2<Float>] = [], reduceMotion: Bool = false) {
         let route = timeline.route
-        func tile(_ place: SIMD2<Float>) -> LightRideCity.TileID {
-            // The map projection is not linear north to south, so go through the coordinate.
-            let coordinate = Self.coordinate(place, route)
-            let exact = LightRideCity.tileCoordinate(coordinate, zoom: Self.zoom)
-            return .init(z: Self.zoom, x: Int(exact.x), y: Int(exact.y))
-        }
-        var places: [LightRideCity.TileID: SIMD2<Float>] = [:]
-        func add(around place: SIMD2<Float>, reach: Float) {
-            for dx in [-reach, 0, reach] {
-                for dy in [-reach, 0, reach] {
-                    let id = tile(place + SIMD2(dx, dy))
-                    if places[id] == nil {
-                        places[id] = route.project(LightRideCity.coordinate(tile: SIMD2(Double(id.x) + 0.5, Double(id.y) + 0.5), zoom: Self.zoom))
-                    }
-                }
-            }
-        }
-        for index in stride(from: 0, to: route.line.count, by: 40) { add(around: route.line[index], reach: LightRideCity.reach) }
-        for gate in gates { add(around: gate, reach: LightRideCity.gateReach) }
+        let places = Self.places(route: route, gates: gates)
         isCompact = places.count <= Self.compactTiles
 
         let end = timeline.duration
@@ -67,6 +49,38 @@ struct LightRideTilePlan {
         }
         entries = visible.map { Entry(id: $0.key, visible: $0.value) }
             .sorted { ($0.visible[0].lowerBound, $0.id.y, $0.id.x) < ($1.visible[0].lowerBound, $1.id.y, $1.id.x) }
+    }
+
+    /// Only the end of a clip, seen through a camera of its own.
+    init(endOf timeline: LightRideTimeline, gates: [SIMD2<Float>] = [], camera: TrailCamera) {
+        let places = Self.places(route: timeline.route, gates: gates)
+        isCompact = places.count <= Self.compactTiles
+        entries = isCompact || camera.eye.z <= Self.detailHeight
+            ? places.keys.sorted { ($0.y, $0.x) < ($1.y, $1.x) }.map { Entry(id: $0, visible: [0...timeline.duration]) } : []
+    }
+
+    /// The tiles the light reaches, with their middles.
+    private static func places(route: LightRideRoute, gates: [SIMD2<Float>]) -> [LightRideCity.TileID: SIMD2<Float>] {
+        func tile(_ place: SIMD2<Float>) -> LightRideCity.TileID {
+            // The map projection is not linear north to south, so go through the coordinate.
+            let coordinate = Self.coordinate(place, route)
+            let exact = LightRideCity.tileCoordinate(coordinate, zoom: Self.zoom)
+            return .init(z: Self.zoom, x: Int(exact.x), y: Int(exact.y))
+        }
+        var places: [LightRideCity.TileID: SIMD2<Float>] = [:]
+        func add(around place: SIMD2<Float>, reach: Float) {
+            for dx in [-reach, 0, reach] {
+                for dy in [-reach, 0, reach] {
+                    let id = tile(place + SIMD2(dx, dy))
+                    if places[id] == nil {
+                        places[id] = route.project(LightRideCity.coordinate(tile: SIMD2(Double(id.x) + 0.5, Double(id.y) + 0.5), zoom: Self.zoom))
+                    }
+                }
+            }
+        }
+        for index in stride(from: 0, to: route.line.count, by: 40) { add(around: route.line[index], reach: LightRideCity.reach) }
+        for gate in gates { add(around: gate, reach: LightRideCity.gateReach) }
+        return places
     }
 
     static func coordinate(_ place: SIMD2<Float>, _ route: LightRideRoute) -> LightRideRoute.Coordinate {

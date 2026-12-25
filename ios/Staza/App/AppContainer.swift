@@ -23,6 +23,7 @@ final class AppContainer {
     var litWorldFocus: WorldFocus?
     let lightStyles: LightStyleStore
     let newActivities: NewActivitiesStore
+    let trails: TrailPictures
     /// Bumped whenever player data changes (import, light style, reset) so tabs can reload.
     private(set) var dataRevision = 0
 
@@ -40,11 +41,14 @@ final class AppContainer {
         lightStyles = LightStyleStore(api: client)
         let newActivities = NewActivitiesStore(api: client)
         self.newActivities = newActivities
+        let trails = TrailPictures(api: client)
+        self.trails = trails
         authService = AuthService(api: client, session: manager, passkeys: passkeys ?? SystemPasskeyAuthorizer())
         // The new activity glows on the map behind its card.
         newActivities.onNew = { [weak self] in self?.litWorldFocus = WorldFocus(activity: $0) }
         authState.onSignedOut = { [weak self] in
             newActivities.forget()
+            trails.forget()
             self?.litWorldFocus = nil
         }
     }

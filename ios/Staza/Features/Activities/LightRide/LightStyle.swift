@@ -1,4 +1,5 @@
 import simd
+import SwiftUI
 
 /// A look for the light ride. City, route and camera stay the same; a style only changes colours,
 /// how buildings wake up, and the sky. New styles need no new geometry.
@@ -44,4 +45,11 @@ struct LightStyle: Identifiable, Equatable {
 
     /// The style with an id from the server; gold for one this app does not know.
     static func named(_ id: String) -> LightStyle { all.first { $0.id == id } ?? sodium }
+
+    static func color(_ value: SIMD3<Float>) -> Color {
+        Color(.sRGBLinear, red: Double(value.x), green: Double(value.y), blue: Double(value.z))
+    }
+
+    /// The dark ground of a picture in this style, far away from the light.
+    var night: Color { Self.color(haze * 0.18) }
 }

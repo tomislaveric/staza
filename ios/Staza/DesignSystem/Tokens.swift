@@ -3,25 +3,30 @@ import SwiftUI
 /// Design tokens mirroring the Figma `Staza iOS / Color` and `Staza iOS / Layout`
 /// variable collections. The app is dark only.
 enum StazaColor {
-    static let canvas = hex(0x0D0E10)
-    static let surface = hex(0x15171C)
-    static let surfaceRaised = hex(0x1C1F26)
-    static let track = hex(0x262A33)
-    static let map = hex(0x0B0C0F)
+    // Darker and more neutral than the light, so that it stands out.
+    static let canvas = hex(0x08090B)
+    static let surface = hex(0x111215)
+    static let surfaceRaised = hex(0x1A1B20)
+    static let track = hex(0x25272D)
 
     static let textPrimary = hex(0xEDE9E2)
     static let textMuted = hex(0x9AA0AA)
     /// Lightest text step; stays above 4.5:1 on every surface.
     static let textSubtle = hex(0x888D96)
-    static let onAccent = hex(0x0D0E10)
+    static let onAccent = hex(0x120D04)
 
-    /// Staza yellow. For primary actions and what the player has reached.
-    static let accent = hex(0xF5C823)
-    static let accentPressed = hex(0xE8B80A)
+    // Staza is gold as light: nearly white inside, gold, amber around it.
+    /// Inside a glowing line.
+    static let core = hex(0xFFF6E0)
+    /// Gold. For primary actions, links, selection and what the player has reached.
+    static let accent = hex(0xFFBE4D)
+    static let accentPressed = hex(0xEBA636)
+    /// Amber. Only as a soft shine, never as a surface or for text.
+    static let glow = hex(0xFF9A1F)
     static let success = hex(0x34C76F)
     static let danger = hex(0xFF5C5C)
 
-    static let border = hex(0x2C3039)
+    static let border = hex(0x292B31)
 
     private static func hex(_ value: UInt32) -> Color {
         Color(

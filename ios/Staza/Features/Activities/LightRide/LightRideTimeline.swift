@@ -29,9 +29,9 @@ struct LightRideTimeline {
     private static let rate = 60.0
     private static let dip = 0.3
     /// Tangent of half the vertical field of view.
-    private static let slope = tan(Float(62) * .pi / 360)
+    static let slope = tan(Float(62) * .pi / 360)
     /// How far the final view leans from straight down. Little, so the ride keeps its shape.
-    private static let finalTilt = Float(18) * .pi / 180
+    static let finalTilt = Float(18) * .pi / 180
 
     struct Frame {
         var ridden: Float

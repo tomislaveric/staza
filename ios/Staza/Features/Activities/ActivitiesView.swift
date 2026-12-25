@@ -26,6 +26,7 @@ struct ActivitiesView: View {
                         .accessibilityIdentifier("activitiesEmpty")
                     } else {
                         summaryRow(content.summary)
+                        credits
                         ForEach(content.activities) { activity in row(activity) }
                     }
                 }
@@ -44,8 +45,13 @@ struct ActivitiesView: View {
             let model = self.model ?? ActivitiesModel(api: container.apiClient)
             self.model = model
             await model.load()
+            // The shell loads them with every change; this is for a time without a network.
+            if container.trails.tracks == nil { await container.trails.load() }
         }
-        .refreshable { await model?.load() }
+        .refreshable {
+            await model?.load()
+            await container.trails.load()
+        }
     }
 
     private func summaryRow(_ summary: ActivityHistorySummary) -> some View {
@@ -59,45 +65,19 @@ struct ActivitiesView: View {
         .accessibilityElement(children: .combine)
     }
 
+    /// Required wherever the map data is shown; once for all pictures.
+    private var credits: some View {
+        Text(verbatim: LightRideBranding.credits)
+            .font(.caption2)
+            .foregroundStyle(StazaColor.textSubtle)
+            .frame(maxWidth: .infinity)
+            .multilineTextAlignment(.center)
+    }
+
     private func row(_ activity: ActivityHistoryItem) -> some View {
-        Button { container.overlay.open(.activity(activity.id)) } label: { rowCard(activity) }
+        Button { container.overlay.open(.activity(activity.id)) } label: { TrailCard(activity: activity) }
             .buttonStyle(.plain)
             .accessibilityIdentifier("activityRow")
-    }
-
-    private func rowCard(_ activity: ActivityHistoryItem) -> some View {
-        StazaCard {
-            HStack(alignment: .center, spacing: StazaSpacing.md) {
-                VStack(alignment: .leading, spacing: StazaSpacing.xs) {
-                    HStack(spacing: StazaSpacing.xs) {
-                        if container.newActivities.isUnopened(activity) { unopenedDot }
-                        if let date = activity.startedDate {
-                            OverlineText(verbatim: ActivityStyle.overlineDate(date, locale: locale))
-                        }
-                    }
-                    Text(activity.title)
-                        .font(StazaFont.headline)
-                        .foregroundStyle(StazaColor.textPrimary)
-                        .lineLimit(2)
-                    ActivityDistanceLine(meters: activity.distanceMeters, seconds: activity.durationSeconds)
-                }
-                Spacer(minLength: StazaSpacing.sm)
-                Image(systemName: "play.fill")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(StazaColor.textSubtle)
-                    .accessibilityHidden(true)
-            }
-        }
-        .contentShape(RoundedRectangle(cornerRadius: StazaRadius.card, style: .continuous))
-        .accessibilityElement(children: .combine)
-    }
-
-    private var unopenedDot: some View {
-        Circle()
-            .fill(StazaColor.accent)
-            .frame(width: StazaSpacing.sm, height: StazaSpacing.sm)
-            .accessibilityElement()
-            .accessibilityLabel(Text("activities.unopened"))
     }
 }
 
