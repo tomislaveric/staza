@@ -1,3 +1,4 @@
+import AVFoundation
 import Metal
 import simd
 import XCTest
@@ -33,6 +34,28 @@ final class LightRideTests: XCTestCase {
         let route = try XCTUnwrap(LightRideRoute(coordinates: out + out.reversed() + beyond))
         let home = route.project(origin)
         XCTAssertTrue(route.line.allSatisfy { simd_distance($0, home) > 490 })
+    }
+
+    func testASharedVideoDoesNotPointAtTheHome() throws {
+        // Rides from one home in all directions, and homes all over a map square.
+        var circles: Set<String> = [], farthest: Float = 0
+        for (north, east) in [(0.0, 0.0), (120, 90), (-150, 200), (240, -100)] {
+            let home = LightRideRoute.Coordinate(latitude: 49.3021 + north / 111_195, longitude: 8.4017 + east / 72_500)
+            for heading in stride(from: 0.0, to: 360, by: 45) {
+                let ride = ride(headings: [heading, heading + 180], kilometres: 5).map {
+                    LightRideRoute.Coordinate(latitude: $0.latitude - origin.latitude + home.latitude, longitude: $0.longitude - origin.longitude + home.longitude)
+                }
+                let route = try XCTUnwrap(LightRideRoute(coordinates: ride, privacy: .shared)), place = route.project(home)
+                XCTAssertTrue(route.line.allSatisfy { simd_distance($0, place) >= 500 }, "At least 500 m stay hidden")
+                let middle = LightRideTilePlan.coordinate(route.homes[0], route)
+                if north == 0 { circles.insert(String(format: "%.5f %.5f", middle.latitude, middle.longitude)) }
+                XCTAssertTrue(route.isPrivate(place))
+                farthest = max(farthest, simd_distance(route.homes[0], place))
+            }
+        }
+        XCTAssertEqual(circles.count, 1, "The same circle for every ride from a home")
+        XCTAssertGreaterThan(farthest, 100, "The home is not in the middle")
+        XCTAssertLessThan(farthest, 356)
     }
 
     func testShortRidesHaveNoLightRide() {
@@ -416,5 +439,111 @@ final class LightRideTests: XCTestCase {
             }
             for turn in turns { XCTAssertLessThan(turns.filter { $0 >= turn && $0 < turn + 10 }.count, 4, "\(style.id) at \(Double(turn) / 10) s") }
         }
+    }
+
+    // MARK: Sharing
+
+    private func renderer(kilometres: Double = 3) throws -> LightRideRenderer {
+        let device = try XCTUnwrap(MTLCreateSystemDefaultDevice())
+        let route = try XCTUnwrap(LightRideRoute(coordinates: ride(meters: kilometres * 1_000)))
+        return try LightRideRenderer(device: device, timeline: LightRideTimeline(route: route, mode: .highlights), field: LightField(route: route))
+    }
+
+    private var small: LightRideExporter.Format { .init(width: 270, height: 480, rate: 6, bitsPerSecond: 1_000_000) }
+
+    private func file(_ name: String = UUID().uuidString) -> URL { FileManager.default.temporaryDirectory.appending(path: "\(name).mp4") }
+
+    func testExportsAVideoWithBrandAndCredits() async throws {
+        let renderer = try renderer(), url = file(), duration = renderer.timeline.duration
+        defer { try? FileManager.default.removeItem(at: url) }
+        try await LightRideExporter.export(renderer, title: "Sunday ride", distance: "3.0 km", to: url, format: small) { _ in }
+
+        let asset = AVURLAsset(url: url), track = try await asset.loadTracks(withMediaType: .video)[0]
+        let size = try await track.load(.naturalSize), length = try await asset.load(.duration), rate = try await track.load(.nominalFrameRate)
+        XCTAssertEqual(size, CGSize(width: 270, height: 480))
+        XCTAssertEqual(length.seconds, duration, accuracy: 0.2)
+        XCTAssertEqual(rate, 6, accuracy: 0.2)
+
+        let generator = AVAssetImageGenerator(asset: asset)
+        generator.requestedTimeToleranceBefore = CMTime(value: 1, timescale: 6)
+        generator.requestedTimeToleranceAfter = CMTime(value: 1, timescale: 6)
+        /// Share of bright pixels in a part of the picture, in `LightRideBranding.canvas` units.
+        func bright(_ box: CGRect, at time: Double) async throws -> Double {
+            let image = try await generator.image(at: CMTime(seconds: time, preferredTimescale: 600)).image
+            let part = try XCTUnwrap(image.cropping(to: box.applying(.init(scaleX: 0.25, y: 0.25)).integral))
+            var pixels = [UInt8](repeating: 0, count: part.width * part.height)
+            let context = CGContext(data: &pixels, width: part.width, height: part.height, bitsPerComponent: 8, bytesPerRow: part.width,
+                                    space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue)
+            context?.draw(part, in: CGRect(x: 0, y: 0, width: part.width, height: part.height))
+            return Double(pixels.filter { $0 > 110 }.count) / Double(pixels.count)
+        }
+        let credits = CGRect(x: 150, y: 1_810, width: 780, height: 44), corner = CGRect(x: 60, y: 90, width: 230, height: 100)
+        let logo = CGRect(x: 380, y: 1_480, width: 330, height: 180), title = CGRect(x: 300, y: 240, width: 480, height: 160)
+        for time in [0, duration / 2, duration - 0.2] {
+            let share = try await bright(credits, at: time)
+            XCTAssertGreaterThan(share, 0.08, "Map credits at \(time) s")
+        }
+        let during = try await bright(corner, at: 0), after = try await bright(corner, at: duration - 0.2)
+        XCTAssertGreaterThan(during, 0.05, "Logo during the ride")
+        XCTAssertLessThan(after, during / 2, "Gives way to the closing picture")
+        let logoAtEnd = try await bright(logo, at: duration - 0.2), titleAtEnd = try await bright(title, at: duration - 0.2)
+        XCTAssertGreaterThan(logoAtEnd, 0.05)
+        XCTAssertGreaterThan(titleAtEnd, 0.05)
+    }
+
+    func testACancelledExportLeavesNoFile() async throws {
+        let renderer = try renderer(), url = file(), format = small
+        let task = Task { try await LightRideExporter.export(renderer, title: "", distance: nil, to: url, format: format) { _ in } }
+        try await Task.sleep(for: .milliseconds(150))
+        task.cancel()
+        do { try await task.value; XCTFail("Should have stopped") } catch is CancellationError {}
+        XCTAssertFalse(FileManager.default.fileExists(atPath: url.path))
+    }
+
+    func testBrandChangesFromCornerToClosing() throws {
+        let timeline = try renderer().timeline
+        XCTAssertEqual(LightRideBranding.visibility(at: 0, timeline: timeline), .init(corner: 1, closing: 0))
+        XCTAssertEqual(LightRideBranding.visibility(at: timeline.duration - 1.5, timeline: timeline), .init(corner: 0, closing: 1))
+    }
+
+    @MainActor
+    func testSharingKeepsAFinishedVideoAndCleansUp() async throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        let share = LightRideShare(folder: folder, format: .init(width: 90, height: 160, rate: 2, bitsPerSecond: 200_000))
+        var clips = 0
+        func start() { share.start(key: "full-neon", title: "Tour: A/B", distance: nil) { clips += 1; return try self.renderer() } }
+        func finish() async throws { for _ in 0..<1_000 where share.isMaking { try await Task.sleep(for: .milliseconds(20)) } }
+        // Stop and start again at once: the first one must not take the second one's file with it.
+        start()
+        try await Task.sleep(for: .milliseconds(100))
+        share.cancel()
+        XCTAssertEqual(share.state, .idle)
+        start()
+        try await finish()
+        let url = try XCTUnwrap(share.video?.url)
+        XCTAssertEqual(url.lastPathComponent, "Staza - Tour AB.mp4")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: url.path))
+        let made = clips
+        share.video = nil
+        start()
+        XCTAssertEqual(share.video?.url, url, "No second wait")
+        XCTAssertEqual(clips, made)
+        share.close()
+        XCTAssertFalse(FileManager.default.fileExists(atPath: folder.path))
+    }
+
+    @MainActor
+    func testLeavingTheAppStopsWithAMessage() async throws {
+        let share = LightRideShare(folder: FileManager.default.temporaryDirectory.appending(path: UUID().uuidString))
+        share.interrupt()
+        XCTAssertEqual(share.state, .idle, "Nothing to stop")
+        share.start(key: "a", title: "", distance: nil) { try self.renderer() }
+        share.interrupt()
+        XCTAssertEqual(share.state, .failed(.interrupted))
+        share.dismissFailure()
+        share.start(key: "b", title: "", distance: nil) { throw LightRideModel.Failure.tooShort }
+        for _ in 0..<500 where share.isMaking { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertEqual(share.state, .failed(.tooShort))
+        share.close()
     }
 }

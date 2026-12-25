@@ -23,6 +23,8 @@ final class LightRideModel {
     /// What both kinds of clip share.
     private struct Scene: Sendable {
         let device: MTLDevice
+        /// Provider address of the map tiles.
+        let template: String
         let route: LightRideRoute
         let moments: [LightRideMoment]
         let field: LightField
@@ -42,6 +44,7 @@ final class LightRideModel {
     private let go: String
     private let reduceMotion: Bool
     private var scene: Scene?
+    private var sharedScene: Scene?
     private var clips: [LightRideTimeline.Mode: LightRideRenderer] = [:]
 
     init(api: APIClient, detail: ActivityDetail, style: LightStyle = .sodium, mode: LightRideTimeline.Mode = .full,
@@ -59,7 +62,7 @@ final class LightRideModel {
         if case .loaded = state { return }
         state = .loading
         do {
-            let scene = try await prepare()
+            let scene = try await prepare(.onScreen)
             self.scene = scene
             try await show(mode, scene)
         } catch is CancellationError {
@@ -82,6 +85,19 @@ final class LightRideModel {
     func stop() {
         clips.values.forEach { $0.stream?.stop() }
         clips = [:]
+    }
+
+    /// A clip of its own for a video that leaves the phone: what is selected now, with start and finish
+    /// hidden more carefully. The caller stops its stream.
+    func sharedClip() async throws -> LightRideRenderer {
+        let mode = mode, style = style, go = go, reduceMotion = reduceMotion
+        let shared: Scene
+        if let sharedScene { shared = sharedScene } else { shared = try await prepare(.shared, tiles: scene?.tiles) }
+        sharedScene = shared
+        let renderer = try await Task.detached(priority: .userInitiated) { try Self.clip(mode, shared, go: go, reduceMotion: reduceMotion) }.value
+        renderer.style = style
+        renderer.reduceMotion = reduceMotion
+        return renderer
     }
 
     private func show(_ mode: LightRideTimeline.Mode, _ scene: Scene) async throws {
@@ -115,19 +131,24 @@ final class LightRideModel {
         }
     }
 
-    private func prepare() async throws -> Scene {
+    private func prepare(_ privacy: LightRideRoute.Privacy, tiles known: LightRideTileCache? = nil) async throws -> Scene {
         guard let device = MTLCreateSystemDefaultDevice() else { throw Failure.graphics }
         let source = source
         async let field = Task.detached(priority: .userInitiated) { () -> (LightRideRoute, LightField)? in
-            source.route.map { ($0, LightField(route: $0)) }
+            source.route(privacy).map { ($0, LightField(route: $0)) }
         }.value
-        let basemap: Basemap = try await api.get("/api/world/basemap")
+        let template: String
+        if let scene {
+            template = scene.template
+        } else {
+            let basemap: Basemap = try await api.get("/api/world/basemap")
+            guard let styleURL = URL(string: basemap.styleUrl) else { throw Failure.map }
+            template = try await LightRideTiles.template(styleURL: styleURL, session: session)
+        }
         guard let (route, field) = await field else { throw Failure.tooShort }
-        guard let styleURL = URL(string: basemap.styleUrl) else { throw Failure.map }
-        let template = try await LightRideTiles.template(styleURL: styleURL, session: session)
         let coarse = try await LightRideTiles.load(LightRideOverview.tiles(for: route), template: template, session: session)
         try Task.checkCancellation()
-        let tiles = LightRideTileCache(template: template, session: session)
+        let tiles = known ?? LightRideTileCache(template: template, session: session)
         return await Task.detached(priority: .userInitiated) {
             var overview = LightRideOverview(route: route)
             for (id, data) in coarse {
@@ -135,7 +156,7 @@ final class LightRideModel {
                 guard let tile = try? VectorTile(data: data, layers: LightRideOverview.layers) else { continue }
                 overview.add(tile, id: id, route: route)
             }
-            return Scene(device: device, route: route, moments: source.moments(on: route) + overview.cityMoments(route: route),
+            return Scene(device: device, template: template, route: route, moments: source.moments(on: route) + overview.cityMoments(route: route),
                          field: field, overview: overview, tiles: tiles)
         }.value
     }
@@ -155,7 +176,9 @@ struct LightRideSource: Sendable {
         runs = ReplayFlowlineRuns.runs(result?.fartlekCompletions ?? [])
     }
 
-    var route: LightRideRoute? { LightRideRoute(coordinates: points.map(\.coordinate), times: points.map(\.time)) }
+    func route(_ privacy: LightRideRoute.Privacy) -> LightRideRoute? {
+        LightRideRoute(coordinates: points.map(\.coordinate), times: points.map(\.time), privacy: privacy)
+    }
 
     /// Finds and Flowlines by the time they happened. What lies in a private zone is left out.
     func moments(on route: LightRideRoute) -> [LightRideMoment] {

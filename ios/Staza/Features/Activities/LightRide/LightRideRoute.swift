@@ -9,8 +9,21 @@ struct LightRideRoute {
         var longitude: Double
     }
 
+    /// What is left out around start and finish.
+    enum Privacy {
+        /// A circle of `privacyMeters` around them.
+        case onScreen
+        /// For a video that leaves the phone. With the circle above, start and finish at home would put
+        /// the home exactly in its middle. This one is centred on a fixed square of the map and large
+        /// enough to still hide `privacyMeters` around any place in it. Every ride from the same place
+        /// gets the same circle; a random one could be averaged out over several videos.
+        case shared
+    }
+
     /// Nothing within this distance of the ride's start or finish is drawn as route.
     static let privacyMeters = 500.0
+    /// Side of the map squares for `Privacy.shared`.
+    static let privacySquare = 500.0
     static let minimumMeters = 400.0
     static let spacing: Float = 5
     /// A longer hole in the recording ends a stretch (a train, a broken recording).
@@ -26,18 +39,20 @@ struct LightRideRoute {
     let times: [Double]
     /// The parts of `line` ridden without a cut.
     let stretches: [Range<Int>]
-    /// Start and finish of the recording; nothing near them may be shown.
-    private let homes: [SIMD2<Float>]
+    /// Middles of the hidden circles around start and finish of the recording.
+    let homes: [SIMD2<Float>]
+    let privacyRadius: Float
 
     var length: Float { Float(line.count - 1) * Self.spacing }
 
-    init?(coordinates: [Coordinate], times recorded: [Double] = []) {
+    init?(coordinates: [Coordinate], times recorded: [Double] = [], privacy: Privacy = .onScreen) {
         let valid = coordinates.indices.filter { abs(coordinates[$0].latitude) < 85 && abs(coordinates[$0].longitude) <= 180 }
         guard let first = valid.first, let last = valid.last else { return nil }
         let latitudes = valid.map { coordinates[$0].latitude }, longitudes = valid.map { coordinates[$0].longitude }
         let origin = Coordinate(latitude: (latitudes.min()! + latitudes.max()!) / 2, longitude: (longitudes.min()! + longitudes.max()!) / 2)
-        let homes = [Self.project(coordinates[first], origin), Self.project(coordinates[last], origin)]
-        let radius = Float(Self.privacyMeters)
+        let ends = [coordinates[first], coordinates[last]]
+        let homes = (privacy == .onScreen ? ends : ends.map(Self.square)).map { Self.project($0, origin) }
+        let radius = Float(Self.privacyMeters + (privacy == .onScreen ? 0 : Self.privacySquare * 0.5.squareRoot() + 5))
 
         var parts: [[(place: SIMD2<Float>, time: Double)]] = [[]]
         for index in valid {
@@ -70,6 +85,15 @@ struct LightRideRoute {
         self.times = times
         self.stretches = stretches
         self.homes = homes
+        privacyRadius = radius
+    }
+
+    /// The middle of the map square a place is in.
+    private static func square(_ place: Coordinate) -> Coordinate {
+        let height = privacySquare / (6_371_008.8 * Double.pi / 180)
+        let latitude = ((place.latitude / height).rounded(.down) + 0.5) * height
+        let width = height / cos(latitude * .pi / 180)
+        return Coordinate(latitude: latitude, longitude: ((place.longitude / width).rounded(.down) + 0.5) * width)
     }
 
     static func project(_ coordinate: Coordinate, _ origin: Coordinate) -> SIMD2<Float> {
@@ -80,7 +104,7 @@ struct LightRideRoute {
 
     func project(_ coordinate: Coordinate) -> SIMD2<Float> { Self.project(coordinate, origin) }
 
-    func isPrivate(_ place: SIMD2<Float>) -> Bool { homes.contains { simd_distance($0, place) < Float(Self.privacyMeters) } }
+    func isPrivate(_ place: SIMD2<Float>) -> Bool { homes.contains { simd_distance($0, place) < privacyRadius } }
 
     /// Ridden distance at a time of the recording; nil while the rider was in a private zone or a cut.
     func meters(atTime time: Double) -> Float? {

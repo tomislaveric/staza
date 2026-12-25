@@ -87,6 +87,8 @@ struct LightRideTimeline {
     let duration: Double
     let rideEnd: Double
     var riseStart: Double { rideEnd - Self.riseLead }
+    /// When the ride's name appears over the final view.
+    var titleStart: Double { rideEnd + 2 }
 
     /// The whole ride from above. North is up, so its shape is the one people know from maps.
     private let overview: (extent: SIMD2<Float>, center: SIMD2<Float>)
@@ -403,7 +405,7 @@ struct LightRideTimeline {
         let tilt = SIMD2(sin(Self.finalTilt), cos(Self.finalTilt)), narrow = Self.slope
         let distance = [Float(-0.5), 0.5].reduce(Float(500)) { most, half in
             let north = overview.extent.y * half, deeper = north * tilt.x
-            return max(most, overview.extent.x / 2 / (0.86 * aspect * narrow) - deeper, abs(north) * tilt.y / (0.68 * narrow) - deeper)
+            return max(most, overview.extent.x / 2 / (0.86 * aspect * narrow) - deeper, abs(north) * tilt.y / (0.55 * narrow) - deeper)
         }
         let highBack = distance * tilt.x, highEye = SIMD3(overview.center - SIMD2(0, highBack), distance * tilt.y)
         let highTarget = SIMD3(overview.center, 0)

@@ -2367,6 +2367,118 @@
         }
       }
     },
+    "lightRide.share" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Als Video teilen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Share as video"
+          }
+        }
+      }
+    },
+    "lightRide.share.error.interrupted" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Staza muss geöffnet bleiben, während das Video entsteht. Bitte versuche es noch einmal."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Staza has to stay open while the video is made. Please try again."
+          }
+        }
+      }
+    },
+    "lightRide.share.error.other" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bitte prüfe deine Verbindung und den freien Speicher und versuche es noch einmal."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Please check your connection and free storage, then try again."
+          }
+        }
+      }
+    },
+    "lightRide.share.error.tooShort" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Aktivität ist zu kurz, um sie zu teilen, ohne Start und Ziel zu verraten."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This activity is too short to share without showing where it starts and ends."
+          }
+        }
+      }
+    },
+    "lightRide.share.failed" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Video hat nicht geklappt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No video this time"
+          }
+        }
+      }
+    },
+    "lightRide.share.keepOpen" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lass Staza geöffnet, bis es fertig ist."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keep Staza open until it is ready."
+          }
+        }
+      }
+    },
+    "lightRide.share.making" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Video entsteht …"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Making your video…"
+          }
+        }
+      }
+    },
     "lightRide.style.aurora" : {
       "localizations" : {
         "de" : {

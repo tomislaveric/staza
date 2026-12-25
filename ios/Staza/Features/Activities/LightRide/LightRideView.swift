@@ -10,6 +10,8 @@ struct LightRideView: View {
     @Environment(AppContainer.self) private var container
     @State private var model: LightRideModel?
     @State private var clock = LightRideClock()
+    @State private var share = LightRideShare()
+    @Environment(\.scenePhase) private var scenePhase
     let detail: ActivityDetail
 
     var body: some View {
@@ -22,7 +24,7 @@ struct LightRideView: View {
                 StazaStateView(systemImage: "moon.stars", title: Text(message(failure)))
                     .padding(StazaSpacing.lg)
             case .loaded(let renderer):
-                LightRideMetalView(renderer: renderer, clock: clock)
+                LightRideMetalView(renderer: renderer, clock: clock, isPaused: share.isMaking || share.video != nil)
                     // A new clip gets a new view and starts from its beginning.
                     .id(ObjectIdentifier(renderer))
                     .accessibilityElement()
@@ -32,8 +34,24 @@ struct LightRideView: View {
             }
         }
         .ignoresSafeArea()
-        .overlay(alignment: .topTrailing) { closeButton }
+        .overlay(alignment: .topTrailing) {
+            HStack(spacing: StazaSpacing.sm) {
+                if case .loaded = model?.state { shareButton }
+                closeButton
+            }
+            .padding(StazaSpacing.md)
+        }
         .overlay(alignment: .bottom) { if case .loaded = model?.state { controls } }
+        .overlay { if case .making(let progress) = share.state { making(progress) } }
+        .sheet(item: $share.video) { video in
+            ActivityShareSheet(url: video.url)
+                .presentationDetents([.medium, .large])
+                .ignoresSafeArea()
+        }
+        .alert("lightRide.share.failed", isPresented: Binding(get: { failure != nil }, set: { if !$0 { share.dismissFailure() } }), presenting: failure) { _ in
+            Button("action.close", role: .cancel) {}
+        } message: { failure in Text(message(failure)) }
+        .onChange(of: scenePhase) { if scenePhase == .background { share.interrupt() } }
         .statusBarHidden()
         .task {
             guard model == nil else { return }
@@ -41,7 +59,10 @@ struct LightRideView: View {
             model = created
             await created.load()
         }
-        .onDisappear { model?.stop() }
+        .onDisappear {
+            share.close()
+            model?.stop()
+        }
     }
 
     /// The name and one number, once the whole ride is in view.
@@ -66,16 +87,62 @@ struct LightRideView: View {
     }
 
     private var closeButton: some View {
-        Button { dismiss() } label: {
-            Image(systemName: "xmark")
-                .font(.headline)
+        Button { dismiss() } label: { roundIcon("xmark") }
+            .accessibilityLabel(Text("lightRide.close"))
+            .accessibilityIdentifier("lightRideClose")
+    }
+
+    private var shareButton: some View {
+        Button {
+            guard let model else { return }
+            share.start(key: "\(model.mode.rawValue)-\(model.style.id)", title: detail.title,
+                        distance: detail.distanceMeters.map { ReplayHUD.distanceLabel($0, locale: locale) }) { try await model.sharedClip() }
+        } label: { roundIcon("square.and.arrow.up") }
+            .accessibilityLabel(Text("lightRide.share"))
+            .accessibilityIdentifier("lightRideShare")
+    }
+
+    private func roundIcon(_ name: String) -> some View {
+        Image(systemName: name)
+            .font(.headline)
+            .foregroundStyle(StazaColor.textPrimary)
+            .frame(width: 44, height: 44)
+            .background(.black.opacity(0.35), in: Circle())
+    }
+
+    private func making(_ progress: Double) -> some View {
+        VStack(spacing: StazaSpacing.md) {
+            Text("lightRide.share.making")
+                .font(StazaFont.title3)
                 .foregroundStyle(StazaColor.textPrimary)
-                .frame(width: 44, height: 44)
-                .background(.black.opacity(0.35), in: Circle())
+            ProgressView(value: progress)
+                .tint(StazaColor.accent)
+                .accessibilityIdentifier("lightRideShareProgress")
+            Text("lightRide.share.keepOpen")
+                .font(StazaFont.footnote)
+                .foregroundStyle(StazaColor.textMuted)
+            Button("action.cancel") { share.cancel() }
+                .buttonStyle(.stazaSecondary)
+                .accessibilityIdentifier("lightRideShareCancel")
         }
-        .padding(StazaSpacing.md)
-        .accessibilityLabel(Text("lightRide.close"))
-        .accessibilityIdentifier("lightRideClose")
+        .multilineTextAlignment(.center)
+        .padding(StazaSpacing.lg)
+        .frame(maxWidth: 320)
+        .background(StazaColor.surface, in: RoundedRectangle(cornerRadius: StazaRadius.panel))
+        .padding(StazaSpacing.lg)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(.black.opacity(0.6))
+        .accessibilityAddTraits(.isModal)
+    }
+
+    private var failure: LightRideShare.Failure? { if case .failed(let failure) = share.state { failure } else { nil } }
+
+    private func message(_ failure: LightRideShare.Failure) -> LocalizedStringKey {
+        switch failure {
+        case .tooShort: "lightRide.share.error.tooShort"
+        case .interrupted: "lightRide.share.error.interrupted"
+        case .other: "lightRide.share.error.other"
+        }
     }
 
     private var controls: some View {
@@ -91,7 +158,7 @@ struct LightRideView: View {
                 ForEach(LightStyle.all) { style in styleButton(style) }
             }
             // Required wherever the map data is shown, exported pictures included.
-            Text(verbatim: "OpenFreeMap © OpenMapTiles Data from OpenStreetMap")
+            Text(verbatim: LightRideBranding.credits)
                 .font(.caption2)
                 .foregroundStyle(.white.opacity(0.8))
         }
@@ -160,7 +227,7 @@ final class LightRideClock {
         last = now
         if next > timeline.duration { next = 0 }
         if isReady(next) { elapsed = next }
-        let isTitle = elapsed > timeline.rideEnd + 2
+        let isTitle = elapsed > timeline.titleStart
         if isTitle != showsTitle { showsTitle = isTitle }
         return elapsed
     }
@@ -169,6 +236,8 @@ final class LightRideClock {
 private struct LightRideMetalView: UIViewRepresentable {
     let renderer: LightRideRenderer
     let clock: LightRideClock
+    /// Leaves the graphics chip to the export.
+    let isPaused: Bool
 
     func makeCoordinator() -> Coordinator { Coordinator(renderer: renderer, clock: clock) }
 
@@ -182,7 +251,7 @@ private struct LightRideMetalView: UIViewRepresentable {
         return view
     }
 
-    func updateUIView(_ view: MTKView, context: Context) {}
+    func updateUIView(_ view: MTKView, context: Context) { view.isPaused = isPaused }
 
     static func dismantleUIView(_ view: MTKView, coordinator: Coordinator) {
         view.isPaused = true
