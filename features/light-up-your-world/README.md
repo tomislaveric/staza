@@ -40,6 +40,22 @@ A place (collectible) is always in one of three states:
 - "Visited" still comes only from persisted collection events, never from being near on the map.
 - In the light ride a visited place ignites as today. One that was detected before may ignite in a bigger way.
 
+## Personal highlights
+
+Every animation has a highlight that belongs to this player and this activity. It gets the gate of light that Flowlines have
+today, at the exact spot where it happened. It works for cycling, running and hiking, in every country and without a
+catalogue.
+
+| Kind | Examples |
+|---|---|
+| **Milestone** | "Your 100th kilometre on foot", the first pass, the 50th activity |
+| **Personal record** | Longest activity, highest point, fastest kilometre so far |
+| **Best of this activity** | Longest stretch without a stop, fastest kilometre, longest climb, best descent |
+
+- One highlight is the main one and is celebrated in a big way. Order: milestone, record, best of this activity.
+- Visited places keep their own moments next to it.
+- Nothing is invented. A "best of this activity" exists almost always, so hardly any video is without a highlight.
+
 ## Flashlight
 
 - Hold a finger on a dark part of the world and move the beam. For a few seconds roads and outlines of places appear.
@@ -53,7 +69,9 @@ Decided by the user, 2026-12-25:
 
 - **Mobile only.** iOS first, Android later. The web app is removed.
 - **Free for everyone.** Videos, world and discovering cost nothing.
-- **Collectibles, passes and Flowlines stay.** What the player has visited can be looked up.
+- **Collectibles and passes stay.** What the player has visited can be looked up.
+- **Personal highlights** from the activity itself are the high points of every animation: longest stretch without a stop,
+  fastest kilometre, longest climb or best descent, and milestones such as the 100th kilometre on foot.
 - **A flashlight** that shows dark places for a short time, so the player can see whether a visit is worth it.
 - **After the flashlight goes out, detected places keep glimmering as outlines**; the rest turns dark again.
 
@@ -61,6 +79,13 @@ Decided by the user, 2026-12-25:
 
 Part of the concept the user asked to write down. Numbers are starting values, to be tuned by trying them out.
 
+- **Flowlines go completely**, including map, catalogue and import. Personal highlights take over the gate, so there is only one
+  kind of high point to explain and to build. Until those exist, Flowlines stay in the video.
+- **Good running routes** are left open. They could later come from where many players like to run; that needs enough players and
+  an answer for privacy.
+- **Milestones count per activity type and are celebrated once.** If older activities are imported later, a milestone that was
+  already shown does not move.
+- **A highlight in the hidden area** around start and finish gets no gate. It is named in the final picture instead.
 - **Charging by distance only, not by XP**, so no second points system remains: one charge per 40 km by bike or 10 km on
   foot, at most three stored. New players start with one.
 - **One use** lasts about 10 seconds. If the beam finds nothing, the charge is not used up.
@@ -78,7 +103,7 @@ The server no longer renders anything. It has five jobs:
 
 1. Account: sign-in, export, deletion.
 2. Import: file upload, Strava, later Garmin and others.
-3. Processing: from a file to track, collected places and Flowlines. It stays on the server, because the catalogue is there,
+3. Processing: from a file to track, collected places and personal highlights. It stays on the server, because the catalogue is there,
    it is written once for iOS and Android, and it runs while the app is closed.
 4. Storage: activities, styles, visited and detected places, charges, purchased styles.
 5. Notifications: "Your activity is ready".
@@ -89,6 +114,10 @@ The device draws the light ride, the world and the exported video.
   Needed: receiving notices from the provider, a job that imports, device tokens and push.
 - **Undiscovered places never reach the app as a list.** The server answers a use of the flashlight with the places in the beam,
   without names. Otherwise the app would hold all secrets. Today `GET /api/world` returns the full catalogue.
+- **The data for personal highlights is there:** track points carry time and position, and height when the source has it. Without height
+  there is no climb or descent. Milestones and records need the player's earlier activities, so the server finds them.
+- **In the app they fit the existing scene:** a light ride moment already has a place, a length and a name, and a Flowline is one of
+  its kinds.
 - **Charges are counted on the server**, so that they are the same on every device.
 
 ## What goes
@@ -97,8 +126,9 @@ Hide first, delete only after the new flow has been tested with real players and
 
 | Goes | Stays |
 |---|---|
-| Skill Atlas, XP, levels, quests, badges | Activities, collection events, Flowline runs |
-| Route planning, Explorations, the routing service | Import and maintenance of the place catalogue and Flowlines |
+| Skill Atlas, XP, levels, quests, badges | Activities, collection events |
+| Route planning, Explorations, the routing service | Import and maintenance of the place catalogue |
+| Flowlines (proposal, see above) | Personal highlights |
 | GoPro video, HUD rendering, FFmpeg | The light ride and its export on the device |
 | Web app | Landing page, legal pages, account deletion on the web, sign-in and app links |
 | Explore map with the full catalogue | The World with flashlight and collection |
@@ -111,23 +141,25 @@ until then the map gives away what the flashlight is meant to reveal.
 
 ## Implementation plan
 
-Steps 3 to 7 each become their own feature with their own plan.
+Steps 3 to 8 each become their own feature with their own plan.
 
 1. [ ] Light ride: finish `light-ride-replay`, including the measurement on a real iPhone.
 2. [ ] World: finish `lit-world`.
-3. [ ] Collection: visited places as shapes in the world and as an overview.
-4. [ ] Flashlight: detected places, charges, beam, glimmer.
-5. [ ] New structure of the app with World, Activities and Collection; old areas hidden.
-6. [ ] Automatic import and push. Apply for access to Garmin's interface early, because it needs approval.
-7. [ ] Earned and purchased styles.
-8. [ ] Test with real players, also with some who do not ride.
-9. [ ] Delete area by area: web app, GoPro rendering, route planning, quests, Skill Atlas and XP.
-10. [ ] Android.
+3. [ ] Personal highlights: find them on the server, stage them in the light ride.
+4. [ ] Collection: visited places as shapes in the world and as an overview.
+5. [ ] Flashlight: detected places, charges, beam, glimmer.
+6. [ ] New structure of the app with World, Activities and Collection; old areas hidden.
+7. [ ] Automatic import and push. Apply for access to Garmin's interface early, because it needs approval.
+8. [ ] Earned and purchased styles.
+9. [ ] Test with real players, also with some who do not ride.
+10. [ ] Delete area by area: web app, GoPro rendering, route planning, quests, Skill Atlas and XP.
+11. [ ] Android.
 
 ## Acceptance criteria
 
 - A new player understands without explanation: ride, light up, discover.
 - From an arriving activity to the lit world there is no detour.
+- Every activity with a usable track has a highlight, also a short walk without any place.
 - All visited passes can be found in at most two taps.
 - The flashlight shows enough to decide on a visit, but no name.
 - A detected place is still there after a restart and on another device.
@@ -139,12 +171,15 @@ Steps 3 to 7 each become their own feature with their own plan.
 - **Nothing new on the usual round.** Repainting, getting brighter and the flashlight are the answer; whether that is enough only the
   test shows.
 - **A world of many activities.** It has to stay beautiful with hundreds of real ones, not only with three.
+- **Wrong highlights.** GPS jumps make false fastest kilometres. Such stretches have to be recognised and left out.
 - **Empty regions.** The flashlight is only as good as the catalogue in the place where the player lives.
 - **Income.** Whether enough people pay for styles is open.
 - **Home address.** The world shows every activity completely. Before it can be shared, home has to be hidden.
 
 ## Validation
 
+- Unit tests for highlights: GPS jumps, stops, missing height, very short activities, a milestone across several activities and
+  after a later import, a highlight in the hidden area.
 - Unit tests for charges (activity types, limit, use without a find) and for the three states of a place.
 - A test that the server never returns the name or position of an undiscovered place.
 - The flow in the simulator and on a real iPhone, with an empty account and with hundreds of activities.
