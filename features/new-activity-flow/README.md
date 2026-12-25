@@ -381,6 +381,8 @@ struct LightRideChrome: Equatable {
 
 ### Stage 2: arriving by itself (outline)
 
+Replaced by [garmin-import](../garmin-import/README.md). Kept for the reasoning.
+
 1. [ ] Server: receive Strava's reports of new activities. Answer at once, store the report, import afterwards with retries. The
    athlete id finds the player; several players with the same athlete each get the activity. Check every report by fetching the
    activity with the player's own token, never trust its content. Read Strava's current documentation before building.
