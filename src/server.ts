@@ -57,6 +57,7 @@ import { AuthService, AuthenticationError, EmailSender, type SessionResult, type
 import { isLocalDevRequest } from "./devSignIn.js";
 import { androidAssetLinks, appleAppSiteAssociation } from "./nativeAssociation.js";
 import { createWikidataDescriptionReader, withPlaceCards } from "./wikidataPlaceCard.js";
+import { isLightStyle } from "./litWorld.js";
 
 interface UploadRequest extends Request {
   job?: Job;
@@ -1038,6 +1039,16 @@ app.get("/api/activities/summary", requirePlayer, async (request: UploadRequest,
   }
 });
 
+// Whole tracks, also around home: only ever the signed-in player's own, never for others or shared caches.
+app.get("/api/world/lit", requirePlayer, async (request: UploadRequest, response, next) => {
+  try {
+    response.set("Cache-Control", "private, no-cache");
+    response.json({ activities: await activityRepository.listLitActivities(request.user!.playerId) });
+  } catch (error) {
+    next(error);
+  }
+});
+
 const themedStyleLoader = createThemedStyleLoader();
 
 app.get("/api/world/basemap", requirePlayer, (request: UploadRequest, response) => {
@@ -1292,6 +1303,23 @@ app.get("/api/activities/:id", requirePlayer, async (request: UploadRequest, res
       return;
     }
     response.json(attachVideoUrls(await withPlaceCards(activity, readWikidataDescriptions)));
+  } catch (error) {
+    next(error);
+  }
+});
+
+app.post("/api/activities/:id/light-style", requirePlayer, requireCsrf, async (request: UploadRequest, response, next) => {
+  try {
+    const style: unknown = request.body?.lightStyle;
+    if (!isLightStyle(style)) {
+      response.status(400).json({ error: "Unknown light style." });
+      return;
+    }
+    if (!await activityRepository.setLightStyle(request.user!.playerId, String(request.params.id), style)) {
+      response.status(404).json({ error: "Activity not found." });
+      return;
+    }
+    response.json({ lightStyle: style });
   } catch (error) {
     next(error);
   }

@@ -350,6 +350,8 @@ export interface ActivityHistoryItem {
   revisitCount: number;
   flowlineCount: number;
   hasVideo: boolean;
+  /** The light this activity has in the light ride and in the lit world. */
+  lightStyle: import("./litWorld.js").LightStyle;
 }
 
 export interface PersistedActivity extends ActivityHistoryItem {

@@ -1,6 +1,7 @@
 import type { PoolClient } from "pg";
 import { createActivityFingerprint } from "../activityFingerprint.js";
-import type { ReplaySnapshot } from "../domain.js";
+import type { ReplaySnapshot, TrackPoint } from "../domain.js";
+import { litLines } from "../litWorld.js";
 
 export interface Migration {
   id: string;
@@ -1013,6 +1014,18 @@ export const migrations: Migration[] = [{
             OR (status = 'completed' AND completed_at IS NOT NULL));
     `);
   }
+}, {
+  id: "044_activity_light_style",
+  async up(client) {
+    // What is there already glows in gold. `light_style_chosen_at` says which style the player picked last.
+    await client.query(`
+      ALTER TABLE activities
+        ADD COLUMN light_style TEXT NOT NULL DEFAULT 'sodium' CHECK (light_style IN ('sodium', 'neon', 'aurora', 'ember')),
+        ADD COLUMN light_style_chosen_at TIMESTAMPTZ,
+        ADD COLUMN lit_lines TEXT[];
+    `);
+    await backfillLitLines(client);
+  }
 }];
 
 /** Derives fingerprints for already accepted activities from their persisted replay snapshots. */
@@ -1036,6 +1049,25 @@ export const backfillActivityFingerprints = async (client: PoolClient): Promise<
         `UPDATE activities SET fingerprint_version = $2, fingerprint_started_at = $3, fingerprint = $4 WHERE id = $1`,
         [row.id, fingerprint.version, new Date(fingerprint.startedAtMs), JSON.stringify(fingerprint)]
       );
+    }
+  }
+};
+
+/** Simplifies the tracks of already accepted activities for the lit world. Snapshots are large, so few at a time. */
+const backfillLitLines = async (client: PoolClient): Promise<void> => {
+  let lastId = "";
+  for (;;) {
+    const batch = await client.query<{ id: string; route: TrackPoint[] | null }>(
+      `SELECT id, replay_snapshot->'activity'->'route' AS route FROM activities
+       WHERE lit_lines IS NULL AND replay_snapshot IS NOT NULL AND id > $1
+       ORDER BY id LIMIT 20`,
+      [lastId]
+    );
+    if (batch.rowCount === 0) return;
+    for (const row of batch.rows) {
+      lastId = row.id;
+      if (!Array.isArray(row.route)) continue;
+      await client.query("UPDATE activities SET lit_lines = $2 WHERE id = $1", [row.id, litLines(row.route)]);
     }
   }
 };

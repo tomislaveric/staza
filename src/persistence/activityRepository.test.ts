@@ -78,6 +78,39 @@ describePersistence("ActivityRepository", () => {
     await pool?.end();
   });
 
+  it("keeps a light style per activity and starts new ones in the style chosen last", async () => {
+    const [first, second, third, fourth] = ["a", "b", "c", "d"].map((letter) => letter.repeat(48)) as [string, string, string, string];
+    await repository!.persistCompletedActivity(playerId, activity(first), result(first));
+    await repository!.persistCompletedActivity(playerId, activity(second), result(second));
+    expect((await repository!.listActivities(playerId)).map((item) => item.lightStyle)).toEqual(["sodium", "sodium"]);
+
+    expect(await repository!.setLightStyle(playerId, second, "neon")).toBe(true);
+    await repository!.persistCompletedActivity(playerId, activity(third), result(third));
+    expect((await repository!.getActivity(playerId, third))?.lightStyle).toBe("neon");
+    // An old activity can be changed at any time, and that counts as the last choice.
+    await repository!.setLightStyle(playerId, first, "ember");
+    await repository!.persistCompletedActivity(playerId, activity(fourth), result(fourth));
+    expect((await repository!.getActivity(playerId, fourth))?.lightStyle).toBe("ember");
+    expect((await repository!.getActivity(playerId, second))?.lightStyle).toBe("neon");
+  });
+
+  it("lists only the player's own lit activities, oldest first, each place once", async () => {
+    const other = "00000000-0000-4000-8000-000000000098";
+    await pool!.query("INSERT INTO players (id, display_name, created_at) VALUES ($1, 'Other', '2020-01-01')", [other]);
+    const older = "a".repeat(48), newer = "b".repeat(48), foreign = "c".repeat(48);
+    const later = { ...activity(newer), startedAt: Date.parse("2026-02-02T03:04:05.000Z") };
+    await repository!.persistCompletedActivity(playerId, later, result(newer));
+    await repository!.persistCompletedActivity(playerId, activity(older), result(older));
+    await repository!.persistCompletedActivity(other, activity(foreign), result(foreign));
+
+    const lit = await repository!.listLitActivities(playerId);
+    expect(lit.map((item) => item.id)).toEqual([older, newer]);
+    expect(lit.every((item) => item.lines.length === 1)).toBe(true);
+    expect(lit.map((item) => item.places)).toEqual([[], [[55.6761, 12.5683]]]);
+    expect(await repository!.setLightStyle(playerId, foreign, "neon")).toBe(false);
+    expect((await repository!.listLitActivities(other))[0]?.lightStyle).toBe("sodium");
+  });
+
   it("persists snapshots, orders history, and only awards an activity once", async () => {
     const firstId = "a".repeat(48);
     const first = await repository!.persistCompletedActivity(playerId, activity(firstId), result(firstId));

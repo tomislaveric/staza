@@ -33,6 +33,7 @@ import {
 } from "../activityFingerprint.js";
 import { readableFlowlineName } from "../flowlineName.js";
 import { ActivityImportRejectedError } from "../errors.js";
+import { litLines, type LightStyle, type LitActivity } from "../litWorld.js";
 import { getLevelProgress } from "../progression.js";
 import { withXpPercentOfBest } from "../activitySummary.js";
 import { FartlekCompletionRepository } from "./fartlekCompletionRepository.js";
@@ -53,11 +54,12 @@ interface ActivityRow {
   title: string | null;
   revisit_count: string | number;
   flowline_count: string | number;
+  light_style: LightStyle;
 }
 
 /** Columns shared by every activity query; list queries skip the heavy replay snapshot. */
 const activityColumns = (includeSnapshot: boolean): string => `
-  activities.id, activity_type, started_at, distance_meters, duration_seconds, xp_earned, collected_count, has_video,
+  activities.id, activity_type, started_at, distance_meters, duration_seconds, xp_earned, collected_count, has_video, light_style,
   ${includeSnapshot ? "replay_snapshot" : "NULL::jsonb AS replay_snapshot"},
   replay_snapshot->'activity'->>'title' AS title,
   (SELECT COUNT(*) FROM activity_events e WHERE e.activity_id = activities.id AND e.repeat) AS revisit_count,
@@ -107,7 +109,8 @@ const mapActivity = (row: ActivityRow): ActivityHistoryItem => ({
   ...(row.duration_seconds === null ? {} : { durationSeconds: row.duration_seconds }),
   xpEarned: row.xp_earned,
   collectedCount: row.collected_count,
-  hasVideo: row.has_video
+  hasVideo: row.has_video,
+  lightStyle: row.light_style
 });
 
 const createReplaySnapshot = (
@@ -291,8 +294,12 @@ export class ActivityRepository {
       const inserted = await client.query<ActivityRow>(
         `INSERT INTO activities (
           id, player_id, source_type, activity_type, started_at, distance_meters, duration_seconds, xp_earned, collected_count,
-          replay_snapshot, source_external_id, fingerprint_version, fingerprint_started_at, fingerprint, elevation_gain_m
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+          replay_snapshot, source_external_id, fingerprint_version, fingerprint_started_at, fingerprint, elevation_gain_m,
+          lit_lines, light_style
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16,
+          -- A new activity starts in the style the player chose last.
+          COALESCE((SELECT light_style FROM activities WHERE player_id = $2 AND light_style_chosen_at IS NOT NULL
+                    ORDER BY light_style_chosen_at DESC LIMIT 1), 'sodium'))
         ON CONFLICT DO NOTHING
         RETURNING id`,
         [
@@ -310,7 +317,8 @@ export class ActivityRepository {
           fingerprint?.version ?? null,
           fingerprint ? new Date(fingerprint.startedAtMs) : null,
           fingerprint ? JSON.stringify(fingerprint) : null,
-          activity.elevationGainM ?? null
+          activity.elevationGainM ?? null,
+          litLines(activity.route)
         ]
       );
       if (inserted.rowCount === 0) throw new Error("Activity identity conflict.");
@@ -648,6 +656,46 @@ export class ActivityRepository {
       [playerId]
     );
     return result.rows.map((row) => row.source_id);
+  }
+
+  /** Everything the player has lit, oldest first, so the newest is drawn last and decides the colour. */
+  async listLitActivities(playerId: string): Promise<LitActivity[]> {
+    const [activities, places] = await Promise.all([
+      this.pool.query<{ id: string; started_at: Date; light_style: LightStyle; lit_lines: string[] }>(
+        `SELECT id, started_at, light_style, lit_lines FROM activities
+         WHERE player_id = $1 AND cardinality(lit_lines) > 0 ORDER BY started_at, id`,
+        [playerId]
+      ),
+      this.pool.query<{ activity_id: string; latitude: number; longitude: number }>(
+        `SELECT DISTINCT ON (e.source_id) e.activity_id, e.latitude, e.longitude
+         FROM activity_events e JOIN activities a ON a.id = e.activity_id
+         WHERE a.player_id = $1 AND e.event_type = 'collectible_collected'
+         ORDER BY e.source_id, a.started_at DESC, a.id DESC`,
+        [playerId]
+      )
+    ]);
+    const placesByActivity = new Map<string, [number, number][]>();
+    for (const row of places.rows) {
+      const own = placesByActivity.get(row.activity_id) ?? [];
+      own.push([row.latitude, row.longitude]);
+      placesByActivity.set(row.activity_id, own);
+    }
+    return activities.rows.map((row) => ({
+      id: row.id,
+      startedAt: row.started_at.toISOString(),
+      lightStyle: row.light_style,
+      lines: row.lit_lines,
+      places: placesByActivity.get(row.id) ?? []
+    }));
+  }
+
+  /** False when the player has no such activity. */
+  async setLightStyle(playerId: string, id: string, style: LightStyle): Promise<boolean> {
+    const result = await this.pool.query(
+      "UPDATE activities SET light_style = $3, light_style_chosen_at = clock_timestamp() WHERE id = $1 AND player_id = $2",
+      [id, playerId, style]
+    );
+    return result.rowCount === 1;
   }
 
   async markActivityHasVideo(playerId: string, id: string): Promise<void> {
