@@ -24,7 +24,7 @@ export interface IncomingDependencies {
 const BATCH_SIZE = 10;
 
 /** Not the message: it can repeat parts of the file. */
-const logFailure = (what: string, error: unknown): void => {
+export const logFailure = (what: string, error: unknown): void => {
   const { code, name } = (error ?? {}) as { code?: string; name?: string };
   console.error(`${what} failed: ${code ?? name}`);
 };

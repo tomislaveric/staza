@@ -1,5 +1,5 @@
 import { generateKeyPairSync } from "node:crypto";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -57,5 +57,60 @@ describe("APNs configuration", () => {
 
   it("refuses to start with something that is not a private key", async () => {
     await expect(load("KEY123", "TEAM456", encoded("not a key"))).rejects.toThrow("APNS_PRIVATE_KEY_BASE64");
+  });
+});
+
+describe("Garmin configuration", () => {
+  /** As above: blank values keep a local .env out, and only the part under test is handed out. */
+  const load = async (key: string, email: string, seconds = "", nodeEnv = "development") => {
+    vi.stubEnv("NODE_ENV", nodeEnv);
+    vi.stubEnv("GARMIN_PERSONAL_API_KEY", key);
+    vi.stubEnv("GARMIN_PERSONAL_PLAYER_EMAIL", email);
+    vi.stubEnv("GARMIN_PERSONAL_POLL_SECONDS", seconds);
+    if (nodeEnv === "production") {
+      const required = {
+        WEBAUTHN_RP_ID: "staza.test", WEBAUTHN_RP_NAME: "Staza", WEBAUTHN_ORIGIN: "https://staza.test",
+        SMTP_HOST: "smtp.staza.test", SMTP_USER: "user", SMTP_PASSWORD: "password", SMTP_PASSWORD_BASE64: "", MAIL_FROM: "a@staza.test"
+      };
+      for (const [name, value] of Object.entries(required)) vi.stubEnv(name, value);
+    }
+    return (await import("./config.js")).config.garminPersonal;
+  };
+  let warn: ReturnType<typeof vi.spyOn>;
+  beforeEach(() => { warn = vi.spyOn(console, "warn").mockImplementation(() => {}); });
+  afterEach(() => { warn.mockRestore(); });
+  const garminWarnings = (): string[] => warn.mock.calls.map(([line]) => String(line)).filter((line) => /garmin/i.test(line));
+
+  it("reads the settings, with 300 seconds by default", async () => {
+    expect(await load("key-1", " Rider@Example.test ")).toEqual({ apiKey: "key-1", playerEmail: "rider@example.test", pollSeconds: 300 });
+    vi.resetModules();
+    expect((await load("key-1", "rider@example.test", "60"))?.pollSeconds).toBe(60);
+    expect(garminWarnings()).toEqual([]);
+  });
+
+  it("refuses to ask more often than every minute", async () => {
+    await expect(load("key-1", "rider@example.test", "59")).rejects.toThrow("GARMIN_PERSONAL_POLL_SECONDS");
+  });
+
+  it("is off without any value, without a warning about it", async () => {
+    expect(await load("", "")).toBeUndefined();
+    expect(garminWarnings()).toEqual([]);
+  });
+
+  it("is off with a warning when a value is missing", async () => {
+    expect(await load("key-1", "")).toBeUndefined();
+    expect(garminWarnings()).toEqual([expect.stringContaining("GARMIN_PERSONAL_PLAYER_EMAIL")]);
+    expect(garminWarnings().join()).not.toContain("key-1");
+  });
+
+  it("is ignored in production, with a warning that does not repeat the values", async () => {
+    expect(await load("key-1", "rider@example.test", "5", "production")).toBeUndefined();
+    expect(garminWarnings()).toHaveLength(1);
+    expect(garminWarnings()[0]).not.toMatch(/key-1|rider@/);
+  });
+
+  it("says nothing in production when it is not set", async () => {
+    expect(await load("", "", "", "production")).toBeUndefined();
+    expect(garminWarnings()).toEqual([]);
   });
 });

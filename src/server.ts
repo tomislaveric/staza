@@ -15,15 +15,21 @@ import { config } from "./config.js";
 import { isLocalDevRequest } from "./devSignIn.js";
 import type { ActivityImportResult, ActivityType } from "./domain.js";
 import { ActivityImportRejectedError, UserInputError } from "./errors.js";
+import { GarminPersonalClient } from "./garmin/personalClient.js";
+import { pollGarmin, ProblemLog, startGarminLoop } from "./garmin/personalPoller.js";
+import { processIncoming } from "./incomingActivities.js";
 import { isLightStyle } from "./litWorld.js";
 import { androidAssetLinks, appleAppSiteAssociation } from "./nativeAssociation.js";
 import { ActivityRepository } from "./persistence/activityRepository.js";
 import { CollectibleRepository } from "./persistence/collectibleRepository.js";
 import { createDatabasePool } from "./persistence/database.js";
+import { IncomingActivityRepository } from "./persistence/incomingActivityRepository.js";
 import { migrate } from "./persistence/migrate.js";
 import { PushDeviceRepository } from "./persistence/pushDeviceRepository.js";
 import { resetPlayerData } from "./persistence/resetPlayerData.js";
 import { StravaConnectionRepository } from "./persistence/stravaConnectionRepository.js";
+import { Announcer } from "./push/announcer.js";
+import { ApnsClient } from "./push/apns.js";
 import { parseDeviceRegistration } from "./push/deviceRegistration.js";
 import { StravaClient } from "./strava/client.js";
 import { StravaError } from "./strava/errors.js";
@@ -462,3 +468,19 @@ app.use((error: Error, _request: Request, response: Response, _next: NextFunctio
 app.listen(config.port, () => {
   console.log(`Staza listening on port ${config.port}`);
 });
+
+if (config.garminPersonal) {
+  const { apiKey, playerEmail, pollSeconds } = config.garminPersonal;
+  const client = new GarminPersonalClient(apiKey);
+  const inbox = new IncomingActivityRepository(databasePool);
+  const announcer = config.apns ? new Announcer(pushDeviceRepository, new ApnsClient(config.apns)) : undefined;
+  const problems = new ProblemLog();
+  startGarminLoop(
+    () => pollGarmin({
+      client, inbox, problems, intervalMs: pollSeconds * 1_000, findPlayerId: () => authService.findPlayerId(playerEmail)
+    }),
+    () => processIncoming({
+      inbox, processActivity, announcer, activities: activityRepository, fetchFile: ({ externalId }) => client.download(externalId)
+    })
+  );
+}

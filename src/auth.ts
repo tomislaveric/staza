@@ -218,6 +218,16 @@ export class AuthService {
     return { user: sessionUser, credentials: session };
   }
 
+  /** The player of an account, for work that nobody is signed in for. */
+  async findPlayerId(email: string): Promise<string | undefined> {
+    const result = await this.pool.query<{ id: string }>(
+      `SELECT players.id FROM players INNER JOIN users ON users.id = players.user_id
+       WHERE users.email = $1 AND users.deleted_at IS NULL`,
+      [email]
+    );
+    return result.rows[0]?.id;
+  }
+
   /** The local accounts for dev sign-in, most activities first. */
   async devAccounts(): Promise<Array<{ email: string; activityCount: number }>> {
     const result = await this.pool.query<{ email: string; activity_count: string }>(

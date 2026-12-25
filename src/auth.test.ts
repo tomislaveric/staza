@@ -31,6 +31,16 @@ describeAuth("AuthService", () => {
     expect(await auth!.devAccounts()).toEqual([{ email: "dev@example.test", activityCount: 0 }]);
   });
 
+  it("finds the player of an account by its email", async () => {
+    await pool!.query("INSERT INTO users (id, email, email_verified_at) VALUES ($1, 'rider@example.test', now())", [randomUUID()]);
+    expect(await auth!.findPlayerId("rider@example.test")).toBeUndefined();
+    const { user } = await auth!.devLogin("rider@example.test");
+    expect(await auth!.findPlayerId("rider@example.test")).toBe(user.playerId);
+    expect(await auth!.findPlayerId("nobody@example.test")).toBeUndefined();
+    await pool!.query("UPDATE users SET deleted_at = now()");
+    expect(await auth!.findPlayerId("rider@example.test")).toBeUndefined();
+  });
+
   it("creates a Player before issuing an email-login session for a legacy account", async () => {
     const userId = randomUUID();
     const email = "legacy@example.test";

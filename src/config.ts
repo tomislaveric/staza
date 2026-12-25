@@ -141,6 +141,26 @@ const apnsEnv = (): ApnsConfig | undefined => {
   return { keyId, teamId, privateKey };
 };
 
+/** The own Garmin account of one player, for development only. */
+export interface GarminPersonalConfig { apiKey: string; playerEmail: string; pollSeconds: number }
+
+const garminPersonalEnv = (): GarminPersonalConfig | undefined => {
+  const apiKey = process.env.GARMIN_PERSONAL_API_KEY?.trim() || undefined;
+  const playerEmail = process.env.GARMIN_PERSONAL_PLAYER_EMAIL?.trim().toLowerCase() || undefined;
+  if (!apiKey && !playerEmail) return undefined;
+  if (process.env.NODE_ENV === "production") {
+    console.warn("The GARMIN_PERSONAL_* settings are ignored: a personal key is not allowed in production.");
+    return undefined;
+  }
+  if (!apiKey || !playerEmail) {
+    console.warn("The own Garmin account is not fetched: GARMIN_PERSONAL_API_KEY and GARMIN_PERSONAL_PLAYER_EMAIL are both required.");
+    return undefined;
+  }
+  const pollSeconds = process.env.GARMIN_PERSONAL_POLL_SECONDS?.trim() ? integerEnv("GARMIN_PERSONAL_POLL_SECONDS", 300) : 300;
+  if (pollSeconds < 60) throw new Error("GARMIN_PERSONAL_POLL_SECONDS must be at least 60.");
+  return { apiKey, playerEmail, pollSeconds };
+};
+
 const listEnv = (name: string): string[] =>
   (process.env[name]?.trim() || "").split(",").map((value) => value.trim()).filter((value) => value !== "");
 
@@ -178,7 +198,8 @@ export const config = {
   smtpPassword: smtpPasswordEnv(),
   mailFrom: process.env.MAIL_FROM?.trim() || undefined,
   strava: stravaEnv(),
-  apns: apnsEnv()
+  apns: apnsEnv(),
+  garminPersonal: garminPersonalEnv()
 };
 
 if (config.nodeEnv === "production") {
