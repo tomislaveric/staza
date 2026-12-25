@@ -1,9 +1,6 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "" : {
-
-    },
     "action.addActivity" : {
       "localizations" : {
         "de" : {
