@@ -351,7 +351,6 @@ app.get("/api/activities/:id", requireUser, async (request: AppRequest, response
   }
 });
 
-// Before the routes with an :id, so that "noticed" is never taken for one.
 app.post("/api/activities/noticed", requireUser, async (request: AppRequest, response, next) => {
   try {
     const ids: unknown = request.body?.ids;
