@@ -18,6 +18,11 @@ const seed = async (email: string): Promise<{ userId: string; playerId: string }
      VALUES ($1, $2, 'fit', 'cycling', now(), 0, '{}', '{}')`,
     [`activity-${playerId}`, playerId]
   );
+  await pool!.query(
+    `INSERT INTO incoming_activities (player_id, source_type, external_id, status, activity_id)
+     VALUES ($1, 'garmin', '1001', 'imported', $2), ($1, 'garmin', '1002', 'skipped', NULL)`,
+    [playerId, `activity-${playerId}`]
+  );
   return { userId, playerId };
 };
 
@@ -28,7 +33,7 @@ describeReset("resetPlayerData", () => {
   });
   afterAll(async () => { await pool?.end(); });
 
-  it("deletes the player's activities but keeps the login and other players", async () => {
+  it("deletes the player's activities and inbox but keeps the login and other players", async () => {
     const mine = await seed("mine@example.test");
     const other = await seed("other@example.test");
 
@@ -37,6 +42,7 @@ describeReset("resetPlayerData", () => {
     expect(result.activities).toBe(1);
     expect((await pool!.query("SELECT 1 FROM activities WHERE player_id = $1", [mine.playerId])).rowCount).toBe(0);
     expect((await pool!.query("SELECT 1 FROM activities WHERE player_id = $1", [other.playerId])).rowCount).toBe(1);
+    expect((await pool!.query("SELECT DISTINCT player_id FROM incoming_activities")).rows).toEqual([{ player_id: other.playerId }]);
     expect((await pool!.query("SELECT 1 FROM users WHERE id = $1", [mine.userId])).rowCount).toBe(1);
   });
 });

@@ -68,8 +68,8 @@ const markRepeats = (result: ActivityResult, visited: ReadonlySet<string>): Acti
 });
 
 export class ActivityRepository {
-  /** `skipStravaJourneyCutoff` is for dev stages only: Strava imports may predate the account. */
-  constructor(private readonly pool: Pool, private readonly skipStravaJourneyCutoff = false) {}
+  /** `skipJourneyCutoff` is for dev stages only: activities from Strava and Garmin may predate the account. */
+  constructor(private readonly pool: Pool, private readonly skipJourneyCutoff = false) {}
 
   async persistCompletedActivity(
     playerId: string,
@@ -116,8 +116,9 @@ export class ActivityRepository {
       // Allow Strava imports among the first three accepted activities to seed the journey.
       const journeyStartedAt = player.rows[0].created_at;
       const isStravaOnboardingImport = activity.source === "strava"
-        && (this.skipStravaJourneyCutoff || activityCount.rows[0].activity_count < STRAVA_ONBOARDING_IMPORT_LIMIT);
-      if (activity.startedAt < journeyStartedAt.getTime() && !isStravaOnboardingImport) {
+        && activityCount.rows[0].activity_count < STRAVA_ONBOARDING_IMPORT_LIMIT;
+      const skipsCutoff = isStravaOnboardingImport || (this.skipJourneyCutoff && activity.source !== "fit");
+      if (activity.startedAt < journeyStartedAt.getTime() && !skipsCutoff) {
         throw new ActivityImportRejectedError(
           "before_journey_start",
           "This activity happened before your Staza account was created.",
