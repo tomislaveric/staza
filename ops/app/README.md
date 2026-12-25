@@ -19,21 +19,9 @@ Create the real environment files separately at `/opt/staza/dev/.env` and
 `/opt/staza/prod/.env`. Updating the Compose file must not overwrite either
 server-side `.env`.
 
-Before starting either project, the shared external Docker networks
-`staza-proxy` and `staza-routing` must exist. Create the routing network once
-on the VPS with `docker network create staza-routing` (skip this if it already
-exists). The app joins both networks; PostgreSQL stays only on its
-environment's private internal network and publishes no host port. The
-standalone routing project also joins `staza-routing` with its API, while
-Valhalla remains on that project's private network.
-
-The app's `ROUTING_SERVICE_URL` is set to `http://routing-api:3000` in the
-DEV/PROD environment examples and Compose defaults. This is the routing
-container's port on `staza-routing`; the routing API's host-only diagnostic
-port defaults to `127.0.0.1:3001`. Do not use `localhost` or the host port from
-inside an app container. Start the standalone routing project separately and
-before relying on route planning; these Compose projects do not have a
-cross-project `depends_on`.
+Before starting either project, the shared external Docker network `staza-proxy`
+must exist. The app joins it; PostgreSQL stays only on its environment's private
+internal network and publishes no host port.
 
 ## Caddy and service names
 
@@ -83,10 +71,9 @@ first four are all set:
 | `STRAVA_TOKEN_ENCRYPTION_KEY` | Base64 32-byte key that encrypts Strava tokens at rest. Generate with `openssl rand -base64 32`; use a different key per environment and keep it stable, because changing it requires users to reconnect. |
 | `STRAVA_RECENT_ACTIVITY_LIMIT` | Optional number of recent GPS activities shown (default `3`, maximum `30`). |
 
-Compose sets `NODE_ENV=production`, `PORT=3000`, `DATA_DIR=/data/jobs`, and
-`MEDIA_DIR=/data/media`. The app container uses an environment-specific named
-volume for `/data`; PostgreSQL uses a different named volume for its data
-directory. Never reuse database credentials or `DATABASE_URL` between DEV and
+Compose sets `NODE_ENV` (`dev` or `production`) and `PORT=3000`. The app
+container uses an environment-specific named volume for `/data`, which only holds
+the Wikidata cache; PostgreSQL uses a different named volume for its data directory. Never reuse database credentials or `DATABASE_URL` between DEV and
 PROD.
 
 The VPS must already be authenticated to GHCR if the package is private. The
@@ -173,27 +160,6 @@ wait, and retry, so a long-running job can be followed live.
 The workflow reads the uploaded snapshot and writes eligible OSM/Wikidata
 collectibles to the selected database.
 
-## Manual Fartlek import
-
-`.github/workflows/data-import.yml` imports the prepared snapshot. Upload
-`osm-germany-fartleks.ndjson` to
-`/opt/staza/data/osm-germany-fartleks.ndjson` on the VPS before dispatching
-the workflow. For example:
-
-```sh
-scp fixtures/osm-germany-fartleks.ndjson \
-  user@your-vps:/opt/staza/data/osm-germany-fartleks.ndjson
-```
-
-The selected Compose file mounts `/opt/staza/data` read-only at
-`/import-source` in the app container. The workflow runs
-`npm run import:fartleks -- --snapshot /import-source/osm-germany-fartleks.ndjson`
-in a one-off container using the deployed image; it does not need a PBF or an
-application repository checkout on the VPS. This import writes to the selected
-environment's database, so verify the target before dispatching. The uploaded
-snapshot can be shared by DEV and PROD; the workflow imports it only into the
-selected target.
-
 ## Manual quäldich import
 
 `.github/workflows/import-quaeldich.yml` imports a full GeoJSON snapshot staged
@@ -274,6 +240,21 @@ transaction, and a failed explicit migration stops deployment before app
 recreation. The runtime image does not include `tsx`, so `npm run migrate` is
 not the container command.
 
+## Starting the database over
+
+Databases of the former Staza game cannot be migrated: the deployment stops at the
+migration with a message, and the new app does not start. Reset such a database once. This deletes **every account and activity** in it and cannot be undone; only
+the imported places stay. For DEV, with the new image already pulled:
+
+```sh
+docker compose --env-file /opt/staza/dev/.env \
+  -f /opt/staza/dev/docker-compose.yml run --rm app \
+  node dist/persistence/resetDatabase.js --delete-everything
+```
+
+Without `--delete-everything` the command only says which database it would reset.
+Then run the deployment again. Locally: `npm run reset:database -- --delete-everything`.
+
 ## Manual rollback
 
 Deployment logs record the previous and attempted image tags. If manual
@@ -294,10 +275,10 @@ of application rollback.
 ## Isolation and health
 
 DEV and PROD have separate Compose projects, private app/database networks,
-PostgreSQL containers, credentials, PostgreSQL volumes, and app-data volumes
-for jobs and uploaded/processed media. They share only the external
+PostgreSQL containers, credentials, PostgreSQL volumes, and app-data volumes.
+They share only the external
 `staza-proxy` network and may use the same image with different tags.
 
-PostgreSQL health uses `pg_isready`; app health checks the existing `/` route
-using Node's built-in HTTP client. No new health endpoint is introduced.
+PostgreSQL health uses `pg_isready`; app health checks the `/` route
+using Node's built-in HTTP client.
 Services use `restart: unless-stopped`; no CPU or memory limits are set.
