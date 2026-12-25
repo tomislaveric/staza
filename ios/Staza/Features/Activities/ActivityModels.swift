@@ -8,6 +8,9 @@ struct ActivityHistoryItem: Decodable, Hashable, Identifiable, Sendable {
     let distanceMeters: Double?
     let durationSeconds: Double?
     let collectedCount: Int
+    /// Missing means true: only what the server calls new is new.
+    let isNoticed: Bool?
+    let isOpened: Bool?
 
     var startedDate: Date? {
         let fractional = ISO8601DateFormatter()

@@ -14,6 +14,7 @@ struct ActivityRideView: View {
             switch model?.state ?? .loading {
             case .loaded(let detail):
                 LightRideView(detail: detail, onShowWorld: onShowWorld)
+                    .task { await container.newActivities.opened(activityId) }
             case .failed(let message):
                 ZStack {
                     Color.black.ignoresSafeArea()

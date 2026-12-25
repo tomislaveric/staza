@@ -24,6 +24,7 @@ enum AppTab: Hashable, CaseIterable {
 struct AppShellView: View {
     @State private var selection: AppTab = .world
     @Environment(AppContainer.self) private var container
+    @Environment(\.scenePhase) private var scenePhase
     @State private var isAddingActivity = false
     /// True until the sheet is gone; only then can the overlay appear.
     @State private var isAddSheetUp = false
@@ -57,6 +58,12 @@ struct AppShellView: View {
             if route != nil { isAddingActivity = false }
         }
         .fullScreenCover(item: shown) { ActivityOverlayView(route: $0.route, onShowWorld: showWorld) }
+        .task(id: container.dataRevision) { _ = await container.newActivities.load() }
+        .onChange(of: scenePhase) { _, phase in
+            guard phase == .active else { return }
+            // What arrived while the app was away is missing on every screen, not only on the card.
+            Task { if await container.newActivities.load() { container.playerDataChanged() } }
+        }
     }
 
     private var shown: Binding<Shown?> {

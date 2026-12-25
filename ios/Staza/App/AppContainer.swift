@@ -22,6 +22,7 @@ final class AppContainer {
     /// The ride the lit world should show; nil for the newest.
     var litWorldFocus: String?
     let lightStyles: LightStyleStore
+    let newActivities: NewActivitiesStore
     /// Bumped whenever player data changes (import, light style, reset) so tabs can reload.
     private(set) var dataRevision = 0
 
@@ -37,6 +38,9 @@ final class AppContainer {
         let client = APIClient(baseURL: baseURL, transport: transport, tokenProvider: manager)
         apiClient = client
         lightStyles = LightStyleStore(api: client)
+        let newActivities = NewActivitiesStore(api: client)
+        self.newActivities = newActivities
+        authState.onSignedOut = { newActivities.forget() }
         authService = AuthService(api: client, session: manager, passkeys: passkeys ?? SystemPasskeyAuthorizer())
     }
 
