@@ -292,8 +292,9 @@ export const processIncoming: (dependencies: IncomingDependencies) => Promise<vo
 - [x] Profile, only when the session says `push`: section "Mitteilungen" / "Notifications" with one row: "Einschalten" / "Turn on", "An" / "On", or
   "In den Einstellungen erlauben" / "Allow in Settings". Footer: "Sobald das Video einer neuen Aktivität fertig ist." / "As soon as the video of a new activity is ready."
 - [x] `aps-environment` = `development` in both entitlements; Xcode replaces it when the app is distributed.
-- [x] All iOS tests pass. In the simulator, with `xcrun simctl push` and the id of a real local activity: tap with the app closed, in the background, signed out, and
-  during an upload; app in the foreground. Commit `iOS notifications: a tap opens the video`.
+- [x] All iOS tests pass. In the simulator, with `xcrun simctl push` and the id of a real local activity: tap with the app closed and in the background; app in the
+  foreground. Commit `iOS notifications: a tap opens the video`.
+- [ ] The same tap while signed out and during an upload.
 
 ### Task 5: the user's own Garmin account
 
