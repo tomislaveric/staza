@@ -82,6 +82,7 @@ Single-container POC for turning a FIT ride into collectible game events and an 
   — make local processing jobs lifecycle-safe, isolated, recoverable, and
   retention-aware.
 - [Light ride replay](features/light-ride-replay/README.md) — iOS prototype: a full-screen Metal scene where the real city lights up behind the rider, with selectable light styles.
+- [Light up your world](features/light-up-your-world/README.md) — the new concept: a free, mobile-only app with the lit world, activities, a collection and a flashlight; replaces skill tree, XP, quests, route planning and the web app.
 - [Lit world](features/lit-world/README.md) — iOS: a map of everything the player has ridden, each ride glowing in the light style chosen for it, instead of the Progress tab.
 - [Localize public app UI and routes](features/localize-public-app-ui-and-routes/README.md)
   — localize the app interface in English and German and use locale-aware URLs
