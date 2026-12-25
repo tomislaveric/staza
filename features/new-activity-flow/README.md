@@ -2,8 +2,9 @@
 
 One simple way from a new activity to its video, to sharing it, and to the lit world.
 
-**Status:** flow approved by the user on 2026-12-25. Stage 1 is built for iOS and checked in the
-simulator; sharing on a real iPhone is still open. Stage 2 (automatic import, notifications) is not built. Concept:
+**Status:** flow approved by the user on 2026-12-25. Stage 1 is built for iOS, checked in the
+simulator and, for sharing, on a real iPhone. Stage 2 (automatic import, notifications) is put off by the user: Strava stays for
+testing only, the goal is Garmin. Concept:
 [light-up-your-world](../light-up-your-world/README.md).
 
 ## Goal
@@ -374,7 +375,7 @@ struct LightRideChrome: Equatable {
   VoiceOver; the largest text size on the end picture.
   Done on 2026-12-25, mostly in German, except: VoiceOver spoken aloud, a real Strava account, and a shared file while registering
   (the passkey sheet opens at the same moment).
-- [ ] Sharing on a real iPhone with the user, since the simulator has no Instagram or WhatsApp.
+- [x] Sharing on a real iPhone with the user, since the simulator has no Instagram or WhatsApp.
 - [x] Update `light-up-your-world` (tabs, the loop), the flow in `lit-world`, and add this feature to the list in the root `README.md`.
 - [x] Commit `Docs: the flow for new activities`.
 

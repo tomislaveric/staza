@@ -149,7 +149,8 @@ Steps 3 to 8 each become their own feature with their own plan.
 4. [ ] Collection: visited places as shapes in the world and as an overview.
 5. [ ] Flashlight: detected places, charges, beam, glimmer.
 6. [ ] New structure of the app with My World, Trails, Collection and Profile. All but the Collection exist.
-7. [ ] Automatic import and push, stage 2 of [new-activity-flow](../new-activity-flow/README.md). Apply for access to Garmin's interface early, because it needs approval.
+7. [ ] Automatic import and push, with Garmin instead of Strava (decided by the user, 2026-12-25). Outline: stage 2 of
+   [new-activity-flow](../new-activity-flow/README.md). Apply for access to Garmin's interface early, because it needs approval.
 8. [ ] Earned and purchased styles.
 9. [ ] Test with real players, also with some who do not ride.
 10. [x] Delete area by area: web app, GoPro rendering, route planning, quests, Skill Atlas, XP and Flowlines.
