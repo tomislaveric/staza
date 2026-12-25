@@ -10,6 +10,8 @@ struct TrailFraming: Equatable, Sendable {
 
     /// The picture of a card in Trails: room for the date above and for the other texts below the trail.
     static let card = TrailFraming(aspect: 1.4, box: CGRect(x: 0.09, y: 0.20, width: 0.82, height: 0.43))
+    /// A small square with nothing but the line.
+    static let tile = TrailFraming(aspect: 1, box: CGRect(x: 0.14, y: 0.14, width: 0.72, height: 0.72))
 }
 
 /// The view at the end of a video, for a still picture: the whole trail from above, north up. The line of a card and the

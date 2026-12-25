@@ -50,7 +50,8 @@ struct LitWorldView: View {
         StazaStateView(systemImage: "moon.stars.fill", tint: StazaColor.accent, title: Text("litWorld.empty.title"), message: Text("litWorld.empty.body")) {
             VStack(spacing: StazaSpacing.sm) {
                 Button("litWorld.empty.strava") { onAddActivity(.strava) }
-                    .buttonStyle(.stazaPrimaryWide)
+                    // Not next to the shining button of the card.
+                    .buttonStyle(StazaButtonStyle(kind: .primary, fullWidth: true, glows: container.newActivities.card.isEmpty))
                     .accessibilityIdentifier("litWorldAddFirst")
                 Button("litWorld.empty.file") { onAddActivity(.file) }
                     .buttonStyle(StazaButtonStyle(kind: .secondary, fullWidth: true))
@@ -105,6 +106,8 @@ struct LitWorldView: View {
         Button { onAddActivity(.choice) } label: {
             Image(systemName: "plus")
                 .font(.headline)
+                // The circle does not grow with the text size.
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 .foregroundStyle(StazaColor.textPrimary)
                 .frame(width: 44, height: 44)
                 .background(.black.opacity(0.45), in: Circle())

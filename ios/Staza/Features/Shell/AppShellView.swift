@@ -93,7 +93,7 @@ struct AppShellView: View {
         case .world: LitWorldView(onAddActivity: { adding = $0 })
         case .activities:
             ActivitiesView(onAddActivity: { adding = .choice })
-        case .profile: ProfileView()
+        case .profile: ProfileView(onAddActivity: { adding = .choice })
         }
     }
 }

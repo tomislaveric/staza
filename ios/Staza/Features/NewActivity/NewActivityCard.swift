@@ -4,6 +4,7 @@ import SwiftUI
 struct NewActivityCard: View {
     @Environment(\.locale) private var locale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(AppContainer.self) private var container
     /// Newest first, not empty.
     let activities: [ActivityHistoryItem]
     let onOpen: () -> Void
@@ -20,12 +21,16 @@ struct NewActivityCard: View {
             // The button moves below the text when both no longer fit side by side.
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: StazaSpacing.md) {
+                    line
                     summary.fixedSize()
                     Spacer(minLength: 0)
                     watch
                 }
                 VStack(alignment: .leading, spacing: StazaSpacing.sm) {
-                    summary
+                    HStack(spacing: StazaSpacing.md) {
+                        line
+                        summary
+                    }
                     watch
                 }
             }
@@ -46,6 +51,15 @@ struct NewActivityCard: View {
         .accessibilityElement(children: .combine)
         .accessibilityAction(named: Text("newActivity.dismiss"), onSettle)
         .accessibilityIdentifier("newActivityCard")
+    }
+
+    /// The trail of the newest one, in its style.
+    @ViewBuilder
+    private var line: some View {
+        if let track = activities.first.flatMap({ container.trails.track($0.id) }) {
+            TrailLine(track: track, style: container.lightStyles.style(of: track.id, saved: track.style), framing: .tile, width: 1.8)
+                .frame(width: 52, height: 52)
+        }
     }
 
     private var summary: some View {
