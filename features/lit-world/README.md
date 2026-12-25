@@ -2,8 +2,8 @@
 
 Your own world: every ride lights up the map in the colour the player chose for it (iOS first).
 
-**Status:** vision agreed 2026-12-25. Step 1 (trying out the look) is in progress on branch `lit-world`, which
-starts from `light-ride-replay`.
+**Status:** vision agreed 2026-12-25. The look is tried out (step 1) on branch `lit-world`, which
+starts from `light-ride-replay`; waiting for the user's opinion before the rest is built.
 
 ## Goal
 
@@ -72,8 +72,9 @@ hidden, otherwise there is no way back to older videos.
 
 ## Implementation plan
 
-1. [ ] Try the look: several real rides in different styles as one glowing map to pan and zoom. Show pictures
-   to the user and settle the proposals before anything else is built.
+1. Try the look:
+   1. [x] Several real rides in different styles as one glowing map to pan and zoom, technique (a).
+   2. [ ] The user has seen pictures and settled the proposals.
 2. [ ] Server: style per ride and endpoint for the tracks, with tests.
 3. [ ] World instead of the Progress tab.
 4. [ ] Flow after an upload: video → world.
@@ -90,4 +91,23 @@ hidden, otherwise there is no way back to older videos.
 
 ## Validation
 
-Nothing measured yet. Real rides and pictures of them stay out of the repository.
+Real rides and pictures of them stay out of the repository.
+
+Trial of the look, 2026-12-25 (three real rides, 38 to 137 km, that meet in one city; code in
+`ios/Staza/Features/LitWorld/`, not reachable in the app yet):
+
+- **Technique (a) works.** `LitWorldTiles` answers MapLibre's tile requests inside the app, `LitWorldRenderer` draws
+  each tile with Metal, and MapLibre pans, zooms and loads. Checked with gestures in the iPhone 18 Pro simulator.
+- **Look:** roads, water, town lights and rides as in the video's final view; from zoom 14 houses with lit fronts, in all four
+  styles. The newest ride decides the colour; where two colours meet, each house takes one of them.
+- **Speed on a Mac (M1 Pro):** about 10 ms per tile with three rides, about 50 ms with 300 made-up rides over one city, without
+  loading map data and packing the picture. Not measured on an iPhone, and nothing about frame rate while panning.
+- **Many rides:** 300 rides melted into white; a local exposure now keeps their colours. Made-up rides cross
+  fields at random, so this has to be looked at again with rides that follow roads.
+
+Known gaps of the trial:
+
+- From far away the light reaches further than close in, so a ride stays visible. Where two colours meet, the same quarter can
+  therefore change its colour while zooming.
+- While a new zoom loads, the coarser tile is shown enlarged with a visible edge for a moment.
+- No tests yet.
