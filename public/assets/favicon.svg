@@ -1,5 +1,16 @@
-<svg width="80" height="80" viewBox="0 0 80 80" fill="none" xmlns="http://www.w3.org/2000/svg">
-<path d="M56.6667 16.6667C56.6667 16.6667 23.3333 16.6667 23.3333 30C23.3333 43.3333 56.6667 43.3333 56.6667 56.6667C56.6667 70 23.3333 70 23.3333 70" stroke="#E8B80A" stroke-width="5.33333" stroke-linecap="round"/>
-<path d="M56.6667 23C60.1645 23 63 20.1645 63 16.6667C63 13.1689 60.1645 10.3333 56.6667 10.3333C53.1689 10.3333 50.3333 13.1689 50.3333 16.6667C50.3333 20.1645 53.1689 23 56.6667 23Z" fill="#E8B80A"/>
-<path d="M23.3333 76.3333C26.8311 76.3333 29.6667 73.4978 29.6667 70C29.6667 66.5022 26.8311 63.6667 23.3333 63.6667C19.8355 63.6667 17 66.5022 17 70C17 73.4978 19.8355 76.3333 23.3333 76.3333Z" fill="#E8B80A"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 3.3333 80 80">
+  <defs>
+    <linearGradient id="tube" gradientUnits="userSpaceOnUse" x1="0" y1="16" x2="0" y2="70">
+      <stop offset="0" stop-color="#FFBE4D"/><stop offset="1" stop-color="#E8962A"/></linearGradient>
+    <linearGradient id="core" gradientUnits="userSpaceOnUse" x1="0" y1="16" x2="0" y2="70">
+      <stop offset="0" stop-color="#FFF6E0"/><stop offset="1" stop-color="#FFF6E0" stop-opacity="0.72"/></linearGradient>
+    <radialGradient id="head"><stop offset="0.35" stop-color="#FFF6E0"/><stop offset="0.75" stop-color="#FFBE4D"/><stop offset="1" stop-color="#FFBE4D"/></radialGradient>
+    <radialGradient id="foot"><stop offset="0.1" stop-color="#FFF6E0" stop-opacity="0.85"/><stop offset="0.7" stop-color="#E8962A"/><stop offset="1" stop-color="#E8962A"/></radialGradient>
+    <filter id="wide" filterUnits="userSpaceOnUse" x="-20" y="-20" width="120" height="120"><feGaussianBlur stdDeviation="4.2"/></filter>
+    <filter id="near" filterUnits="userSpaceOnUse" x="-20" y="-20" width="120" height="120"><feGaussianBlur stdDeviation="1.5"/></filter>
+    <filter id="soft" filterUnits="userSpaceOnUse" x="-20" y="-20" width="120" height="120"><feGaussianBlur stdDeviation="0.35"/></filter>
+  </defs>
+  <g filter="url(#wide)" opacity="0.33"><path d="M56.6667 16.6667C56.6667 16.6667 23.3333 16.6667 23.3333 30C23.3333 43.3333 56.6667 43.3333 56.6667 56.6667C56.6667 70 23.3333 70 23.3333 70" fill="none" stroke="#FF9A1F" stroke-width="9" stroke-linecap="round" /><circle cx="56.6667" cy="16.6667" r="11" fill="#FF9A1F" /><circle cx="23.3333" cy="70" r="7" fill="#FF9A1F" /></g>
+  <g filter="url(#near)" opacity="0.44999999999999996"><path d="M56.6667 16.6667C56.6667 16.6667 23.3333 16.6667 23.3333 30C23.3333 43.3333 56.6667 43.3333 56.6667 56.6667C56.6667 70 23.3333 70 23.3333 70" fill="none" stroke="#FF9A1F" stroke-width="6.6" stroke-linecap="round" /><circle cx="56.6667" cy="16.6667" r="7.6" fill="#FFBE4D" /><circle cx="23.3333" cy="70" r="7" fill="#FF9A1F" /></g>
+  <path d="M56.6667 16.6667C56.6667 16.6667 23.3333 16.6667 23.3333 30C23.3333 43.3333 56.6667 43.3333 56.6667 56.6667C56.6667 70 23.3333 70 23.3333 70" fill="none" stroke="url(#tube)" stroke-width="5.3" stroke-linecap="round" /><circle cx="23.3333" cy="70" r="6" fill="url(#foot)" />
+  <g filter="url(#soft)"><path d="M56.6667 16.6667C56.6667 16.6667 23.3333 16.6667 23.3333 30C23.3333 43.3333 56.6667 43.3333 56.6667 56.6667C56.6667 70 23.3333 70 23.3333 70" fill="none" stroke="url(#core)" stroke-width="2.1" stroke-linecap="round" /></g><circle cx="56.6667" cy="16.6667" r="6.6" fill="url(#head)" /></svg>
