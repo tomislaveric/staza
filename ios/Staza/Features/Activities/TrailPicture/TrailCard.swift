@@ -77,7 +77,9 @@ struct TrailCard: View {
                         ], startPoint: .top, endPoint: .bottom)
                     }
                     // Runs out into the card where large text makes it longer than the picture.
-                    .mask(LinearGradient(stops: [.init(color: .black, location: 0.9), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))
+                    .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.1),
+                                                 .init(color: .black, location: 0.9), .init(color: .clear, location: 1)],
+                                         startPoint: .top, endPoint: .bottom))
                     .frame(width: size.width, height: size.height)
                     .offset(y: -size.height * framing.box.minY)
                 }
