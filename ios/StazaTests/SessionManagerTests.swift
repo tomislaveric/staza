@@ -130,4 +130,158 @@ final class SessionManagerTests: XCTestCase {
         XCTAssertNil(store.load())
         XCTAssertEqual(state.status, .signedOut)
     }
+
+    private let expired = StubTransport.Stub(status: 401, body: #"{"error":"Sign in is required."}"#)
+    /// `/api/auth/session` never answers 401, also not for an expired access token.
+    private let notAuthenticated = StubTransport.Stub(status: 200, body: #"{"authenticated":false}"#)
+    private let refused = StubTransport.Stub(status: 401, body: #"{"error":"The refresh credential is invalid or expired."}"#)
+    private let rotated = StubTransport.Stub(status: 200, body: credentialsJSON(access: "access-2", refresh: "refresh-2"))
+
+    private func ping(_ client: APIClient) async -> Result<Ping, Error> {
+        do { return .success(try await client.get("/api/x")) } catch { return .failure(error) }
+    }
+
+    private func assertKeptAfterFailedRefresh(
+        _ failure: StubTransport.Stub, file: StaticString = #filePath, line: UInt = #line, isExpected: (APIError) -> Bool
+    ) async throws {
+        let store = MemoryCredentialStore(makeCredentials())
+        let (transport, client, manager, state) = makeStack(
+            [expired, failure, expired, rotated, .init(status: 200, body: #"{"ok":true}"#)], store: store
+        )
+        try await manager.signIn(credentials: makeCredentials(), user: nil)
+
+        guard case .failure(let error as APIError) = await ping(client) else {
+            return XCTFail("expected an APIError", file: file, line: line)
+        }
+        XCTAssertTrue(isExpected(error), "\(error)", file: file, line: line)
+        XCTAssertEqual(store.load()?.refreshToken, "refresh-1", file: file, line: line)
+        XCTAssertEqual(state.status, .signedIn, file: file, line: line)
+
+        // The next request tries again.
+        let next = await ping(client)
+        XCTAssertEqual(try? next.get(), Ping(ok: true), file: file, line: line)
+        XCTAssertEqual(transport.requests.count, 5, file: file, line: line)
+        XCTAssertEqual(store.load()?.refreshToken, "refresh-2", file: file, line: line)
+    }
+
+    func testRefreshWithoutConnectionKeepsSession() async throws {
+        try await assertKeptAfterFailedRefresh(.failure(.notConnectedToInternet)) { if case .transport = $0 { true } else { false } }
+    }
+
+    func testRefreshTimeoutKeepsSession() async throws {
+        try await assertKeptAfterFailedRefresh(.failure(.timedOut)) { if case .transport = $0 { true } else { false } }
+    }
+
+    func testRefreshServerErrorKeepsSession() async throws {
+        try await assertKeptAfterFailedRefresh(.init(status: 500, body: #"{"error":"down"}"#)) {
+            $0 == .server(status: 500, message: "down", code: nil)
+        }
+    }
+
+    func testUploadWithoutConnectionForRefreshKeepsSession() async throws {
+        let store = MemoryCredentialStore(makeCredentials())
+        let (_, client, manager, state) = makeStack([expired, .failure(.networkConnectionLost)], store: store)
+        try await manager.signIn(credentials: makeCredentials(), user: nil)
+        let url = try makeTempFile(named: "ride.fit", bytes: [1])
+        do {
+            let _: Ping = try await client.upload(
+                "/api/upload", file: MultipartFile(fieldName: "file", fileName: "ride.fit", mimeType: "application/octet-stream", fileURL: url)
+            )
+            XCTFail("expected error")
+        } catch {
+            guard case APIError.transport = error else { return XCTFail("\(error)") }
+        }
+        XCTAssertNotNil(store.load())
+        XCTAssertEqual(state.status, .signedIn)
+    }
+
+    func testExpiredRefreshTokenClearsSessionWithoutAsking() async {
+        let store = MemoryCredentialStore(makeCredentials(refreshExpiresIn: -1))
+        let (transport, client, _, state) = makeStack([expired], store: store)
+        _ = await ping(client)
+        XCTAssertEqual(transport.requests.count, 1)
+        XCTAssertNil(store.load())
+        XCTAssertEqual(state.status, .signedOut)
+    }
+
+    /// The old refresh token is used up, and sending it again would end the session on the server.
+    func testRotatedCredentialsAreUsedEvenIfTheyCannotBeStored() async throws {
+        struct FullStore: CredentialStore {
+            func load() -> NativeCredentials? { makeCredentials() }
+            func save(_ credentials: NativeCredentials) throws { throw CocoaError(.fileWriteUnknown) }
+            func clear() {}
+        }
+        let transport = StubTransport([expired, rotated, .init(status: 200, body: #"{"ok":true}"#)])
+        let manager = SessionManager(store: FullStore(), refreshClient: APIClient(baseURL: baseURL, transport: transport), authState: AuthState())
+        let result = await ping(APIClient(baseURL: baseURL, transport: transport, tokenProvider: manager))
+        XCTAssertEqual(try? result.get(), Ping(ok: true))
+        let token = await manager.accessToken()
+        XCTAssertEqual(token, "access-2")
+    }
+
+    func testBootstrapWithoutConnectionStaysSignedIn() async {
+        let store = MemoryCredentialStore(makeCredentials())
+        let (_, client, manager, state) = makeStack([.failure(.notConnectedToInternet)], store: store)
+        await manager.bootstrap(using: client)
+        XCTAssertEqual(state.status, .signedIn)
+        XCTAssertNotNil(store.load())
+    }
+
+    func testBootstrapRefreshesExpiredAccessToken() async {
+        let store = MemoryCredentialStore(makeCredentials())
+        let (transport, client, manager, state) = makeStack([
+            notAuthenticated, rotated,
+            .init(status: 200, body: #"{"authenticated":true,"user":{"email":"a@b.c","emailVerified":true}}"#)
+        ], store: store)
+        await manager.bootstrap(using: client)
+        XCTAssertEqual(state.status, .signedIn)
+        XCTAssertEqual(state.user?.email, "a@b.c")
+        XCTAssertEqual(store.load()?.refreshToken, "refresh-2")
+        XCTAssertEqual(transport.requests.count, 3)
+    }
+
+    func testBootstrapStaysSignedInWhenConnectionIsLostBeforeRefresh() async {
+        let store = MemoryCredentialStore(makeCredentials())
+        let (_, client, manager, state) = makeStack([notAuthenticated, .failure(.networkConnectionLost)], store: store)
+        await manager.bootstrap(using: client)
+        XCTAssertEqual(state.status, .signedIn)
+        XCTAssertNotNil(store.load())
+    }
+
+    func testBootstrapSignsOutWhenRefreshIsRefused() async {
+        let store = MemoryCredentialStore(makeCredentials())
+        let (transport, client, manager, state) = makeStack([notAuthenticated, refused], store: store)
+        await manager.bootstrap(using: client)
+        XCTAssertEqual(state.status, .signedOut)
+        XCTAssertNil(store.load())
+        XCTAssertEqual(transport.requests.count, 2)
+    }
+
+    func testConcurrentRequestsShareOneFailedRefresh() async throws {
+        final class DeadSpotTransport: HTTPTransport, @unchecked Sendable {
+            private let lock = NSLock()
+            private(set) var refreshCount = 0
+            func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
+                if request.url!.path == "/api/auth/native/refresh" {
+                    lock.withLock { refreshCount += 1 }
+                    try await Task.sleep(for: .milliseconds(200))
+                    throw URLError(.networkConnectionLost)
+                }
+                try await Task.sleep(for: .milliseconds(20))
+                return (Data(), HTTPURLResponse(url: request.url!, statusCode: 401, httpVersion: nil, headerFields: nil)!)
+            }
+        }
+        let transport = DeadSpotTransport()
+        let store = MemoryCredentialStore(makeCredentials())
+        let manager = SessionManager(store: store, refreshClient: APIClient(baseURL: baseURL, transport: transport), authState: AuthState())
+        let client = APIClient(baseURL: baseURL, transport: transport, tokenProvider: manager)
+
+        async let first = ping(client)
+        async let second = ping(client)
+        for result in await [first, second] {
+            guard case .failure(APIError.transport) = result else { XCTFail("\(result)"); continue }
+        }
+        XCTAssertEqual(transport.refreshCount, 1)
+        XCTAssertNotNil(store.load())
+    }
 }

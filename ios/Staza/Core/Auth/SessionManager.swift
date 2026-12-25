@@ -8,7 +8,7 @@ actor SessionManager: TokenProvider {
     private let refreshClient: APIClient
     private let authState: AuthState
     private var credentials: NativeCredentials?
-    private var refreshTask: Task<String?, Never>?
+    private var refreshTask: Task<String?, Error>?
 
     init(store: CredentialStore, refreshClient: APIClient, authState: AuthState) {
         self.store = store
@@ -21,15 +21,14 @@ actor SessionManager: TokenProvider {
 
     func accessToken() async -> String? { credentials?.accessToken }
 
-    func refreshAfterUnauthorized(rejectedToken: String?) async -> String? {
+    func refreshAfterUnauthorized(rejectedToken: String?) async throws -> String? {
         // Another request already rotated the credentials.
         if let current = credentials?.accessToken, current != rejectedToken { return current }
-        if let refreshTask { return await refreshTask.value }
-        let task = Task { await self.performRefresh() }
+        if let refreshTask { return try await refreshTask.value }
+        let task = Task { try await self.performRefresh() }
         refreshTask = task
-        let token = await task.value
-        refreshTask = nil
-        return token
+        defer { refreshTask = nil }
+        return try await task.value
     }
 
     func sessionRejected() async {
@@ -40,12 +39,17 @@ actor SessionManager: TokenProvider {
 
     /// Restores state at launch. Pass the authenticated API client.
     func bootstrap(using client: APIClient) async {
-        guard credentials != nil else {
+        guard let current = credentials else {
             await publish(.signedOut, user: nil)
             return
         }
         do {
-            let session: SessionResponse = try await client.get("/api/auth/session")
+            var session: SessionResponse = try await client.get("/api/auth/session")
+            if !session.authenticated {
+                // This route answers 200 also for an expired access token, so the client did not refresh.
+                guard try await refreshAfterUnauthorized(rejectedToken: current.accessToken) != nil else { return }
+                session = try await client.get("/api/auth/session")
+            }
             if session.authenticated {
                 await publish(.signedIn, user: session.user)
             } else {
@@ -79,7 +83,8 @@ actor SessionManager: TokenProvider {
 
     // MARK: Private
 
-    private func performRefresh() async -> String? {
+    /// Ends the session only when the refresh token has expired or the server refuses it; any other error is thrown.
+    private func performRefresh() async throws -> String? {
         guard let current = credentials, !current.refreshTokenIsExpired else {
             await clearSession()
             return nil
@@ -90,10 +95,11 @@ actor SessionManager: TokenProvider {
                 body: RefreshRequest(refreshToken: current.refreshToken),
                 authenticated: false
             )
-            try store.save(response.credentials)
+            // The old refresh token is used up now, so the new credentials count even if they cannot be stored.
             credentials = response.credentials
+            try? store.save(response.credentials)
             return response.credentials.accessToken
-        } catch {
+        } catch APIError.unauthorized {
             await clearSession()
             return nil
         }

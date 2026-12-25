@@ -80,7 +80,7 @@ final class APIClient: Sendable {
         do {
             return try await attempt(token: token)
         } catch APIError.unauthorized(let message) {
-            guard token != nil, let refreshed = await tokenProvider.refreshAfterUnauthorized(rejectedToken: token) else {
+            guard token != nil, let refreshed = try await tokenProvider.refreshAfterUnauthorized(rejectedToken: token) else {
                 throw APIError.unauthorized(message: message)
             }
             do {
@@ -110,7 +110,7 @@ final class APIClient: Sendable {
         } catch APIError.unauthorized(let message) where authenticated {
             // A 401 without a token being sent means we are signed out; nothing to refresh.
             guard token != nil else { throw APIError.unauthorized(message: message) }
-            guard let refreshed = await tokenProvider.refreshAfterUnauthorized(rejectedToken: token) else {
+            guard let refreshed = try await tokenProvider.refreshAfterUnauthorized(rejectedToken: token) else {
                 throw APIError.unauthorized(message: message)
             }
             let retry = try makeRequest(method: method, path: path, query: query, body: body, token: refreshed)

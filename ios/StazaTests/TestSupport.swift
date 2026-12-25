@@ -2,7 +2,13 @@ import Foundation
 @testable import Staza
 
 final class StubTransport: HTTPTransport, @unchecked Sendable {
-    struct Stub { let status: Int; let body: String }
+    struct Stub {
+        let status: Int
+        let body: String
+        var error: URLError.Code? = nil
+
+        static func failure(_ error: URLError.Code) -> Stub { Stub(status: 0, body: "", error: error) }
+    }
     private let lock = NSLock()
     private var stubs: [Stub]
     private(set) var requests: [URLRequest] = []
@@ -14,6 +20,7 @@ final class StubTransport: HTTPTransport, @unchecked Sendable {
             requests.append(request)
             return stubs.isEmpty ? Stub(status: 500, body: "{}") : stubs.removeFirst()
         }
+        if let error = stub.error { throw URLError(error) }
         let response = HTTPURLResponse(url: request.url!, statusCode: stub.status, httpVersion: nil, headerFields: nil)!
         return (Data(stub.body.utf8), response)
     }
