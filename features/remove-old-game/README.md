@@ -2,7 +2,7 @@
 
 Everything that does not belong to the new Staza is deleted.
 
-**Status:** in progress. The state before is kept as the git tag `before-old-game-removal`.
+**Status:** built on branch `remove-old-game`; the Android app has not been compiled. The state before is kept as the git tag `before-old-game-removal`.
 
 ## Goal
 
@@ -46,7 +46,7 @@ Consequences, chosen while building:
 2. [x] Server
 3. [x] Database
 4. [x] Web app, Android, scripts, workflows, container
-5. [ ] Documents
+5. [x] Documents
 
 ## Acceptance criteria
 
