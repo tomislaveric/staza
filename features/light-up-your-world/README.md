@@ -72,6 +72,8 @@ Decided by the user, 2026-12-25:
 - **Collectibles and passes stay.** What the player has visited can be looked up.
 - **Personal highlights** from the activity itself are the high points of every animation: longest stretch without a stop,
   fastest kilometre, longest climb or best descent, and milestones such as the 100th kilometre on foot.
+- **Flowlines go completely**, including map, catalogue and import. Personal highlights take over the gate, so there is only one
+  kind of high point to explain and to build. Until those exist, Flowlines stay in the video.
 - **A flashlight** that shows dark places for a short time, so the player can see whether a visit is worth it.
 - **After the flashlight goes out, detected places keep glimmering as outlines**; the rest turns dark again.
 
@@ -79,8 +81,6 @@ Decided by the user, 2026-12-25:
 
 Part of the concept the user asked to write down. Numbers are starting values, to be tuned by trying them out.
 
-- **Flowlines go completely**, including map, catalogue and import. Personal highlights take over the gate, so there is only one
-  kind of high point to explain and to build. Until those exist, Flowlines stay in the video.
 - **Good running routes** are left open. They could later come from where many players like to run; that needs enough players and
   an answer for privacy.
 - **Milestones count per activity type and are celebrated once.** If older activities are imported later, a milestone that was
@@ -128,7 +128,7 @@ Hide first, delete only after the new flow has been tested with real players and
 |---|---|
 | Skill Atlas, XP, levels, quests, badges | Activities, collection events |
 | Route planning, Explorations, the routing service | Import and maintenance of the place catalogue |
-| Flowlines (proposal, see above) | Personal highlights |
+| Flowlines: map, catalogue, import, detection | Personal highlights |
 | GoPro video, HUD rendering, FFmpeg | The light ride and its export on the device |
 | Web app | Landing page, legal pages, account deletion on the web, sign-in and app links |
 | Explore map with the full catalogue | The World with flashlight and collection |
@@ -152,7 +152,7 @@ Steps 3 to 8 each become their own feature with their own plan.
 7. [ ] Automatic import and push. Apply for access to Garmin's interface early, because it needs approval.
 8. [ ] Earned and purchased styles.
 9. [ ] Test with real players, also with some who do not ride.
-10. [ ] Delete area by area: web app, GoPro rendering, route planning, quests, Skill Atlas and XP.
+10. [ ] Delete area by area: web app, GoPro rendering, route planning, quests, Skill Atlas, XP and Flowlines.
 11. [ ] Android.
 
 ## Acceptance criteria
