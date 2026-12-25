@@ -2,7 +2,7 @@
 
 Light ride: a full-screen ride through the real city that lights up behind the rider (iOS first).
 
-**Status:** prototype on branch `light-ride-replay`. Not merged, not measured on an iPhone yet.
+**Status:** full ride and highlights work on branch `light-ride-replay`. Not merged, not measured on an iPhone yet.
 
 ## Goal
 
@@ -18,7 +18,7 @@ replay; the other two build on the same scene:
 
 - iOS, opened from Activity Detail → Replay with "Light up the ride". Today's replay stays as it is.
 - **Full ride**: the whole ride in at most 60 seconds, ending with the whole ride in view.
-- **Highlights**: a short ride (about 10 to 25 seconds) made only of the best Flowlines and collectibles.
+- **Highlights**: a short ride (about 15 to 30 seconds) made only of the best Flowlines and collectibles.
 - Flowlines and collectibles are staged as light inside the scene, in every style.
 - Four light styles to choose from: Gold, Neon, Aurora, Ember.
 
@@ -48,7 +48,7 @@ at collection points, sound and haptics, Web and Android.
   and fast between moments and dives down for each one. A camera that stays low would show 107 km in
   about 9 minutes, or as a blur in one. Rejected: 3 to 4 minutes, mostly low over the streets.
 - **Highlights replace the old 14-second stretch.** Up to four moments, each its own shot, joined by a
-  short dip into the dark instead of a flight.
+  short dip into the dark instead of a flight. New Flowlines and new finds take turns, so both show.
 
 ### How the moments look
 
@@ -68,7 +68,7 @@ at collection points, sound and haptics, Web and Android.
 
 - `LightRideRoute` holds every stretch outside the private zones on one distance axis, with the time
   of each point, so a moment is found by its time and not by its place (a ride can pass twice).
-- `LightField` covers the whole ride as `rg`/`rgba16Unorm`, scaled to the ride's length. Half floats
+- `LightField` covers the whole ride as `rgba16Unorm`, scaled to the ride's length. Half floats
   were too coarse (64 m at 100 km). It stores the first and the closest pass of each place.
 - Vertices are drawn relative to the camera, so Float metres stay exact far from the origin.
 - `LightRideStream` loads the z14 tiles the camera is about to see and drops the ones behind. The
@@ -86,16 +86,16 @@ own feature.
 ## Implementation plan
 
 1. [x] Scene, wave, four styles, entry in Activity Detail.
-2. [ ] Full ride and highlights:
-   1. [ ] `LightRideRoute` (all stretches, times), `LightField` (whole ride). Tests: private zones on a ride
+2. [x] Full ride and highlights:
+   1. [x] `LightRideRoute` (all stretches, times), `LightField` (whole ride). Tests: private zones on a ride
       with a pass near home, second pass, 100 km precision.
-   2. [ ] `LightRideMoment` and `LightRideTimeline` (shots, speeds, camera). Tests: never over 60 s, never
+   2. [x] `LightRideMoment` and `LightRideTimeline` (shots, speeds, camera). Tests: never over 60 s, never
       backwards, slow at staged moments, highlights only contain moments, no moments still works.
-   3. [ ] `LightRideStream` and `LightRideOverview`. Tests: every tile near the camera is planned, few tiles at
+   3. [x] `LightRideStream` and `LightRideOverview`. Tests: every tile near the camera is planned, few tiles at
       a time on 100 km, a failed tile does not stop the ride.
-   4. [ ] Gate, wave, light shapes and names (`LightRideShapes`, `LightRideLabels`, shaders).
-   5. [ ] Choice "Full ride" / "Highlights" in `LightRideView`, English and German.
-   6. [ ] Clips of real rides in all styles; check in the simulator.
+   4. [x] Gate, wave, light shapes and names (`LightRideShapes`, `LightRideLabels`, shaders).
+   5. [x] Choice "Full ride" / "Highlights" in `LightRideView`, English and German.
+   6. [x] Clips of real rides in all styles; check in the simulator.
 3. [ ] Measure on a real iPhone; tune. Show it to people who do not ride.
 4. [ ] Video export: 1080 × 1920, 60 fps, with map credits in the picture.
 5. [ ] Unlock and remember styles.
@@ -116,6 +116,12 @@ own feature.
 
 ## Validation
 
-- `LightRideTests`: private zones, choice of stretch, arrival of the light, triangulation, tile
-  decoding with damaged input, clip timing, every style renders without GPU errors.
-- Stills of three real rides (city, village, riverside) in all styles, rendered offscreen on a Mac.
+- `LightRideTests`: private zones, moments found by time, light still precise after 100 km, never over 60 seconds
+  (2 to 300 km), never backwards, no camera jolts, slow at moments, highlights with and without moments,
+  few tiles at a time, a missing tile, triangulation, damaged tiles, every style with gate and find, same
+  time gives the same picture, no fast flashes.
+- Clips of two real rides (67 and 107 km) with the Flowlines and collectibles of the local catalogue,
+  rendered offscreen on a Mac; both modes also played in the iPhone 18 Pro simulator with a real import.
+- Measured on a Mac only: 107 km uses 127 city tiles, up to 26 at a time and 133 MB of geometry at most.
+  The simulator recording ran at about 55 frames per second. **Not measured: any real iPhone** (frame
+  rate, heat, memory, loading time over a mobile network).
