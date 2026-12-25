@@ -61,6 +61,8 @@ struct LitWorldScene {
 
     let frame: LitWorldFrame
     let reach: Float
+    /// Reach close up, in pixels of this picture.
+    let nearReach: Float
     /// Pieces of the rides, grouped so that neighbours in time with the same style are drawn at once.
     private(set) var pieces: [SIMD4<Float>] = []
     private(set) var groups: [(style: Int, pieces: Range<Int>)] = []
@@ -81,6 +83,7 @@ struct LitWorldScene {
         scale = Float(frame.scale)
         perMeter = Float(frame.pixelsPerMeter)
         size = SIMD2<Float>(frame.pixels)
+        nearReach = Float(Self.reachMeters) * perMeter
         reach = max(Float(Self.reachMeters) * perMeter, Float(Self.reachPoints) * scale)
         let margin = Double(reach) / frame.world, low = frame.low - margin, high = frame.high + margin
         for ride in rides.rides where ride.low.x < high.x && ride.low.y < high.y && ride.high.x > low.x && ride.high.y > low.y {
@@ -97,20 +100,28 @@ struct LitWorldScene {
 
     private mutating func add(_ ride: LitWorldRides.Ride) {
         let first = pieces.count
+        for line in ride.lines { add(line, style: ride.style) }
+        guard pieces.count > first else { return }
+        if let last = groups.last, last.style == ride.style {
+            groups[groups.count - 1].pieces = last.pieces.lowerBound..<pieces.count
+        } else {
+            groups.append((ride.style, first..<pieces.count))
+        }
+    }
+
+    private mutating func add(_ line: [SIMD2<Double>], style: Int) {
         let apart = 1.5 * scale
         var run: [SIMD2<Float>] = []
         func flush(_ scene: inout LitWorldScene) {
-            scene.addStrip(run, style: ride.style)
+            scene.addStrip(run, style: style)
             run = []
         }
-        var previous = frame.pixel(ride.line[0])
-        for index in ride.line.indices.dropFirst() {
-            let point = frame.pixel(ride.line[index])
-            guard simd_distance(point, previous) >= apart || index == ride.line.count - 1 else { continue }
+        var previous = frame.pixel(line[0])
+        for index in line.indices.dropFirst() {
+            let point = frame.pixel(line[index])
+            guard simd_distance(point, previous) >= apart || index == line.count - 1 else { continue }
             let low = simd_min(point, previous), high = simd_max(point, previous)
-            // A hole in the recording stays dark.
-            let isGap = simd_distance(point, previous) > 1_500 * perMeter && simd_distance(point, previous) > 8 * scale
-            if !isGap, low.x < size.x + reach, low.y < size.y + reach, high.x > -reach, high.y > -reach {
+            if low.x < size.x + reach, low.y < size.y + reach, high.x > -reach, high.y > -reach {
                 pieces.append(SIMD4(lowHalf: previous, highHalf: point))
                 if run.isEmpty { run = [previous] }
                 run.append(point)
@@ -120,12 +131,6 @@ struct LitWorldScene {
             previous = point
         }
         flush(&self)
-        guard pieces.count > first else { return }
-        if let last = groups.last, last.style == ride.style {
-            groups[groups.count - 1].pieces = last.pieces.lowerBound..<pieces.count
-        } else {
-            groups.append((ride.style, first..<pieces.count))
-        }
     }
 
     private mutating func addStrip(_ line: [SIMD2<Float>], style: Int) {

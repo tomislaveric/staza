@@ -39,6 +39,10 @@ struct MoreView: View {
             .listRowBackground(StazaColor.surface)
 
             Section {
+                NavigationLink { ActivitiesView().navigationTitle("progress.allActivities") } label: {
+                    MoreIconRow(title: "progress.allActivities", systemImage: "list.bullet.rectangle.fill")
+                }
+                .accessibilityIdentifier("allActivitiesLink")
                 NavigationLink { QuestListView() } label: {
                     MoreIconRow(title: "more.quests", systemImage: "flag.checkered")
                 }

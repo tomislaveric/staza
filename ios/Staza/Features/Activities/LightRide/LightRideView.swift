@@ -13,6 +13,8 @@ struct LightRideView: View {
     @State private var share = LightRideShare()
     @Environment(\.scenePhase) private var scenePhase
     let detail: ActivityDetail
+    /// Set right after an import: the way on into the lit world.
+    var onShowWorld: (() -> Void)?
 
     var body: some View {
         ZStack {
@@ -41,7 +43,19 @@ struct LightRideView: View {
             }
             .padding(StazaSpacing.md)
         }
-        .overlay(alignment: .bottom) { if case .loaded = model?.state { controls } }
+        .overlay(alignment: .bottom) {
+            VStack(spacing: 0) {
+                if case .loaded = model?.state { controls }
+                if let onShowWorld {
+                    Button { onShowWorld() } label: { Label("lightRide.showWorld", systemImage: "globe.europe.africa.fill") }
+                        .buttonStyle(.stazaPrimaryWide)
+                        .padding(.horizontal, StazaSpacing.md)
+                        .padding(.vertical, StazaSpacing.sm)
+                        .background { Color.black.opacity(0.75).ignoresSafeArea() }
+                        .accessibilityIdentifier("lightRideShowWorld")
+                }
+            }
+        }
         .overlay { if case .making(let progress) = share.state { making(progress) } }
         .sheet(item: $share.video) { video in
             ActivityShareSheet(url: video.url)
@@ -55,13 +69,17 @@ struct LightRideView: View {
         .statusBarHidden()
         .task {
             guard model == nil else { return }
-            let created = LightRideModel(api: container.apiClient, detail: detail, reduceMotion: reduceMotion, locale: locale)
+            let created = LightRideModel(api: container.apiClient, detail: detail,
+                                         style: container.lightStyles.style(of: detail.id, saved: detail.lightStyle), reduceMotion: reduceMotion, locale: locale)
             model = created
             await created.load()
         }
         .onDisappear {
             share.close()
             model?.stop()
+            // The world and the lists follow once the choice is saved.
+            let container = container
+            Task { if await container.lightStyles.finish() { container.playerDataChanged() } }
         }
     }
 
@@ -157,6 +175,12 @@ struct LightRideView: View {
             HStack(spacing: StazaSpacing.md) {
                 ForEach(LightStyle.all) { style in styleButton(style) }
             }
+            if container.lightStyles.unsaved.contains(detail.id) {
+                Text("lightRide.style.notSaved")
+                    .font(StazaFont.footnote)
+                    .foregroundStyle(StazaColor.danger)
+                    .accessibilityIdentifier("lightStyleNotSaved")
+            }
             // Required wherever the map data is shown, exported pictures included.
             Text(verbatim: LightRideBranding.credits)
                 .font(.caption2)
@@ -171,7 +195,11 @@ struct LightRideView: View {
 
     private func styleButton(_ style: LightStyle) -> some View {
         let isSelected = model?.style == style
-        return Button { model?.style = style } label: {
+        return Button {
+            guard model?.style != style else { return }
+            model?.style = style
+            container.lightStyles.choose(style, for: detail.id)
+        } label: {
             Circle()
                 .fill(LinearGradient(colors: [color(style.trail), color(style.windowC)], startPoint: .topLeading, endPoint: .bottomTrailing))
                 .frame(width: 32, height: 32)

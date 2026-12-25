@@ -109,22 +109,25 @@ final class LitWorldRenderer: @unchecked Sendable {
         // Rides in order, so the newest one decides the colour where several meet.
         clear(targets.light, commands)
         if let pieces = buffer(scene.pieces) {
-            var reach = scene.reach
-            for group in scene.groups {
-                pass(into: targets.reach, load: .clear, commands) { encoder in
-                    encoder.setRenderPipelineState(pipelines["reach"]!)
-                    encoder.setVertexBytes(&uniforms, length: length, index: 0)
-                    encoder.setVertexBuffer(pieces, offset: 0, index: 1)
-                    encoder.setVertexBytes(&reach, length: 4, index: 2)
-                    encoder.setFragmentBytes(&reach, length: 4, index: 2)
-                    encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4, instanceCount: group.pieces.count, baseInstance: group.pieces.lowerBound)
-                }
-                var style = Int32(group.style)
-                pass(into: targets.light, load: .load, commands) { encoder in
-                    encoder.setRenderPipelineState(pipelines["layer"]!)
-                    encoder.setFragmentTexture(targets.reach, index: 0)
-                    encoder.setFragmentBytes(&style, length: 4, index: 0)
-                    encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
+            // From far away the light reaches further than close up. What it reaches close up goes on top,
+            // so a quarter does not change its colour while zooming.
+            for var reach in scene.reach > scene.nearReach * 1.1 ? [scene.reach, scene.nearReach] : [scene.reach] {
+                for group in scene.groups {
+                    self.pass(into: targets.reach, load: .clear, commands) { encoder in
+                        encoder.setRenderPipelineState(pipelines["reach"]!)
+                        encoder.setVertexBytes(&uniforms, length: length, index: 0)
+                        encoder.setVertexBuffer(pieces, offset: 0, index: 1)
+                        encoder.setVertexBytes(&reach, length: 4, index: 2)
+                        encoder.setFragmentBytes(&reach, length: 4, index: 2)
+                        encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4, instanceCount: group.pieces.count, baseInstance: group.pieces.lowerBound)
+                    }
+                    var style = Int32(group.style)
+                    self.pass(into: targets.light, load: .load, commands) { encoder in
+                        encoder.setRenderPipelineState(pipelines["layer"]!)
+                        encoder.setFragmentTexture(targets.reach, index: 0)
+                        encoder.setFragmentBytes(&style, length: 4, index: 0)
+                        encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
+                    }
                 }
             }
         }

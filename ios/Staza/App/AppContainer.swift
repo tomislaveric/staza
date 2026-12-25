@@ -19,6 +19,11 @@ final class AppContainer {
     let authService: AuthService
     /// A .fit handed to the app from the share sheet / "Open in"; consumed by Add Activity.
     var pendingImport: PendingFitImport?
+    /// A ride that was just imported and has not been shown as light ride yet.
+    var importedRide: ActivityHistoryItem?
+    /// The ride the lit world should show; nil for the newest.
+    var litWorldFocus: String?
+    let lightStyles: LightStyleStore
     /// Bumped whenever player data changes (import, unlock, exploration confirm) so tabs can reload.
     private(set) var dataRevision = 0
 
@@ -33,6 +38,7 @@ final class AppContainer {
         sessionManager = manager
         let client = APIClient(baseURL: baseURL, transport: transport, tokenProvider: manager)
         apiClient = client
+        lightStyles = LightStyleStore(api: client)
         authService = AuthService(api: client, session: manager, passkeys: passkeys ?? SystemPasskeyAuthorizer())
     }
 

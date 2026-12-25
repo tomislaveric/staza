@@ -48,6 +48,8 @@ struct ActivityDetail: Decodable, Equatable, Identifiable, Sendable {
     let revisitCount: Int?
     let flowlineCount: Int
     var hasVideo: Bool? = nil
+    /// Id of its `LightStyle`; missing from older servers.
+    var lightStyle: String? = nil
     let events: [ActivityDetailEvent]
     let replay: Replay?
 

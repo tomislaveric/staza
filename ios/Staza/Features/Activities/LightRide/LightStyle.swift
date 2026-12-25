@@ -41,4 +41,7 @@ struct LightStyle: Identifiable, Equatable {
         trail: [1.0, 0.34, 0.06], road: [1.0, 0.16, 0.03], haze: [0.030, 0.010, 0.008], skyTop: [0.007, 0.002, 0.003])
 
     static let all = [sodium, neon, aurora, ember]
+
+    /// The style with an id from the server; gold for one this app does not know.
+    static func named(_ id: String) -> LightStyle { all.first { $0.id == id } ?? sodium }
 }

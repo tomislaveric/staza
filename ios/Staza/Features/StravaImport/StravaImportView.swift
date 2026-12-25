@@ -6,17 +6,14 @@ struct StravaImportView: View {
     @State private var model: StravaImportModel?
 
     var body: some View {
-        Group {
-            if let imported = model?.imported {
-                ActivityDetailView(activity: imported)
-            } else {
-                content
-            }
-        }
+        content
         .navigationTitle("strava.title")
         .navigationBarTitleDisplayMode(.inline)
         .onChange(of: model?.imported) { _, imported in
-            if imported != nil { container.playerDataChanged() }
+            guard let imported else { return }
+            container.playerDataChanged()
+            // The shell closes the import and shows the ride.
+            container.importedRide = imported
         }
         .task {
             if model == nil {

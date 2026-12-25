@@ -4,6 +4,9 @@ import SwiftUI
 struct StazaApp: App {
     @State private var container = AppContainer()
 
+    // Before any map exists: MapLibre reads its network setup only once.
+    init() { LitWorldTiles.register() }
+
     var body: some Scene {
         WindowGroup {
             RootView()

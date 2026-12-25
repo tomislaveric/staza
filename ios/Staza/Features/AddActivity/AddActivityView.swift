@@ -10,14 +10,11 @@ struct AddActivityView: View {
     @Environment(AppContainer.self) private var container
     @State private var model: AddActivityModel?
     @State private var isPicking = false
-    @State private var importedActivity: ActivityHistoryItem?
 
     var body: some View {
         NavigationStack {
             Group {
-                if let importedActivity {
-                    ActivityDetailView(activity: importedActivity)
-                } else if let model {
+                if let model {
                     form(model)
                 } else {
                     ProgressView().tint(StazaColor.accent).frame(maxWidth: .infinity, maxHeight: .infinity).stazaScreen()
@@ -44,8 +41,9 @@ struct AddActivityView: View {
         }
         .onChange(of: model?.state) { _, state in
             if case .imported(let item) = state {
-                importedActivity = item
                 container.playerDataChanged()
+                // The shell closes this sheet and shows the ride.
+                container.importedRide = item
             }
         }
         .interactiveDismissDisabled(model?.isBusy ?? false)
@@ -54,7 +52,6 @@ struct AddActivityView: View {
 
     private func consumePendingImport() async {
         guard let model, !model.isBusy, container.pendingImport != nil else { return }
-        importedActivity = nil
         await model.importPending(from: container)
     }
 
@@ -187,7 +184,6 @@ struct AddActivityView: View {
         case .success(let url):
             do {
                 let staged = try FitFileStaging.stage(url)
-                importedActivity = nil
                 await model.select(fileName: url.lastPathComponent, fileURL: staged)
             } catch {
                 model.selectionFailed(error)

@@ -2479,6 +2479,22 @@
         }
       }
     },
+    "lightRide.showWorld" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In meiner Welt ansehen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "See it in my world"
+          }
+        }
+      }
+    },
     "lightRide.style.aurora" : {
       "localizations" : {
         "de" : {
@@ -2527,6 +2543,22 @@
         }
       }
     },
+    "lightRide.style.notSaved" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Farbe konnte nicht gespeichert werden. Tippe eine andere an, um es erneut zu versuchen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The colour could not be saved. Tap another one to try again."
+          }
+        }
+      }
+    },
     "lightRide.style.sodium" : {
       "localizations" : {
         "de" : {
@@ -2539,6 +2571,118 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Gold"
+          }
+        }
+      }
+    },
+    "litWorld.accessibility %lld" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Karte deiner Welt, %lld Aktivitäten erleuchtet"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Map of your world, %lld activities lit"
+          }
+        }
+      }
+    },
+    "litWorld.empty.action" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erste Aktivität hochladen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Upload first activity"
+          }
+        }
+      }
+    },
+    "litWorld.empty.body" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lade deine erste Aktivität hoch und sieh zu, wie sie aufleuchtet."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Upload your first activity and watch it light up."
+          }
+        }
+      }
+    },
+    "litWorld.empty.title" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Welt ist noch dunkel"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your world is still dark"
+          }
+        }
+      }
+    },
+    "litWorld.error.map" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Karte ist gerade nicht verfügbar."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The map is not available right now."
+          }
+        }
+      }
+    },
+    "litWorld.error.title" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Welt konnte nicht geladen werden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your world could not be loaded"
+          }
+        }
+      }
+    },
+    "litWorld.loading" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Welt wird erleuchtet …"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lighting up your world…"
           }
         }
       }
@@ -5912,6 +6056,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Home"
+          }
+        }
+      }
+    },
+    "tab.litWorld" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meine Welt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "My World"
           }
         }
       }

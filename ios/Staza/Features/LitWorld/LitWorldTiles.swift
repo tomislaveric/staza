@@ -58,12 +58,26 @@ final class LitWorldTiles: @unchecked Sendable {
         for (id, task) in tiles { if let tile = await task.value { loaded.append((id, tile)) } }
         guard !Task.isCancelled else { return nil }
         let parts = loaded
-        return await withCheckedContinuation { continuation in
-            queue.async {
-                var scene = scene
-                for (id, tile) in parts { scene.add(tile, id: id) }
-                continuation.resume(returning: self.renderer?.draw(scene).flatMap(Self.encode))
+        let isCancelled = Flag()
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                queue.async {
+                    // The map has moved on while this tile was waiting.
+                    guard !isCancelled.value else { return continuation.resume(returning: nil) }
+                    var scene = scene
+                    for (id, tile) in parts { scene.add(tile, id: id) }
+                    continuation.resume(returning: self.renderer?.draw(scene).flatMap(Self.encode))
+                }
             }
+        } onCancel: { isCancelled.value = true }
+    }
+
+    private final class Flag: @unchecked Sendable {
+        private let lock = NSLock()
+        private var isSet = false
+        var value: Bool {
+            get { lock.withLock { isSet } }
+            set { lock.withLock { isSet = newValue } }
         }
     }
 
