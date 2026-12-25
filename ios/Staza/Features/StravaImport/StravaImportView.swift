@@ -9,10 +9,8 @@ struct StravaImportView: View {
         content
         .navigationTitle("strava.title")
         .navigationBarTitleDisplayMode(.inline)
-        .onChange(of: model?.imported) { _, imported in
-            // The shell closes this sheet before the video appears.
-            if let imported { container.overlay.open(.activity(imported)) }
-        }
+        .onAppear { model?.isOnScreen = true }
+        .onDisappear { model?.isOnScreen = false }
         .task {
             if model == nil {
                 let model = StravaImportModel(api: container.apiClient, authenticator: SystemStravaWebAuthenticator())
@@ -132,13 +130,29 @@ struct StravaImportView: View {
                 } else if activity.isImported {
                     StazaChip("strava.imported", systemImage: "checkmark", tint: StazaColor.success)
                 } else {
-                    Button("strava.import") { Task { await model?.importActivity(activity) } }
+                    Button("strava.import") { startImport(activity) }
                         .buttonStyle(.stazaSecondary)
                         .disabled(activity.beforeJourneyStart || (model?.isBusy ?? false))
                 }
             }
         }
         .opacity(activity.beforeJourneyStart && !activity.isImported ? 0.6 : 1)
+    }
+
+    private func startImport(_ activity: StravaRecentActivity) {
+        guard let model else { return }
+        // Held here, because the import goes on when this screen is closed.
+        let container = container
+        Task {
+            await model.importActivity(activity) { id, isOnScreen in
+                if isOnScreen {
+                    // The shell closes this sheet before the video appears. Closing the video reloads the data.
+                    container.overlay.open(.activity(id))
+                } else {
+                    container.playerDataChanged()
+                }
+            }
+        }
     }
 
     private func date(_ activity: StravaRecentActivity) -> String? {

@@ -65,14 +65,20 @@ final class StravaImportModelTests: XCTestCase {
         XCTAssertEqual(cancelled.state, .disconnected(message: nil))
     }
 
-    func testImportKeepsTheIdAndReloadsTheList() async {
+    func testImportReportsTheIdOnceAndReloadsTheList() async {
         let (model, transport) = model([
             .init(status: 201, body: #"{"activity":{"id":"a1"},"inserted":true}"#),
             .init(status: 200, body: #"{"activities":[]}"#)
         ])
         let item = try! JSONDecoder().decode(StravaRecentActivity.self, from: Data(activity.utf8))
-        await model.importActivity(item)
-        XCTAssertEqual(model.imported, "a1")
+        var imported: [String] = []
+        // The player closed the sheet meanwhile.
+        model.isOnScreen = false
+        await model.importActivity(item) { id, isOnScreen in
+            XCTAssertFalse(isOnScreen)
+            imported.append(id)
+        }
+        XCTAssertEqual(imported, ["a1"])
         XCTAssertEqual(transport.requests[0].url?.path, "/api/integrations/strava/activities/1001/import")
         XCTAssertEqual(transport.requests[1].url?.path, "/api/integrations/strava/activities")
     }

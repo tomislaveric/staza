@@ -14,8 +14,8 @@ final class ActivityOverlay {
     private(set) var current: Route?
     /// Shown one after the other, each when the one before is closed.
     private(set) var waiting: [Route] = []
-    /// An upload runs, or a video is being made or handed over. A file is busy from the start, before its screen
-    /// appears; after that the screens set it.
+    /// What is shown must not be replaced: a file until it is imported or closed, also while it asks for the sport or
+    /// has failed; a video while it is being made or handed over, which its screen sets.
     var isBusy = false
     /// The upload of the current file, once its screen has appeared.
     @ObservationIgnored var upload: ActivityUpload?

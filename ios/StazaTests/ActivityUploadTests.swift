@@ -25,18 +25,55 @@ final class ActivityUploadTests: XCTestCase {
         XCTAssertFalse(exists(file))
     }
 
-    func testIsBusyExceptWhileTheScreenRests() async throws {
-        let (container, upload, _) = try open(StubTransport([.init(status: 200, body: "{}"), .init(status: 500, body: "{}")]))
+    func testStaysBusyUntilItIsImported() async throws {
+        let (container, upload, _) = try open(StubTransport([.init(status: 200, body: "{}"), .init(status: 500, body: "{}"), imported]))
         XCTAssertTrue(container.overlay.isBusy)
         await upload.run { await $0.start() }?.value
         XCTAssertEqual(upload.state, .needsSport)
-        XCTAssertFalse(container.overlay.isBusy)
-        let work = upload.run { await $0.choose(.hiking) }
         XCTAssertTrue(container.overlay.isBusy)
-        await work?.value
+        await upload.run { await $0.choose(.hiking) }?.value
         guard case .failed = upload.state else { return XCTFail("expected failed, got \(upload.state)") }
+        XCTAssertTrue(container.overlay.isBusy)
+        await upload.run { await $0.retry() }?.value
+        XCTAssertEqual(container.overlay.current, .activity("a1"))
         XCTAssertFalse(container.overlay.isBusy)
-        container.overlay.close()
+    }
+
+    /// At the question for the sport and at a failure.
+    func testAFileThatRestsIsNotReplacedByTheNext() async throws {
+        for answer in [StubTransport.Stub(status: 200, body: "{}"), .init(status: 400, body: #"{"error":"Bad FIT"}"#)] {
+            let (container, upload, first) = try open(StubTransport([answer]))
+            await upload.run { await $0.start() }?.value
+            container.receive(fileURL: try makeTempFile(named: "next.fit", bytes: [2]))
+            guard case .file(let shown) = container.overlay.current else { return XCTFail("expected the first file") }
+            XCTAssertEqual(shown.fileURL, first)
+            guard case .file(let next)? = container.overlay.waiting.first else { return XCTFail("expected the next file to wait") }
+            XCTAssertTrue(exists(first))
+            XCTAssertTrue(exists(next.fileURL))
+
+            container.overlay.close()
+            XCTAssertEqual(container.overlay.current, .file(next))
+            XCTAssertFalse(exists(first))
+            XCTAssertTrue(exists(next.fileURL))
+            container.overlay.close()
+        }
+    }
+
+    func testASecondTapDoesNotStartTheStepAgain() async throws {
+        let transport = StubTransport([.init(status: 200, body: "{}"), .init(status: 500, body: "{}"), imported])
+        let (container, upload, _) = try open(transport)
+        await upload.run { await $0.start() }?.value
+
+        let sport = upload.run { await $0.choose(.hiking) }
+        XCTAssertNil(upload.run { await $0.choose(.running) })
+        await sport?.value
+        let retry = upload.run { await $0.retry() }
+        XCTAssertNotNil(retry, "The step before is over")
+        XCTAssertNil(upload.run { await $0.retry() })
+        await retry?.value
+
+        XCTAssertEqual(transport.requests.map { $0.url?.path }, ["/api/activities/inspect", importPath, importPath])
+        XCTAssertEqual(container.overlay.current, .activity("a1"))
     }
 
     func testClosingWhileSendingCancels() async throws {

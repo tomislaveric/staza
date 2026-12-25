@@ -81,7 +81,7 @@ struct AppShellView: View {
     }
 
     private func showWorld(_ activityId: String) {
-        container.litWorldFocus = activityId
+        container.litWorldFocus = WorldFocus(activity: activityId)
         selection = .world
         closeOverlay()
     }

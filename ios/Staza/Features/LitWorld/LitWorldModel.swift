@@ -2,6 +2,12 @@ import Foundation
 import Observation
 import simd
 
+/// Asks the lit world to show a ride. Every request is a new one, also for the same ride.
+struct WorldFocus: Equatable {
+    let id = UUID()
+    let activity: String
+}
+
 /// Loads everything the player has lit and hands it to the tile source.
 @MainActor
 @Observable
@@ -19,6 +25,11 @@ final class LitWorldModel {
     struct Focus: Equatable {
         let activity: String
         let south: Double, west: Double, north: Double, east: Double
+        /// The `WorldFocus` this answers; nil when nobody asked.
+        var request: UUID?
+
+        /// The map stays where the player moved it, until somebody asks for a ride.
+        func moves(from old: Focus) -> Bool { request != nil && request != old.request }
     }
 
     enum State: Equatable {
@@ -42,17 +53,18 @@ final class LitWorldModel {
     }
 
     /// `focus` is the ride to look at; without one, or when it is not lit, the newest.
-    func load(focus: String? = nil) async {
+    func load(focus: WorldFocus? = nil) async {
         if case .failed = state { state = .loading }
         do {
             let response: LitWorldResponse = try await api.get("/api/world/lit")
             let rides = response.rides
-            guard !rides.rides.isEmpty, let ride = response.activities.last(where: { $0.id == focus }) ?? response.activities.last,
-                  let area = Self.area(ride) else {
+            guard !rides.rides.isEmpty, let ride = response.activities.last(where: { $0.id == focus?.activity }) ?? response.activities.last,
+                  var area = Self.area(ride) else {
                 shown = nil
                 state = .empty
                 return
             }
+            area.request = focus?.id
             let map = try await preparedMap()
             try Task.checkCancellation()
             var tiles: String?

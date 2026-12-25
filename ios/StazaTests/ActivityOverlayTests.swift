@@ -111,15 +111,17 @@ final class ActivityOverlayTests: XCTestCase {
         XCTAssertFalse(exists(file))
     }
 
-    func testReplacedFileIsDiscarded() throws {
+    func testAFileIsNeverReplaced() throws {
         let overlay = ActivityOverlay()
         let file = try stagedFile("ride.fit")
         overlay.open(.file(file))
         overlay.open(.file(file))
-        XCTAssertTrue(exists(file))
-        // Its screen rests, for example at a failure.
-        overlay.isBusy = false
+        XCTAssertTrue(overlay.waiting.isEmpty)
         overlay.open(.activity("a1"))
+        XCTAssertEqual(overlay.current, .file(file))
+        XCTAssertEqual(overlay.waiting, [.activity("a1")])
+        XCTAssertTrue(exists(file))
+        overlay.close()
         XCTAssertEqual(overlay.current, .activity("a1"))
         XCTAssertFalse(exists(file))
     }

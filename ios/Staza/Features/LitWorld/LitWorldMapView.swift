@@ -113,8 +113,7 @@ struct LitWorldMapView: UIViewRepresentable {
         let coordinator = context.coordinator, old = coordinator.content
         coordinator.content = content
         if old.tiles != content.tiles, coordinator.isDressed, let style = map.style { LitWorldStyle.light(style, tiles: content.tiles) }
-        // Stays where the player moved it, until there is another ride to look at.
-        if old.focus.activity != content.focus.activity { Self.look(map, at: content.focus) }
+        if content.focus.moves(from: old.focus) { Self.look(map, at: content.focus) }
     }
 
     private static func look(_ map: MLNMapView, at focus: LitWorldModel.Focus) {

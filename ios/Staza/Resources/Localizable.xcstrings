@@ -1302,13 +1302,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Lade deine erste Aktivität hoch und sieh zu, wie sie aufleuchtet."
+            "value" : "Bring deine erste Aktivität in deine Welt und sieh zu, wie sie aufleuchtet."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Upload your first activity and watch it light up."
+            "value" : "Add your first activity and watch it light up."
           }
         }
       }

@@ -21,21 +21,20 @@ final class ActivityUpload {
     /// Stays as it was once the overlay moved on, so nothing flashes up while the screen slides away.
     var state: ActivityImportModel.State { isFinishingAlone ? .processing : model.state }
 
-    /// Nil when the overlay has moved on already.
+    /// Nil when the overlay has moved on already, or when a step still runs, as after a double tap.
     @discardableResult
     func run(_ step: @escaping @MainActor (ActivityImportModel) async -> Void) -> Task<Void, Never>? {
         let overlay = container.overlay
-        guard overlay.upload === self else { return nil }
-        overlay.isBusy = true
+        guard overlay.upload === self, work == nil else { return nil }
         let work = Task {
             await step(model)
+            work = nil
             if isFinishingAlone {
                 FitFileStaging.discard(file.fileURL)
                 // Also after an error: the server may have the activity although its answer got lost.
                 container.playerDataChanged()
-            } else if overlay.upload === self {
-                overlay.isBusy = false
-                if case .imported(let id) = model.state { overlay.finishImport(activityId: id) }
+            } else if overlay.upload === self, case .imported(let id) = model.state {
+                overlay.finishImport(activityId: id)
             }
         }
         self.work = work

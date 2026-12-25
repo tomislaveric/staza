@@ -90,7 +90,7 @@ struct LitWorldView: View {
 
     private struct Trigger: Equatable {
         let revision: Int
-        let focus: String?
+        let focus: WorldFocus?
     }
 
     private var isLoaded: Bool { if case .loaded = model?.state { true } else { false } }

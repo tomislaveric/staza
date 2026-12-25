@@ -194,6 +194,95 @@ final class LitWorldTests: XCTestCase {
         XCTAssertEqual(area.east, -120.2, accuracy: 1e-6)
     }
 
+    // MARK: Where the map looks
+
+    /// Answers every map request with a style that names its tiles.
+    private final class MapStyle: URLProtocol {
+        override class func canInit(with request: URLRequest) -> Bool { true }
+        override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+        override func startLoading() {
+            guard let url = request.url, let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil) else { return }
+            client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+            client?.urlProtocol(self, didLoad: Data(#"{"sources":{"map":{"type":"vector","tiles":["https://map.test/{z}/{x}/{y}"]}}}"#.utf8))
+            client?.urlProtocolDidFinishLoading(self)
+        }
+        override func stopLoading() {}
+    }
+
+    /// The world as its screen loads it, for a player with these rides, oldest first.
+    private func world(_ ids: [String]) -> LitWorldModel {
+        let rides = ids.map { #"{"id":"\#($0)","lightStyle":"neon","lines":["\#(polyline)"],"places":[]}"# }.joined(separator: ",")
+        let lit = StubTransport.Stub(status: 200, body: #"{"activities":[\#(rides)]}"#)
+        let basemap = StubTransport.Stub(status: 200, body: #"{"styleUrl":"https://map.test/style"}"#)
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [MapStyle.self]
+        let api = APIClient(baseURL: baseURL, transport: StubTransport([lit, basemap, lit, lit, lit, lit]))
+        return LitWorldModel(api: api, session: URLSession(configuration: configuration), source: LitWorldTiles())
+    }
+
+    private func focus(_ model: LitWorldModel) throws -> LitWorldModel.Focus {
+        guard case .loaded(let content) = model.state else { throw LightRideModel.Failure.map }
+        return content.focus
+    }
+
+    private func list(_ ids: String...) -> StubTransport.Stub {
+        let items = ids.map {
+            #"{"id":"\#($0)","type":"run","title":"Run","startedAt":"2026-01-02T08:00:00.000Z","distanceMeters":5000,"collectedCount":0,"isNoticed":false,"isOpened":false}"#
+        }
+        return .init(status: 200, body: "[\(items.joined(separator: ","))]")
+    }
+
+    func testAskingForTheSameRideTwiceMovesTwice() async throws {
+        let model = world(["a1", "a2"])
+        await model.load()
+        var before = try focus(model)
+        for _ in 1...2 {
+            await model.load(focus: WorldFocus(activity: "a1"))
+            let now = try focus(model)
+            XCTAssertEqual(now.activity, "a1")
+            XCTAssertTrue(now.moves(from: before))
+            before = now
+        }
+    }
+
+    func testAPlainReloadDoesNotMoveTheMap() async throws {
+        let container = AppContainer(baseURL: baseURL, transport: StubTransport([list("a2"), list("a2")]), store: MemoryCredentialStore())
+        let model = world(["a1", "a2"])
+        container.litWorldFocus = WorldFocus(activity: "a1")
+        _ = await container.newActivities.load()
+        await model.load(focus: container.litWorldFocus)
+        let before = try focus(model)
+        // The card still shows what it showed.
+        _ = await container.newActivities.load()
+        await model.load(focus: container.litWorldFocus)
+        XCTAssertFalse(try focus(model).moves(from: before))
+    }
+
+    func testANewActivityMovesTheMapAwayFromAnOldFocus() async throws {
+        // Newest first; the file that arrives last was recorded before the ride already on the card.
+        let transport = StubTransport([list("a3"), list("a3", "a2")])
+        let container = AppContainer(baseURL: baseURL, transport: transport, store: MemoryCredentialStore())
+        let model = world(["a1", "a2", "a3"])
+        _ = await container.newActivities.load()
+        XCTAssertEqual(container.litWorldFocus?.activity, "a3", "Already new when the app starts")
+
+        container.litWorldFocus = WorldFocus(activity: "a1")
+        await model.load(focus: container.litWorldFocus)
+        let before = try focus(model)
+        _ = await container.newActivities.load()
+        await model.load(focus: container.litWorldFocus)
+        let now = try focus(model)
+        XCTAssertEqual(now.activity, "a2")
+        XCTAssertTrue(now.moves(from: before))
+    }
+
+    func testTheEndOfTheSessionClearsTheFocus() {
+        let container = AppContainer(baseURL: baseURL, transport: StubTransport([]), store: MemoryCredentialStore())
+        container.litWorldFocus = WorldFocus(activity: "a1")
+        container.authState.update(status: .signedOut, user: nil)
+        XCTAssertNil(container.litWorldFocus)
+    }
+
     // MARK: Style of a ride
 
     func testStylesHaveTheServersNames() {

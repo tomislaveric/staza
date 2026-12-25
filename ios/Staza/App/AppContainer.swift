@@ -19,8 +19,8 @@ final class AppContainer {
     let authService: AuthService
     /// The one full screen for new files and videos.
     let overlay = ActivityOverlay()
-    /// The ride the lit world should show; nil for the newest.
-    var litWorldFocus: String?
+    /// The last request to show a ride in the lit world, by the player or for a new activity; nil for the newest.
+    var litWorldFocus: WorldFocus?
     let lightStyles: LightStyleStore
     let newActivities: NewActivitiesStore
     /// Bumped whenever player data changes (import, light style, reset) so tabs can reload.
@@ -40,8 +40,13 @@ final class AppContainer {
         lightStyles = LightStyleStore(api: client)
         let newActivities = NewActivitiesStore(api: client)
         self.newActivities = newActivities
-        authState.onSignedOut = { newActivities.forget() }
         authService = AuthService(api: client, session: manager, passkeys: passkeys ?? SystemPasskeyAuthorizer())
+        // The new activity glows on the map behind its card.
+        newActivities.onNew = { [weak self] in self?.litWorldFocus = WorldFocus(activity: $0) }
+        authState.onSignedOut = { [weak self] in
+            newActivities.forget()
+            self?.litWorldFocus = nil
+        }
     }
 
     /// A .fit handed to the app from the share sheet / "Open in".

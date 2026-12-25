@@ -89,8 +89,8 @@ final class StravaImportModel {
     private(set) var state: State = .loading
     private(set) var importingID: String?
     private(set) var importError: String?
-    /// Id of the activity that was just imported.
-    private(set) var imported: String?
+    /// False once the player has left the screen; an import goes on without it.
+    @ObservationIgnored var isOnScreen = true
     private let api: APIClient
     private let authenticator: StravaWebAuthenticating
 
@@ -159,14 +159,15 @@ final class StravaImportModel {
         }
     }
 
-    func importActivity(_ activity: StravaRecentActivity) async {
+    /// `onImported` gets the id of the new activity, and whether the screen is still there, before the list reloads.
+    func importActivity(_ activity: StravaRecentActivity, onImported: (_ id: String, _ isOnScreen: Bool) -> Void) async {
         guard importingID == nil else { return }
         importingID = activity.id
         importError = nil
         defer { importingID = nil }
         do {
             let response: ImportedActivityResponse = try await api.post("/api/integrations/strava/activities/\(activity.id)/import", as: ImportedActivityResponse.self)
-            imported = response.activity.id
+            onImported(response.activity.id, isOnScreen)
             await loadActivities()
         } catch {
             importError = describe(error)

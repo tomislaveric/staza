@@ -11,6 +11,9 @@ final class NewActivitiesStore {
         (activities ?? []).filter { $0.isNoticed == false && !noticedIds.contains($0.id) }
     }
 
+    /// Called with the newest activity that a load brought onto the card.
+    @ObservationIgnored var onNew: ((String) -> Void)?
+
     private let api: APIClient
     /// The last answer; nil until one arrived.
     private var activities: [ActivityHistoryItem]?
@@ -36,7 +39,9 @@ final class NewActivitiesStore {
         if let answer: [ActivityHistoryItem] = try? await api.get("/api/activities"), load > appliedLoad {
             appliedLoad = load
             if let activities { appeared = !Set(answer.map(\.id)).isSubset(of: activities.map(\.id)) }
+            let shown = Set(card.map(\.id))
             activities = answer
+            if let new = card.first(where: { !shown.contains($0.id) }) { onNew?(new.id) }
         }
         await sendNoticed()
         for id in unsentOpened { await sendOpened(id) }
