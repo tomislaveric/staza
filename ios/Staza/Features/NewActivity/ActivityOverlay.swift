@@ -14,8 +14,11 @@ final class ActivityOverlay {
     private(set) var current: Route?
     /// Shown one after the other, each when the one before is closed.
     private(set) var waiting: [Route] = []
-    /// An upload runs, or a video is being made or handed over. Set by the views.
+    /// An upload runs, or a video is being made or handed over. A file is busy from the start, before its screen
+    /// appears; after that the screens set it.
     var isBusy = false
+    /// The upload of the current file, once its screen has appeared.
+    @ObservationIgnored var upload: ActivityUpload?
 
     func open(_ route: Route) {
         guard route != current else { return }
@@ -39,8 +42,9 @@ final class ActivityOverlay {
     }
 
     private func show(_ route: Route?) {
-        if case .file(let file) = current { FitFileStaging.discard(file.fileURL) }
+        if case .file(let file) = current, upload?.leave() != true { FitFileStaging.discard(file.fileURL) }
+        upload = nil
         current = route
-        isBusy = false
+        if case .file = route { isBusy = true } else { isBusy = false }
     }
 }

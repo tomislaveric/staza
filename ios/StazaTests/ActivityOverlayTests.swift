@@ -29,7 +29,6 @@ final class ActivityOverlayTests: XCTestCase {
         let overlay = ActivityOverlay()
         let first = try stagedFile("first.fit"), second = try stagedFile("second.fit"), third = try stagedFile("third.fit")
         overlay.open(.file(first))
-        overlay.isBusy = true
         overlay.open(.file(second))
         overlay.open(.activity("a9"))
         overlay.open(.file(third))
@@ -38,10 +37,24 @@ final class ActivityOverlayTests: XCTestCase {
         for next in [ActivityOverlay.Route.file(second), .activity("a9"), .file(third)] {
             overlay.close()
             XCTAssertEqual(overlay.current, next)
-            XCTAssertFalse(overlay.isBusy)
+            // A file is about to upload, a video is not.
+            if case .file = next { XCTAssertTrue(overlay.isBusy) } else { XCTAssertFalse(overlay.isBusy) }
         }
         overlay.close()
         XCTAssertNil(overlay.current)
+    }
+
+    func testTwoFilesBeforeTheScreenAppearsAreBothKept() throws {
+        let overlay = ActivityOverlay()
+        let first = try stagedFile("first.fit"), second = try stagedFile("second.fit")
+        overlay.open(.file(first))
+        overlay.open(.file(second))
+        XCTAssertEqual(overlay.current, .file(first))
+        XCTAssertEqual(overlay.waiting, [.file(second)])
+        XCTAssertTrue(exists(first))
+        XCTAssertTrue(exists(second))
+        overlay.close()
+        overlay.close()
     }
 
     func testTheSameRouteWaitsOnce() {
@@ -64,7 +77,6 @@ final class ActivityOverlayTests: XCTestCase {
         let overlay = ActivityOverlay()
         let file = try stagedFile("ride.fit")
         overlay.open(.file(file))
-        overlay.isBusy = true
         overlay.open(.activity("a2"))
         overlay.finishImport(activityId: "a1")
         XCTAssertEqual(overlay.current, .activity("a1"))
@@ -79,6 +91,8 @@ final class ActivityOverlayTests: XCTestCase {
         overlay.open(.file(file))
         overlay.open(.file(file))
         XCTAssertTrue(exists(file))
+        // Its screen rests, for example at a failure.
+        overlay.isBusy = false
         overlay.open(.activity("a1"))
         XCTAssertEqual(overlay.current, .activity("a1"))
         XCTAssertFalse(exists(file))
@@ -95,7 +109,6 @@ final class ActivityOverlayTests: XCTestCase {
     func testFileSharedDuringAnUploadGetsItsTurn() throws {
         let container = AppContainer(transport: StubTransport([]), store: MemoryCredentialStore())
         container.receive(fileURL: try makeTempFile(named: "first.fit", bytes: [1]))
-        container.overlay.isBusy = true
         container.receive(fileURL: try makeTempFile(named: "shared.fit", bytes: [2]))
         container.overlay.finishImport(activityId: "a1")
         container.overlay.close()

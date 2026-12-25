@@ -54,18 +54,26 @@ final class GatedTransport: HTTPTransport, @unchecked Sendable {
     private let lock = NSLock()
     private var gate: CheckedContinuation<Void, Never>?
     private var isOpen = false
+    private let reportsAllSent: Bool
 
-    init(gate isGated: @escaping @Sendable (URLRequest) -> Bool, _ stubs: [StubTransport.Stub]) {
+    /// `reportsAllSent`: every request reports its whole body as sent before it is held.
+    init(gate isGated: @escaping @Sendable (URLRequest) -> Bool, reportsAllSent: Bool = false, _ stubs: [StubTransport.Stub]) {
         self.isGated = isGated
+        self.reportsAllSent = reportsAllSent
         inner = StubTransport(stubs)
     }
 
-    convenience init(gatedPath: String, _ stubs: [StubTransport.Stub]) {
-        self.init(gate: { $0.url?.path == gatedPath }, stubs)
+    convenience init(gatedPath: String, reportsAllSent: Bool = false, _ stubs: [StubTransport.Stub]) {
+        self.init(gate: { $0.url?.path == gatedPath }, reportsAllSent: reportsAllSent, stubs)
     }
 
     /// Whether a gated request is currently held.
     var isHolding: Bool { lock.withLock { gate != nil } }
+
+    func send(_ request: URLRequest, progress: (@Sendable (Double) -> Void)?) async throws -> (Data, HTTPURLResponse) {
+        if reportsAllSent { progress?(1) }
+        return try await send(request)
+    }
 
     func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
         if isGated(request) {

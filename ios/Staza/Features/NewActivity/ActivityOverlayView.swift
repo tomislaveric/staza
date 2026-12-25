@@ -22,8 +22,7 @@ struct ActivityOverlayView: View {
 private struct ActivityImportView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(AppContainer.self) private var container
-    @State private var model: ActivityImportModel?
-    @State private var work: Task<Void, Never>?
+    @State private var upload: ActivityUpload?
     let file: PendingFitImport
 
     var body: some View {
@@ -35,24 +34,22 @@ private struct ActivityImportView: View {
                     .foregroundStyle(StazaColor.textMuted)
                     .lineLimit(1)
                     .truncationMode(.middle)
-                phase(model?.state ?? .inspecting)
+                phase(upload?.state ?? .inspecting)
             }
             .padding(StazaSpacing.lg)
         }
-        .overlay(alignment: .topTrailing) {
-            OverlayCloseButton {
-                // Before the file is discarded, or the upload would fail on the missing file.
-                work?.cancel()
-                dismiss()
+        .overlay(alignment: .topTrailing) { OverlayCloseButton { dismiss() } }
+        .onAppear {
+            guard upload == nil else { return }
+            // Signing in again brings a new screen for an upload that already exists.
+            if let running = container.overlay.upload {
+                upload = running
+            } else {
+                let created = ActivityUpload(file: file, container: container)
+                upload = created
+                created.run { await $0.start() }
             }
         }
-        .onAppear {
-            guard model == nil else { return }
-            let created = ActivityImportModel(api: container.apiClient, file: file)
-            model = created
-            run { await created.start() }
-        }
-        .onDisappear { work?.cancel() }
     }
 
     @ViewBuilder
@@ -69,7 +66,7 @@ private struct ActivityImportView: View {
                     .foregroundStyle(StazaColor.textPrimary)
                     .accessibilityAddTraits(.isHeader)
                 ForEach(ImportSport.allCases) { sport in
-                    Button { run { await model?.choose(sport) } } label: { Text(sport.titleKey).frame(maxWidth: .infinity) }
+                    Button { upload?.run { await $0.choose(sport) } } label: { Text(sport.titleKey).frame(maxWidth: .infinity) }
                         .buttonStyle(.stazaSecondary)
                         .accessibilityIdentifier("importSport-\(sport.rawValue)")
                 }
@@ -92,7 +89,7 @@ private struct ActivityImportView: View {
                 .foregroundStyle(StazaColor.danger)
             }
             .accessibilityElement(children: .combine)
-            Button("action.retry") { run { await model?.retry() } }
+            Button("action.retry") { upload?.run { await $0.retry() } }
                 .buttonStyle(.stazaPrimaryWide)
                 .accessibilityIdentifier("retryImportButton")
         }
@@ -117,19 +114,6 @@ private struct ActivityImportView: View {
             }
         }
         .accessibilityElement(children: .combine)
-    }
-
-    /// Everything the model does runs here, so that ✕ stops it and nothing reaches another route.
-    private func run(_ step: @escaping @MainActor () async -> Void) {
-        let overlay = container.overlay, route = ActivityOverlay.Route.file(file)
-        guard overlay.current == route else { return }
-        overlay.isBusy = true
-        work = Task {
-            await step()
-            guard overlay.current == route else { return }
-            overlay.isBusy = false
-            if !Task.isCancelled, case .imported(let id) = model?.state { overlay.finishImport(activityId: id) }
-        }
     }
 }
 
