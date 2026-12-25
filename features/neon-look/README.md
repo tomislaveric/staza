@@ -2,7 +2,7 @@
 
 Brand and screens get the look of the video: light in the dark.
 
-**Status:** design approved by the user on 2026-12-25, built on the branch `neon-look`. Open: the run on a real iPhone.
+**Status:** design approved by the user on 2026-12-25, built and merged into `main`. Open: the run on a real iPhone.
 Concept: [light-up-your-world](../light-up-your-world/README.md).
 
 ## Goal
