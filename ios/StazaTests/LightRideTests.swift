@@ -727,6 +727,30 @@ final class LightRideTests: XCTestCase {
         model.stop()
     }
 
+    /// Signing out takes the whole screen away while a video is being made.
+    @MainActor
+    func testAScreenTakenAwayIsNoLongerBusy() async throws {
+        let container = AppContainer(transport: StubTransport([]), store: MemoryCredentialStore())
+        let detail = ActivityDetail(id: "a1", type: "ride", title: "", startedAt: "", distanceMeters: nil, durationSeconds: nil, replay: nil)
+        let window = UIWindow(windowScene: try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first))
+        var hasAppeared = false
+        let controller = UIHostingController(rootView: AnyView(LightRideView(detail: detail).onAppear { hasAppeared = true }.environment(container)))
+        window.rootViewController = controller
+        window.isHidden = false
+        defer { window.isHidden = true }
+        func settle(until condition: () -> Bool) async throws {
+            for _ in 0..<200 where !condition() { try await Task.sleep(for: .milliseconds(10)) }
+        }
+        try await settle { hasAppeared }
+        XCTAssertTrue(hasAppeared)
+        container.overlay.open(.activity("a1"))
+        container.overlay.setBusy(true, for: .activity("a1"))
+
+        controller.rootView = AnyView(Color.black)
+        try await settle { !container.overlay.isBusy }
+        XCTAssertFalse(container.overlay.isBusy)
+    }
+
     // MARK: Sharing
 
     private func renderer(kilometres: Double = 3) throws -> LightRideRenderer {

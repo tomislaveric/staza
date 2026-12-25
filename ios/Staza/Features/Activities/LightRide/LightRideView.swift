@@ -61,6 +61,8 @@ struct LightRideView: View {
         }
         .onDisappear {
             share.close()
+            // A view that is gone no longer hears of the change above.
+            container.overlay.setBusy(false, for: .activity(detail.id))
             model?.stop()
             // The world and the lists follow once the choice is saved.
             let container = container
@@ -214,6 +216,7 @@ struct LightRideView: View {
                             if chrome.showsMode { modePicker }
                             styles
                         }
+                        if container.lightStyles.unsaved.contains(detail.id) { notSaved }
                     }
                     if chrome.showsSkip {
                         Button("lightRide.skip") {
@@ -273,17 +276,25 @@ struct LightRideView: View {
     }
 
     private var styles: some View {
-        VStack(spacing: StazaSpacing.xs) {
-            HStack(spacing: StazaSpacing.md) {
-                ForEach(LightStyle.all) { style in styleButton(style) }
-            }
-            if container.lightStyles.unsaved.contains(detail.id) {
-                Text("lightRide.style.notSaved")
-                    .font(StazaFont.footnote)
-                    .foregroundStyle(StazaColor.danger)
-                    .accessibilityIdentifier("lightStyleNotSaved")
-            }
+        HStack(spacing: StazaSpacing.md) {
+            ForEach(LightStyle.all) { style in styleButton(style) }
         }
+        // A near miss is not a tap on the picture.
+        .background { Color.clear.contentShape(Rectangle()).onTapGesture { tap.extend() }.accessibilityHidden(true) }
+    }
+
+    /// A whole sentence, so it wraps instead of getting smaller.
+    private var notSaved: some View {
+        Text("lightRide.style.notSaved")
+            .font(StazaFont.footnote)
+            .foregroundStyle(StazaColor.danger)
+            .multilineTextAlignment(.center)
+            .lineLimit(nil)
+            .minimumScaleFactor(1)
+            .fixedSize(horizontal: false, vertical: true)
+            // Leaves room for the buttons.
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+            .accessibilityIdentifier("lightStyleNotSaved")
     }
 
     private func styleButton(_ style: LightStyle) -> some View {
