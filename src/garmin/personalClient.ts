@@ -92,8 +92,9 @@ export class GarminPersonalClient {
     if (!Array.isArray(list)) throw new GarminError("unexpected", "Garmin's answer is not a list of activities.");
     const activities = list.map(toActivity);
     // Otherwise a renamed field would look like activities without a route, and those are skipped for good.
-    if (list.length > 0 && list.every((item) => item.startLatitude === undefined)) {
-      throw new GarminError("unexpected", "No activity in Garmin's list has a startLatitude. Either all are indoors, or the field has a new name.");
+    const missing = ["startLatitude", "startLongitude"].find((field) => list.every((item) => item[field] === undefined));
+    if (list.length > 0 && missing) {
+      throw new GarminError("unexpected", `No activity in Garmin's list has a ${missing}. Either all are indoors, or the field has a new name.`);
     }
     return activities;
   }

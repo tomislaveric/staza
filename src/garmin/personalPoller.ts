@@ -53,11 +53,13 @@ export const pollGarmin = async ({ client, inbox, findPlayerId, intervalMs, prob
     const activities = await client.newest(first ? FIRST_LIST_LENGTH : LIST_LENGTH);
     problems.solved();
     const newestWithRoute = activities.find((activity) => activity.hasRoute);
-    await inbox.add(playerId, activities.map((activity) => ({
-      externalId: activity.id,
-      details: { title: activity.name, activityType: garminActivityType(activity.typeKey) },
-      status: activity.hasRoute && (!first || activity === newestWithRoute) ? "waiting" : "skipped"
-    })));
+    await inbox.add(playerId, activities.map((activity) => {
+      const { id: externalId, name: title, typeKey, hasRoute } = activity;
+      const wanted = hasRoute && (!first || activity === newestWithRoute);
+      return wanted
+        ? { externalId, status: "waiting", details: { title, activityType: garminActivityType(typeKey) } }
+        : { externalId, status: "skipped", details: {} };
+    }));
     return intervalMs;
   } catch (error) {
     if (!(error instanceof GarminError)) throw error;

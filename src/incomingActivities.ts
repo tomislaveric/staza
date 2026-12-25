@@ -63,10 +63,10 @@ const processItem = async (dependencies: IncomingDependencies, item: IncomingAct
   try {
     await inbox.imported(item, await importItem(dependencies, item));
   } catch (error) {
-    if (error instanceof ActivityImportRejectedError) return inbox.skipped(item);
-    if (error instanceof UserInputError) {
+    if (error instanceof ActivityImportRejectedError || error instanceof UserInputError) {
       await inbox.skipped(item);
-      console.error(`Garmin activity ${item.externalId} is skipped for good: no usable track file.`);
+      const reason = error instanceof ActivityImportRejectedError ? error.code : "no usable track file";
+      console.error(`Garmin activity ${item.externalId} is skipped for good: ${reason}.`);
       return;
     }
     logFailure(`Importing Garmin activity ${item.externalId}`, error);

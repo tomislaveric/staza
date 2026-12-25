@@ -112,6 +112,10 @@ describe("processIncoming", () => {
     expect(inbox.retryLater).not.toHaveBeenCalled();
     expect(inbox.imported).not.toHaveBeenCalled();
     expect(announcer.announce).not.toHaveBeenCalled();
+    expect(log.mock.calls).toEqual([
+      ["Garmin activity 1001 is skipped for good: no usable track file."],
+      ["Garmin activity 1002 is skipped for good: duplicate_activity."]
+    ]);
   });
 
   it("tries again later after any other error, goes on with the next, and logs no message", async () => {

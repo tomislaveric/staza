@@ -110,12 +110,18 @@ describe("GarminPersonalClient", () => {
   });
 
   it("reports a list that it does not understand", async () => {
-    const { startLatitude: _, ...withoutStart } = ride;
-    for (const body of [{ activities: [] }, [{ ...ride, activityId: undefined }], [{ ...ride, activityId: "../1" }], [null], [withoutStart]]) {
+    for (const body of [{ activities: [] }, [{ ...ride, activityId: undefined }], [{ ...ride, activityId: "../1" }], [null]]) {
       const error = await failure(setup(() => json(body)).client.newest(20));
       expect(error.code).toBe("unexpected");
       expect(error.message).not.toMatch(/56|3\.75|Ride/);
     }
+  });
+
+  it.each(["startLatitude", "startLongitude"])("reports a list in which no activity has a %s", async (field) => {
+    const { client } = setup(() => json([{ ...ride, [field]: undefined }, { activityId: 1000 }]));
+    const error = await failure(client.newest(20));
+    expect(error).toMatchObject({ code: "unexpected", message: expect.stringContaining(field) });
+    expect(error.message).not.toMatch(/56|3\.75|Ride/);
   });
 
   it("reports a failed connection without repeating what was sent", async () => {

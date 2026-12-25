@@ -39,6 +39,8 @@ describe("pollGarmin", () => {
     expect(inbox.add).toHaveBeenCalledWith("player-1", expect.anything());
     expect(statuses()).toEqual({ 4: "skipped", 3: "waiting", 2: "skipped", 1: "skipped" });
     expect(rows.get("3")!.details).toEqual({ title: "Ride 3", activityType: "cycling" });
+    // Never used, so not kept.
+    for (const id of ["4", "2", "1"]) expect(rows.get(id)!.details).toEqual({});
   });
 
   it("lets every new activity with a route in later", async () => {
