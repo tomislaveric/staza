@@ -137,7 +137,8 @@ use yet. Details: [remove-old-game](../remove-old-game/README.md).
 | Explore map with the full catalogue | The World; flashlight and collection follow |
 
 Account deletion is only in the app now. Google Play also asks for a way to do it on the web, so a small page has to exist
-before the Android app is published. The landing page still describes the former game and needs new content.
+before the Android app is published. The landing page has its own plan:
+[neon-landing-page](../neon-landing-page/README.md).
 
 ## Implementation plan
 

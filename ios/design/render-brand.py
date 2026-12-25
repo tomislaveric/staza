@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draws the app icon and the logo from the S-shaped trail. Needs rsvg-convert (brew install librsvg).
+"""Draws the app icon and the logo from the S-shaped trail, for the app and the landing page. Needs rsvg-convert (brew install librsvg).
 
 Usage: python3 ios/design/render-brand.py
 """
@@ -69,6 +69,19 @@ def mark():
     render(svg, ASSETS / "StazaMark.imageset" / "mark.png", 792)
 
 
+def web():
+    """Logo and icon of the landing page. The word stays the last line that starts with a path: `logo` reads it."""
+    assets = pathlib.Path(__file__).resolve().parents[2] / "public/assets"
+    word = [line for line in (assets / "logo-full.svg").read_text().splitlines() if line.startswith("<path")][-1]
+    (assets / "logo-full.svg").write_text(f"""<svg xmlns="http://www.w3.org/2000/svg" width="122" height="56" viewBox="-4 -4 122 56">
+<g transform="scale(0.6)">{tube(halo=0.8)}</g>
+{word}
+</svg>
+""")
+    (assets / "favicon.svg").write_text(f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 3.3333 80 80">{tube(halo=0.6)}</svg>
+""")
+
+
 if __name__ == "__main__":
     icon("AppIcon-1024.png", '<rect width="1024" height="1024" fill="url(#night)"/>')
     # The system puts its own dark background behind this one.
@@ -77,3 +90,4 @@ if __name__ == "__main__":
     icon("AppIcon-tinted-1024.png", '<rect width="1024" height="1024" fill="#000"/>', core="#FFFFFF", gold="#C4C4C4", glow="#8A8A8A", start="#A0A0A0")
     logo()
     mark()
+    web()

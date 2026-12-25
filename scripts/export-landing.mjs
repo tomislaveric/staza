@@ -31,9 +31,9 @@ const locales = [
 ];
 
 const localReferences = (source) =>
-  [...source.matchAll(/(?:src|href)="(\/[^"#?]+)"/g)]
+  [...source.matchAll(/(?:src|href|poster)="(\/[^"#?]+)"/g)]
     .map((match) => match[1])
-    .filter((reference) => /\.(svg|jpg|jpeg|png|webp|css|js)$/.test(reference));
+    .filter((reference) => /\.(svg|jpg|jpeg|png|webp|mp4|css|js)$/.test(reference));
 
 const assertNoUnresolvedPlaceholders = (html, locale) => {
   const unresolved = [...html.matchAll(/\{\{\s*landing\.[^}]*\}\}/g)].map((match) => match[0]);
@@ -76,7 +76,7 @@ const main = async () => {
     renderedDocuments.push({ relativePath, html: rendered });
   }
 
-  // Stage the landing supporting files (landing.css, landing.js, assets/).
+  // Stage the landing supporting files (styles, scripts, assets/).
   // Exclude the template index.html: the localized pages are rendered to the
   // staging root and the raw template still contains placeholders.
   const templateDocument = path.join(landingSource, "index.html");
