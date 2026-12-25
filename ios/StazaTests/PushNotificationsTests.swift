@@ -199,7 +199,7 @@ final class PushNotificationsTests: XCTestCase {
 
     /// The screens themselves: nothing over the sign-in, the video as soon as the player is signed in.
     func testATapWhileSignedOutOpensTheVideoAfterSigningIn() async throws {
-        let container = container()
+        let phone = Phone(.authorized), container = container(phone)
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let window = UIWindow(windowScene: scene)
         let root = UIHostingController(rootView: RootView().environment(container).environment(container.authState))
@@ -212,10 +212,13 @@ final class PushNotificationsTests: XCTestCase {
         XCTAssertEqual(container.authState.status, .signedOut)
         try await Task.sleep(for: .milliseconds(500))
         XCTAssertNil(root.presentedViewController)
+        XCTAssertEqual(phone.registered, 0)
 
         container.authState.update(status: .signedIn, user: nil)
         for _ in 0..<100 where root.presentedViewController == nil { try await Task.sleep(for: .milliseconds(50)) }
         XCTAssertNotNil(root.presentedViewController)
+        for _ in 0..<100 where phone.registered == 0 { try await Task.sleep(for: .milliseconds(50)) }
+        XCTAssertGreaterThan(phone.registered, 0, "Signing in registers the phone")
         XCTAssertEqual(container.overlay.current, .activity("a1"))
     }
 
