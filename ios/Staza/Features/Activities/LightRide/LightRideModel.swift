@@ -105,10 +105,14 @@ final class LightRideModel {
         } else {
             let reduceMotion = reduceMotion
             renderer = try await Task.detached(priority: .userInitiated) { try Self.clip(mode, scene, reduceMotion: reduceMotion) }.value
+        }
+        // Also for a clip seen before, which has dropped its beginning since. Not for the one playing:
+        // waiting would take its city away.
+        if case .loaded(let shown) = state, shown === renderer {} else {
             await renderer.stream?.waitUntilReady(time: 0)
             try Task.checkCancellation()
-            clips[mode] = renderer
         }
+        clips[mode] = renderer
         // The player may have changed their mind while it was loading.
         guard self.mode == mode else { return }
         renderer.style = style

@@ -1,6 +1,8 @@
 import AVFoundation
 import Metal
+import MetalKit
 import simd
+import SwiftUI
 import XCTest
 @testable import Staza
 
@@ -421,6 +423,139 @@ final class LightRideTests: XCTestCase {
         XCTAssertTrue(stream.update(time: 0))
         XCTAssertFalse(stream.visible(at: 0).isEmpty)
         stream.stop()
+    }
+
+    func testTheEndPictureHasItsCity() throws {
+        let route = try XCTUnwrap(LightRideRoute(coordinates: ride(meters: 3_000)))
+        let timeline = LightRideTimeline(route: route)
+        XCTAssertFalse(LightRideTilePlan(timeline: timeline).ids(at: timeline.duration).isEmpty)
+    }
+
+    func testTheBeginningIsNotLoadedAgainAtTheEnd() async throws {
+        let device = try XCTUnwrap(MTLCreateSystemDefaultDevice())
+        let route = try XCTUnwrap(LightRideRoute(coordinates: ride(meters: 107_000)))
+        let timeline = LightRideTimeline(route: route)
+        let plan = LightRideTilePlan(timeline: timeline)
+        let stream = LightRideStream(device: device, plan: plan, route: route, field: LightField(route: route), gates: []) { _ in nil }
+        await stream.waitUntilReady(time: timeline.duration)
+        XCTAssertTrue(stream.visible(at: 0).isEmpty)
+        stream.stop()
+    }
+
+    // MARK: Playback
+
+    private func shortTimeline() throws -> LightRideTimeline {
+        LightRideTimeline(route: try XCTUnwrap(LightRideRoute(coordinates: ride(meters: 3_000))))
+    }
+
+    /// Draws as often as needed to get one second past the end.
+    @MainActor
+    private func play(_ clock: LightRideClock, _ timeline: LightRideTimeline) -> (time: Double, now: CFTimeInterval) {
+        var time = 0.0, now = 0.0
+        while now < timeline.duration + 1 {
+            now += 0.1
+            time = clock.advance(now: now, timeline: timeline) { _ in true }
+        }
+        return (time, now)
+    }
+
+    @MainActor
+    func testClockStopsAtTheEnd() throws {
+        let timeline = try shortTimeline(), clock = LightRideClock()
+        let end = play(clock, timeline)
+        XCTAssertEqual(end.time, timeline.duration)
+        XCTAssertTrue(clock.isFinished)
+        for step in 1...5 {
+            XCTAssertEqual(clock.advance(now: end.now + Double(step) / 10, timeline: timeline) { _ in true }, timeline.duration)
+            XCTAssertTrue(clock.isFinished)
+        }
+    }
+
+    @MainActor
+    func testReplayWaitsUntilTheBeginningIsLoaded() throws {
+        let timeline = try shortTimeline(), clock = LightRideClock()
+        let end = play(clock, timeline)
+        clock.replay()
+        XCTAssertFalse(clock.isFinished)
+        var asked: [Double] = []
+        XCTAssertEqual(clock.advance(now: end.now + 0.1, timeline: timeline) { asked.append($0); return false }, timeline.duration)
+        XCTAssertEqual(asked, [0])
+        XCTAssertFalse(clock.isFinished)
+        XCTAssertTrue(clock.showsTitle, "The picture stays")
+        XCTAssertEqual(clock.advance(now: end.now + 0.2, timeline: timeline) { _ in true }, 0)
+        XCTAssertFalse(clock.isFinished)
+        XCTAssertFalse(clock.showsTitle)
+        XCTAssertEqual(clock.advance(now: end.now + 0.3, timeline: timeline) { _ in true }, 0.1, accuracy: 1e-6, "Plays on")
+    }
+
+    @MainActor
+    func testSkipToEndWaitsAndThenFinishes() throws {
+        let timeline = try shortTimeline(), clock = LightRideClock()
+        _ = clock.advance(now: 0, timeline: timeline) { _ in true }
+        let before = clock.advance(now: 0.1, timeline: timeline) { _ in true }
+        clock.skipToEnd()
+        var asked: [Double] = []
+        XCTAssertEqual(clock.advance(now: 0.2, timeline: timeline) { asked.append($0); return false }, before)
+        XCTAssertEqual(asked, [timeline.duration])
+        XCTAssertFalse(clock.isFinished)
+        XCTAssertFalse(clock.showsTitle)
+        XCTAssertEqual(clock.advance(now: 0.3, timeline: timeline) { _ in true }, timeline.duration)
+        XCTAssertTrue(clock.showsTitle)
+        XCTAssertTrue(clock.isFinished)
+    }
+
+    @MainActor
+    func testResetStartsOverAtOnce() throws {
+        let timeline = try shortTimeline(), clock = LightRideClock()
+        let end = play(clock, timeline)
+        clock.replay()
+        clock.reset()
+        XCTAssertFalse(clock.isFinished)
+        XCTAssertFalse(clock.showsTitle)
+        XCTAssertEqual(clock.advance(now: end.now + 5, timeline: timeline) { _ in false }, 0)
+    }
+
+    /// In a real view: drawing pauses on the last picture, still follows the style, and resumes.
+    @MainActor
+    func testDrawingRestsOnTheLastPicture() async throws {
+        let renderer = try renderer(), clock = LightRideClock()
+        let window = UIWindow(windowScene: try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first))
+        func host(isExporting: Bool) -> LightRideMetalView {
+            LightRideMetalView(renderer: renderer, clock: clock, style: renderer.style, isExporting: isExporting)
+        }
+        let controller = UIHostingController(rootView: host(isExporting: false))
+        window.rootViewController = controller
+        window.isHidden = false
+        defer { window.isHidden = true }
+        func find(_ view: UIView) -> MTKView? { view as? MTKView ?? view.subviews.lazy.compactMap(find).first }
+        func settle(until condition: () -> Bool) async throws {
+            for _ in 0..<200 where !condition() { try await Task.sleep(for: .milliseconds(10)) }
+            XCTAssertTrue(condition())
+        }
+        try await settle { find(controller.view) != nil }
+        let view = try XCTUnwrap(find(controller.view))
+        let coordinator = try XCTUnwrap(view.delegate as? LightRideMetalView.Coordinator)
+
+        clock.skipToEnd()
+        try await settle { view.isPaused && coordinator.drawnStyle == LightStyle.sodium.id }
+
+        renderer.style = .neon
+        controller.rootView = host(isExporting: false)
+        try await settle { coordinator.drawnStyle == LightStyle.neon.id }
+        XCTAssertTrue(view.isPaused)
+
+        // No drawing while the export runs, one picture afterwards.
+        renderer.style = .aurora
+        controller.rootView = host(isExporting: true)
+        try await Task.sleep(for: .milliseconds(100))
+        XCTAssertTrue(view.isPaused)
+        XCTAssertNil(coordinator.drawnStyle)
+        controller.rootView = host(isExporting: false)
+        try await settle { coordinator.drawnStyle == LightStyle.aurora.id }
+        XCTAssertTrue(view.isPaused)
+
+        clock.replay()
+        try await settle { !view.isPaused }
     }
 
     // MARK: Picture

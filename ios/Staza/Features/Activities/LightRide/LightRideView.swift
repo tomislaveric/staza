@@ -1,4 +1,3 @@
-import MetalKit
 import SwiftUI
 
 /// The light ride in full screen: the city lights up behind the rider, no map panels on top.
@@ -26,7 +25,8 @@ struct LightRideView: View {
                 StazaStateView(systemImage: "moon.stars", title: Text(message(failure)))
                     .padding(StazaSpacing.lg)
             case .loaded(let renderer):
-                LightRideMetalView(renderer: renderer, clock: clock, isPaused: share.isMaking || share.video != nil)
+                LightRideMetalView(renderer: renderer, clock: clock, style: model?.style ?? .sodium,
+                                   isExporting: share.isMaking || share.video != nil)
                     // A new clip gets a new view and starts from its beginning.
                     .id(ObjectIdentifier(renderer))
                     .accessibilityElement()
@@ -243,79 +243,6 @@ struct LightRideView: View {
         case .tooShort: "lightRide.error.tooShort"
         case .map: "lightRide.error.map"
         case .graphics: "lightRide.error.graphics"
-        }
-    }
-}
-
-/// Clip time, looping. It waits when the city ahead is not loaded yet, like a video that buffers.
-@MainActor
-@Observable
-final class LightRideClock {
-    private(set) var showsTitle = false
-    @ObservationIgnored private var elapsed = 0.0
-    @ObservationIgnored private var last: CFTimeInterval?
-
-    func restart() {
-        elapsed = 0
-        last = nil
-        showsTitle = false
-    }
-
-    func advance(now: CFTimeInterval, timeline: LightRideTimeline, isReady: (Double) -> Bool) -> Double {
-        // A pause (app in the background) does not skip ahead.
-        var next = elapsed + (last.map { min(0.1, max(0, now - $0)) } ?? 0)
-        last = now
-        if next > timeline.duration { next = 0 }
-        if isReady(next) { elapsed = next }
-        let isTitle = elapsed > timeline.titleStart
-        if isTitle != showsTitle { showsTitle = isTitle }
-        return elapsed
-    }
-}
-
-private struct LightRideMetalView: UIViewRepresentable {
-    let renderer: LightRideRenderer
-    let clock: LightRideClock
-    /// Leaves the graphics chip to the export.
-    let isPaused: Bool
-
-    func makeCoordinator() -> Coordinator { Coordinator(renderer: renderer, clock: clock) }
-
-    func makeUIView(context: Context) -> MTKView {
-        let view = MTKView(frame: .zero, device: renderer.device)
-        view.colorPixelFormat = LightRideRenderer.outputFormat
-        view.preferredFramesPerSecond = 60
-        view.isOpaque = true
-        view.delegate = context.coordinator
-        clock.restart()
-        return view
-    }
-
-    func updateUIView(_ view: MTKView, context: Context) { view.isPaused = isPaused }
-
-    static func dismantleUIView(_ view: MTKView, coordinator: Coordinator) {
-        view.isPaused = true
-        view.delegate = nil
-    }
-
-    @MainActor
-    final class Coordinator: NSObject, MTKViewDelegate {
-        private let renderer: LightRideRenderer
-        private let clock: LightRideClock
-
-        init(renderer: LightRideRenderer, clock: LightRideClock) {
-            self.renderer = renderer
-            self.clock = clock
-        }
-
-        func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {}
-
-        func draw(in view: MTKView) {
-            guard let drawable = view.currentDrawable, let commands = renderer.queue.makeCommandBuffer() else { return }
-            let time = clock.advance(now: CACurrentMediaTime(), timeline: renderer.timeline) { renderer.stream?.update(time: $0) ?? true }
-            renderer.encode(time: time, into: drawable.texture, commands: commands)
-            commands.present(drawable)
-            commands.commit()
         }
     }
 }

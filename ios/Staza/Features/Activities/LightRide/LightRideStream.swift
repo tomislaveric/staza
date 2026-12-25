@@ -20,7 +20,6 @@ struct LightRideTilePlan {
     /// In the order in which they are first needed.
     let entries: [Entry]
     let isCompact: Bool
-    let duration: Double
 
     init(timeline: LightRideTimeline, gates: [SIMD2<Float>] = [], reduceMotion: Bool = false) {
         let route = timeline.route
@@ -46,7 +45,6 @@ struct LightRideTilePlan {
         isCompact = places.count <= Self.compactTiles
 
         let end = timeline.duration
-        duration = end
         var visible: [LightRideCity.TileID: [ClosedRange<Double>]] = [:]
         for tick in 0...Int((end / Self.step).rounded(.up)) {
             let time = min(end, Double(tick) * Self.step)
@@ -139,13 +137,9 @@ final class LightRideStream: @unchecked Sendable {
     func update(time: Double) -> Bool {
         lock.withLock {
             guard !isStopped else { return true }
-            let duration = plan.duration
             var wanted: [(id: LightRideCity.TileID, from: Double)] = [], isReady = true
             for entry in plan.entries {
-                // The clip loops, so its beginning is due again near the end.
-                let next = entry.visible.first { $0.upperBound >= time && $0.lowerBound <= time + Self.lead }?.lowerBound
-                    ?? (entry.visible[0].lowerBound <= time + Self.lead - duration ? entry.visible[0].lowerBound + duration : nil)
-                guard let next else { continue }
+                guard let next = entry.visible.first(where: { $0.upperBound >= time && $0.lowerBound <= time + Self.lead })?.lowerBound else { continue }
                 wanted.append((entry.id, next))
                 if next <= time, meshes[entry.id] == nil { isReady = false }
             }
