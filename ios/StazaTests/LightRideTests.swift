@@ -40,26 +40,49 @@ final class LightRideTests: XCTestCase {
         XCTAssertNil(LightRideRoute(coordinates: []))
     }
 
-    func testTheStretchWithTheHighlightWins() throws {
-        let coordinates = ride(meters: 20_000)
-        let highlight = coordinates[1_600]
-        let route = try XCTUnwrap(LightRideRoute(coordinates: coordinates, highlights: [highlight]))
-        XCTAssertEqual(route.length, Float(LightRideRoute.maximumMeters), accuracy: 10)
-        let place = route.project(highlight)
-        XCTAssertLessThan(route.line.map { simd_distance($0, place) }.min() ?? .infinity, 10)
+    func testTheWholeRideIsThere() throws {
+        let route = try XCTUnwrap(LightRideRoute(coordinates: ride(meters: 100_000)))
+        XCTAssertEqual(route.length, 99_000, accuracy: 30)
     }
 
-    func testLightArrivesLaterFartherAlongAndAside() {
-        let line = (0...200).map { SIMD2<Float>(0, Float($0) * LightRideRoute.spacing) }
-        let field = LightField(line: line)
-        func arrival(_ place: SIMD2<Float>) -> Float {
-            let cell = (place - field.minimum) / LightField.cell
-            return field.values[Int(cell.y) * field.width + Int(cell.x)].x
+    func testMomentsAreFoundByTimeSoASecondPassCounts() throws {
+        // 5 km out and back again, one point every 10 m and second.
+        let out = ride(meters: 5_000), all = [LightRideRoute.Coordinate](out + out.reversed())
+        // The recording ends 1 km before home, so only the start is near it.
+        let coordinates = Array(all.prefix(900))
+        let route = try XCTUnwrap(LightRideRoute(coordinates: coordinates, times: coordinates.indices.map(Double.init)))
+        let there = try XCTUnwrap(route.meters(atTime: 350)), back = try XCTUnwrap(route.meters(atTime: 650))
+        XCTAssertGreaterThan(back - there, 2_500)
+        XCTAssertNil(route.meters(atTime: 10), "Private near the start")
+    }
+
+    func testABrokenRecordingSplitsTheRide() throws {
+        let part = ride(meters: 4_000)
+        let far = part.map { LightRideRoute.Coordinate(latitude: $0.latitude + 0.1, longitude: $0.longitude) }
+        let route = try XCTUnwrap(LightRideRoute(coordinates: part + far))
+        XCTAssertEqual(route.stretches.count, 2)
+        XCTAssertEqual(route.stretches[0].upperBound, route.stretches[1].lowerBound)
+    }
+
+    func testLightArrivesLaterFartherAlongAndAside() throws {
+        let route = try XCTUnwrap(LightRideRoute(coordinates: ride(meters: 4_000)))
+        let field = LightField(route: route), start = route.line[0]
+        func at(_ aside: Float, _ along: Float) -> SIMD2<Float> { start + SIMD2(aside, along) }
+        XCTAssertLessThan(field.arrival(at: at(0, 100)), field.arrival(at: at(0, 800)))
+        XCTAssertLessThan(field.arrival(at: at(0, 500)), field.arrival(at: at(300, 500)))
+        XCTAssertEqual(field.distance(at: at(300, 500)), 300, accuracy: 20)
+        XCTAssertEqual(field.distance(at: at(9_000, 0)), .infinity)
+    }
+
+    func testTheLightStaysPreciseAfterAHundredKilometres() throws {
+        let route = try XCTUnwrap(LightRideRoute(coordinates: ride(meters: 101_000)))
+        let field = LightField(route: route)
+        for meters in [Float(1_000), 50_000, 99_000] {
+            let place = LightRideRoute.position(on: route.line, at: meters, within: route.stretches[0])
+            // The wave runs ahead of the rider, but never farther than a fifth of its reach.
+            XCTAssertLessThan(field.arrival(at: place), meters + field.cell)
+            XCTAssertGreaterThan(field.arrival(at: place), meters - LightField.margin / 5 - 1.5 * field.cell)
         }
-        XCTAssertLessThan(arrival([0, 100]), arrival([0, 800]))
-        XCTAssertLessThan(arrival([0, 500]), arrival([300, 500]))
-        XCTAssertEqual(field.distance(at: [300, 500]), 300, accuracy: 20)
-        XCTAssertEqual(field.distance(at: [9_000, 0]), .infinity)
     }
 
     // MARK: Triangles
@@ -111,32 +134,215 @@ final class LightRideTests: XCTestCase {
 
     // MARK: Clip
 
-    func testTheClipOpensLitAndEndsWithTheWholeStretch() throws {
-        let timeline = LightRideTimeline(route: try XCTUnwrap(LightRideRoute(coordinates: ride(meters: 5_000))))
-        XCTAssertEqual(timeline.ridden(at: 0), LightRideTimeline.headStart)
-        XCTAssertEqual(timeline.ridden(at: LightRideTimeline.duration), timeline.route.length, accuracy: 0.5)
-        let steps = stride(from: 0, through: LightRideTimeline.duration, by: 0.1).map { timeline.ridden(at: $0) }
-        XCTAssertEqual(steps, steps.sorted())
-        XCTAssertEqual(timeline.frame(at: LightRideTimeline.duration).rise, 1)
-        // Reduce Motion: no flight, the camera stays above.
-        XCTAssertEqual(timeline.frame(at: 0, reduceMotion: true).rise, 1)
+    private func find(_ meters: Float, _ shape: LightRideMoment.Shape = .castle, isNew: Bool = true, on route: LightRideRoute) -> LightRideMoment {
+        let place = LightRideRoute.position(on: route.line, at: meters, within: route.stretch(at: meters))
+        return LightRideMoment(kind: .find(shape), meters: meters, place: route.roadside(place, at: meters), name: "Find", isNew: isNew)
     }
 
-    func testEveryStyleRenders() throws {
+    private func flowline(_ meters: Float, length: Float = 1_500, isNew: Bool = true, on route: LightRideRoute) -> LightRideMoment {
+        LightRideMoment(kind: .flowline(length: length), meters: meters,
+                        place: LightRideRoute.position(on: route.line, at: meters, within: route.stretch(at: meters)), name: "Flowline", isNew: isNew)
+    }
+
+    private func speed(_ timeline: LightRideTimeline, at time: Double) -> Float {
+        (timeline.ridden(at: time + 0.05) - timeline.ridden(at: time - 0.05)) / 0.1
+    }
+
+    func testAFullRideNeverTakesLongerThanAMinute() throws {
+        for kilometres in [2.0, 10, 40, 107, 300] {
+            let route = try XCTUnwrap(LightRideRoute(coordinates: ride(meters: kilometres * 1_000)))
+            let many = stride(from: Float(600), to: route.length - 300, by: max(700, route.length / 40)).map { find($0, on: route) }
+            for moments in [[], many] {
+                let timeline = LightRideTimeline(route: route, moments: moments)
+                XCTAssertLessThanOrEqual(timeline.duration, 60.001, "\(kilometres) km, \(moments.count) moments")
+                XCTAssertEqual(timeline.ridden(at: timeline.rideEnd), route.length, accuracy: 1)
+                let steps = stride(from: 0, through: timeline.duration, by: 0.1).map { timeline.ridden(at: $0) }
+                XCTAssertEqual(steps, steps.sorted(), "Never backwards")
+                XCTAssertTrue(timeline.times.allSatisfy { $0 != nil }, "Every moment is ridden past")
+            }
+        }
+    }
+
+    func testTheClipOpensLitAndEndsWithTheWholeRide() throws {
+        let timeline = LightRideTimeline(route: try XCTUnwrap(LightRideRoute(coordinates: ride(meters: 5_000))))
+        XCTAssertEqual(timeline.ridden(at: 0), LightRideTimeline.headStart, accuracy: 1)
+        XCTAssertEqual(timeline.frame(at: timeline.duration).rise, 1)
+        // Reduce Motion: no flight, the camera stays above.
+        XCTAssertEqual(timeline.frame(at: 0, reduceMotion: true).rise, 1)
+        XCTAssertEqual(timeline.frame(at: 0, reduceMotion: true).eye.z, timeline.frame(at: timeline.duration).eye.z, accuracy: 1)
+    }
+
+    func testTheRideSlowsDownAtMomentsAndFliesBetweenThem() throws {
+        let route = try XCTUnwrap(LightRideRoute(coordinates: ride(meters: 60_000)))
+        let timeline = LightRideTimeline(route: route, moments: [find(15_000, on: route), flowline(40_000, on: route)])
+        XCTAssertEqual(timeline.staged, [0, 1])
+        let atFind = try XCTUnwrap(timeline.times[0]), atGate = try XCTUnwrap(timeline.times[1])
+        XCTAssertLessThan(speed(timeline, at: atFind), 120)
+        XCTAssertLessThan(speed(timeline, at: atGate - 0.1), 40, "Almost a standstill at the gate")
+        XCTAssertGreaterThan(speed(timeline, at: atGate + 1), 250, "Then the launch")
+        let between = (atFind + atGate) / 2
+        XCTAssertGreaterThan(speed(timeline, at: between), 1_000)
+        XCTAssertGreaterThan(timeline.frame(at: between).eye.z, 3 * timeline.frame(at: atFind).eye.z, "High while fast")
+    }
+
+    func testTheCameraMovesWithoutJumps() throws {
+        let route = try XCTUnwrap(LightRideRoute(coordinates: ride(meters: 60_000)))
+        let timeline = LightRideTimeline(route: route, moments: [find(9_000, on: route), flowline(30_000, on: route)])
+        var last = timeline.frame(at: 0), lastStep: SIMD3<Float>?
+        for tick in 1...Int(timeline.duration * 60) {
+            let frame = timeline.frame(at: Double(tick) / 60), step = frame.eye - last.eye
+            if let lastStep {
+                // Speed changes stay small compared with how far away the camera is.
+                XCTAssertLessThan(simd_distance(step, lastStep), 0.02 * frame.eye.z + 1, "at \(Double(tick) / 60) s")
+            }
+            (last, lastStep) = (frame, step)
+        }
+    }
+
+    func testNewMomentsComeBeforeRepeats() throws {
+        let route = try XCTUnwrap(LightRideRoute(coordinates: ride(meters: 107_000)))
+        let repeats = stride(from: Float(5_000), to: 100_000, by: 5_000).map { find($0, isNew: false, on: route) }
+        let timeline = LightRideTimeline(route: route, moments: repeats + [flowline(52_000, on: route), find(97_500, on: route)])
+        XCTAssertTrue(timeline.staged.contains { timeline.moments[$0].isFlowline })
+        XCTAssertTrue(timeline.staged.contains { timeline.moments[$0].isFind && timeline.moments[$0].isNew })
+        XCTAssertLessThan(timeline.staged.count, timeline.moments.count)
+    }
+
+    func testHighlightsAreShortAndShowOnlyMoments() throws {
+        let route = try XCTUnwrap(LightRideRoute(coordinates: ride(meters: 107_000)))
+        let moments = [find(10_000, on: route), flowline(30_000, on: route), find(50_000, on: route), flowline(70_000, on: route), find(90_000, on: route)]
+        let timeline = LightRideTimeline(route: route, moments: moments, mode: .highlights)
+        XCTAssertLessThan(timeline.duration, 30)
+        XCTAssertGreaterThanOrEqual(timeline.staged.count, 3)
+        XCTAssertEqual(timeline.shots.count, timeline.staged.count)
+        for index in timeline.staged { XCTAssertNotNil(timeline.times[index]) }
+        XCTAssertEqual(timeline.frame(at: timeline.shots[1].start).fade, 0, accuracy: 0.01, "Dark at the cut")
+        XCTAssertEqual(timeline.frame(at: 0).fade, 1, "The first picture is bright")
+        XCTAssertEqual(timeline.ridden(at: timeline.duration), route.length, accuracy: 1)
+    }
+
+    func testHighlightsShowFlowlinesAndFinds() throws {
+        let route = try XCTUnwrap(LightRideRoute(coordinates: ride(meters: 107_000)))
+        let flowlines = stride(from: Float(10_000), to: 90_000, by: 10_000).map { flowline($0, on: route) }
+        let timeline = LightRideTimeline(route: route, moments: flowlines + [find(95_000, on: route)], mode: .highlights)
+        XCTAssertTrue(timeline.staged.contains { timeline.moments[$0].isFind })
+        XCTAssertTrue(timeline.staged.contains { timeline.moments[$0].isFlowline })
+    }
+
+    func testHighlightsWorkWithoutAnyMoment() throws {
+        for kilometres in [1.6, 40] {
+            let route = try XCTUnwrap(LightRideRoute(coordinates: ride(meters: kilometres * 1_000)))
+            let timeline = LightRideTimeline(route: route, mode: .highlights)
+            XCTAssertEqual(timeline.shots.count, 1)
+            XCTAssertLessThan(timeline.duration, 25)
+        }
+    }
+
+    // MARK: Streaming
+
+    func testOnlyTheCityAroundTheCameraIsLoaded() throws {
+        let route = try XCTUnwrap(LightRideRoute(coordinates: ride(meters: 107_000)))
+        let timeline = LightRideTimeline(route: route, moments: [flowline(40_000, on: route)])
+        let plan = LightRideTilePlan(timeline: timeline, gates: [timeline.moments[0].place])
+        XCTAssertFalse(plan.isCompact)
+        XCTAssertGreaterThan(plan.entries.count, 100)
+        for time in stride(from: 0, to: timeline.riseStart, by: 0.5) {
+            let ids = plan.ids(at: time), frame = timeline.frame(at: time)
+            XCTAssertLessThan(ids.count, 45)
+            let coordinate = LightRideTilePlan.coordinate(frame.rider, route)
+            let place = LightRideCity.tileCoordinate(coordinate, zoom: 14)
+            XCTAssertTrue(ids.contains(.init(z: 14, x: Int(place.x), y: Int(place.y))), "The rider's own tile at \(time) s")
+        }
+    }
+
+    func testAMissingTileDoesNotStopTheRide() async throws {
         let device = try XCTUnwrap(MTLCreateSystemDefaultDevice())
         let route = try XCTUnwrap(LightRideRoute(coordinates: ride(meters: 3_000)))
-        let renderer = try LightRideRenderer(device: device, route: route, field: LightField(line: route.line), city: LightRideCity())
+        let plan = LightRideTilePlan(timeline: LightRideTimeline(route: route))
+        let stream = LightRideStream(device: device, plan: plan, route: route, field: LightField(route: route), gates: []) { _ in nil }
+        await stream.waitUntilReady(time: 0)
+        XCTAssertTrue(stream.update(time: 0))
+        XCTAssertFalse(stream.visible(at: 0).isEmpty)
+        stream.stop()
+    }
+
+    // MARK: Picture
+
+    func testEveryShapeIsMadeOfAModestNumberOfPoints() {
+        for shape in LightRideMoment.Shape.allCases {
+            let points = LightRideShapes.points(shape)
+            XCTAssertTrue((300...3_500).contains(points.count), "\(shape): \(points.count)")
+            XCTAssertTrue(points.allSatisfy { abs($0.x) < 1.4 && abs($0.y) < 1.4 && $0.z > -0.1 && $0.z < 1.4 }, "\(shape)")
+            XCTAssertEqual(points, LightRideShapes.points(shape), "Always the same")
+        }
+    }
+
+    private func picture(_ renderer: LightRideRenderer, at time: Double) throws -> [UInt8] {
         let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: LightRideRenderer.outputFormat, width: 90, height: 160, mipmapped: false)
         descriptor.usage = [.renderTarget, .shaderRead]
-        let output = try XCTUnwrap(device.makeTexture(descriptor: descriptor))
+        descriptor.storageMode = .shared
+        let output = try XCTUnwrap(renderer.device.makeTexture(descriptor: descriptor)), commands = try XCTUnwrap(renderer.queue.makeCommandBuffer())
+        renderer.encode(time: time, into: output, commands: commands)
+        commands.commit()
+        commands.waitUntilCompleted()
+        XCTAssertNil(commands.error, renderer.style.id)
+        var pixels = [UInt8](repeating: 0, count: 90 * 160 * 4)
+        output.getBytes(&pixels, bytesPerRow: 90 * 4, from: MTLRegionMake2D(0, 0, 90, 160), mipmapLevel: 0)
+        return pixels
+    }
+
+    func testEveryStyleShowsGateAndFind() throws {
+        let device = try XCTUnwrap(MTLCreateSystemDefaultDevice())
+        let route = try XCTUnwrap(LightRideRoute(coordinates: ride(meters: 12_000)))
+        let field = LightField(route: route)
+        let full = LightRideTimeline(route: route, moments: [find(3_000, on: route), flowline(6_000, on: route)])
+        let empty = LightRideTimeline(route: route)
+        let renderer = try LightRideRenderer(device: device, timeline: full, field: field, go: "LOS")
         for style in LightStyle.all {
             renderer.style = style
-            let commands = try XCTUnwrap(renderer.queue.makeCommandBuffer())
-            renderer.encode(time: 1, into: output, commands: commands)
-            commands.commit()
-            commands.waitUntilCompleted()
-            XCTAssertNil(commands.error, style.id)
+            for time in [0, try XCTUnwrap(full.times[0]) - 0.2, try XCTUnwrap(full.times[1]) + 0.1, full.duration] {
+                let pixels = try picture(renderer, at: time)
+                XCTAssertGreaterThan(pixels.max() ?? 0, 120, "\(style.id) at \(time)")
+                XCTAssertEqual(pixels, try picture(renderer, at: time), "The same time gives the same picture")
+            }
         }
         XCTAssertEqual(Set(LightStyle.all.map(\.id)).count, LightStyle.all.count)
+        XCTAssertNoThrow(try LightRideRenderer(device: device, timeline: empty, field: field))
+    }
+
+    func testAFindIsGoneAfterTheCutToTheNextHighlight() throws {
+        let device = try XCTUnwrap(MTLCreateSystemDefaultDevice())
+        let route = try XCTUnwrap(LightRideRoute(coordinates: ride(meters: 40_000))), field = LightField(route: route)
+        func sky(_ moments: [LightRideMoment]) throws -> [UInt8] {
+            let timeline = LightRideTimeline(route: route, moments: moments, mode: .highlights)
+            let time = timeline.shots[1].start + 1
+            XCTAssertLessThan(time - (try XCTUnwrap(timeline.times[0])), 8)
+            return try picture(LightRideRenderer(device: device, timeline: timeline, field: field), at: time)
+        }
+        // The same picture whatever was found 20 km before.
+        let next = flowline(30_000, on: route)
+        XCTAssertEqual(try sky([find(10_000, .castle, on: route), next]), try sky([find(10_000, .place, on: route), next]))
+    }
+
+    func testThePictureNeverFlashes() throws {
+        let device = try XCTUnwrap(MTLCreateSystemDefaultDevice())
+        let route = try XCTUnwrap(LightRideRoute(coordinates: ride(meters: 9_000)))
+        let timeline = LightRideTimeline(route: route, moments: [find(2_000, on: route), flowline(4_500, on: route)], mode: .highlights)
+        let renderer = try LightRideRenderer(device: device, timeline: timeline, field: LightField(route: route))
+        for style in LightStyle.all {
+            renderer.style = style
+            var levels: [Double] = []
+            for time in stride(from: 0.0, to: timeline.duration, by: 0.1) {
+                let pixels = try picture(renderer, at: time)
+                levels.append(pixels.reduce(0) { $0 + Double($1) } / Double(pixels.count) / 255)
+            }
+            // A flash is a pair of opposing changes of 10 % or more of the whole picture; three a second are too many.
+            var turns: [Int] = [], extreme = levels[0], rising: Bool?
+            for (index, level) in levels.enumerated() {
+                if let isRising = rising, (level > extreme) == isRising || level == extreme { extreme = level; continue }
+                if abs(level - extreme) >= 0.10 { rising = level > extreme; extreme = level; turns.append(index) }
+            }
+            for turn in turns { XCTAssertLessThan(turns.filter { $0 >= turn && $0 < turn + 10 }.count, 4, "\(style.id) at \(Double(turn) / 10) s") }
+        }
     }
 }

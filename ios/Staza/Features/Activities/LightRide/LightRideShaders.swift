@@ -1,7 +1,9 @@
 /// Metal source of the light ride, compiled when the scene opens. It is a string and not a `.metal`
 /// file so the project also builds on machines without Xcode's separate Metal Toolchain download.
 enum LightRideShaders {
-    static let source = #"""
+    static let source = scene + LightRideMomentShaders.source
+
+    private static let scene = #"""
 #include <metal_stdlib>
 using namespace metal;
 
@@ -19,19 +21,25 @@ struct Uniforms {
     float4 field;        // minimum xy, 1 / size
     float4 windowA;      // rgb, effect
     float4 windowB;      // rgb, rise: 0 riding, 1 seen from above
-    float4 windowC;
+    float4 windowC;      // rgb, number of waves
     float4 trail;
     float4 road;
     float4 haze;
     float4 skyTop;
+    float4 scale;        // field: metres of a full arrival, metres of a full distance; pace of the wave, picture brightness
+    float4 view;         // overview strength, camera height, ground half size, rider pulse
+    float4 waves[8];     // two each: place xy, radius, front strength; reach
 };
 
 struct BuildingVertex { float3 position; float3 center; float4 wall; float2 normal; };
 struct RoadVertex { float4 place; float2 look; };
-struct TrailVertex { float4 place; float2 look; };
+struct TrailVertex { float4 place; float4 look; };
 
 // The one place that moves the world. Bending it upwards or closing it to a planet goes here.
-static float4 toClip(float3 world, constant Uniforms& u) { return u.viewProjection * float4(world, 1); }
+static float4 toClip(float3 world, constant Uniforms& u) {
+    // Relative to the camera: exact also 50 km away from the origin.
+    return u.viewProjection * float4(world - u.camera.xyz, 1);
+}
 
 static float hash(float2 p) {
     float3 q = fract(float3(p.xyx) * 0.1031);
@@ -50,14 +58,31 @@ static float fbm(float2 p) {
 }
 
 struct Light { float age; float reach; float lit; float front; };
+static Light lightFrom(float arrival, float away, constant Uniforms& u) {
+    float pace = u.scale.z;
+    Light l;
+    l.age = u.rider.w - arrival;
+    l.reach = 1 - smoothstep(260.0, 820.0, away);
+    l.lit = smoothstep(0.0, 70.0 * pace, l.age) * l.reach;
+    l.front = exp(-max(l.age, 0.0) / (42 * pace)) * smoothstep(-22.0 * pace, 16.0 * pace, l.age) * l.reach / sqrt(pace);
+    return l;
+}
 static Light lightAt(float2 place, constant Uniforms& u, texture2d<float> field) {
     constexpr sampler s(filter::linear, address::clamp_to_edge);
-    float2 v = field.sample(s, (place - u.field.xy) * u.field.zw).xy * 1000;
-    Light l;
-    l.age = u.rider.w - v.x;
-    l.reach = 1 - smoothstep(260.0, 820.0, v.y);
-    l.lit = smoothstep(0.0, 70.0, l.age) * l.reach;
-    l.front = exp(-max(l.age, 0.0) / 42) * smoothstep(-22.0, 16.0, l.age) * l.reach;
+    float4 v = field.sample(s, (place - u.field.xy) * u.field.zw) * u.scale.xyxy;
+    // First pass of the ride, and a later one that comes closer.
+    Light l = lightFrom(v.x, v.y, u), again = lightFrom(v.z, v.w, u);
+    float front = max(l.front, again.front);
+    if (again.lit > l.lit) l = again;
+    // Waves from start gates and finds run in circles.
+    for (int i = 0; i < int(u.windowC.w); i++) {
+        float4 wave = u.waves[i * 2];
+        float reach = u.waves[i * 2 + 1].x, away = distance(place, wave.xy), age = wave.z - away;
+        float inside = 1 - smoothstep(reach * 0.5, reach, away), lit = smoothstep(0.0, 90.0, age) * inside * u.waves[i * 2 + 1].y;
+        front = max(front, exp(-max(age, 0.0) / (30 + wave.z * 0.09)) * smoothstep(-26.0, 12.0, age) * inside * wave.w);
+        if (lit > l.lit) { l.lit = lit; l.age = age; l.reach = inside; }
+    }
+    l.front = front;
     return l;
 }
 
@@ -118,23 +143,24 @@ struct FlatOut { float4 position [[position]]; float3 world; float4 look; };
 vertex FlatOut groundVertex(uint id [[vertex_id]], constant Uniforms& u [[buffer(0)]]) {
     float2 corner = float2(id & 1, id >> 1) * 2 - 1;
     FlatOut out;
-    out.world = float3(u.camera.xy + corner * 9000, 0);
+    out.world = float3(u.camera.xy + corner * u.view.z, 0);
     out.position = toClip(out.world, u);
     out.look = 0;
     return out;
 }
 fragment float4 groundFragment(FlatOut in [[stage_in]], constant Uniforms& u [[buffer(0)]], texture2d<float> field [[texture(0)]]) {
     Light l = lightAt(in.world.xy, u, field);
-    float3 color = u.haze.rgb * 0.28 * (0.7 + 0.6 * fbm(in.world.xy * 0.02));
-    float blocks = 0.35 + 1.1 * fbm(in.world.xy * 0.008 + 40);
+    float fine = 1 - smoothstep(0.15, 0.6, max(fwidth(in.world.x), fwidth(in.world.y)) * 0.02);   // no noise finer than a pixel
+    float3 color = u.haze.rgb * 0.28 * (0.7 + 0.6 * mix(0.47, fbm(in.world.xy * 0.02), fine));
+    float blocks = 0.35 + 1.1 * mix(0.47, fbm(in.world.xy * 0.008 + 40), fine);
     color += u.road.rgb * (l.lit * mix(0.020, 0.13 * blocks, u.windowB.w) + l.front * 0.11);
     if (int(u.windowA.w) == EFFECT_NEON) {
         float2 grid = abs(fract(in.world.xy / 40) - 0.5) * 40, width = fwidth(in.world.xy) * 1.2 + 0.12;
         float line = max(1 - smoothstep(0.0, width.x, 20 - grid.x), 1 - smoothstep(0.0, width.y, 20 - grid.y));
-        color += u.windowC.rgb * line * (l.lit * 0.10 + l.front * 1.2) / (1 + width.x);
+        color += u.windowC.rgb * line * (l.lit * 0.10 + l.front * 1.2) / (1 + width.x) * fine;
     } else if (int(u.windowA.w) == EFFECT_EMBER) {
         float crack = 1 - smoothstep(0.0, 0.06, abs(fbm(in.world.xy * 0.03) - 0.47));
-        color += u.windowA.rgb * crack * (l.lit * 0.12 + l.front * 1.0);
+        color += u.windowA.rgb * crack * (l.lit * 0.12 + l.front * 1.0) * fine;
     }
     color += riderLight(in.world, float3(0, 0, 1), u) * 0.55;
     return float4(hazed(color, in.world, u), 1);
@@ -267,29 +293,38 @@ fragment float4 buildingFragment(BuildingOut in [[stage_in]], constant Uniforms&
 
 // MARK: Route, lamps, rider
 
-struct TrailOut { float4 position [[position]]; float3 world; float2 look; };
+struct TrailOut { float4 position [[position]]; float3 world; float4 look; };
 vertex TrailOut trailVertex(uint id [[vertex_id]], constant Uniforms& u [[buffer(0)]], const device TrailVertex* points [[buffer(1)]]) {
     TrailVertex v = points[id];
     float away = distance(float3(v.place.xy, 1), u.camera.xyz);
     TrailOut out;
     // Never thinner than a few pixels, so the route still reads from high above.
-    out.world = float3(v.place.xy + v.place.zw * v.look.x * max(3.2, away * 0.0085), 1.2);
+    float width = max(3.2 + 1.6 * v.look.z, away * (0.0085 - 0.003 * u.view.x));
+    out.world = float3(v.place.xy + v.place.zw * v.look.x * width, 1.2);
     out.position = toClip(out.world, u);
     out.look = v.look;
     return out;
 }
 fragment float4 trailFragment(TrailOut in [[stage_in]], constant Uniforms& u [[buffer(0)]], constant float& strength [[buffer(1)]]) {
-    float side = abs(in.look.x), behind = u.rider.w - in.look.y;
+    float side = abs(in.look.x), behind = u.rider.w - in.look.y, flowline = in.look.z, pace = u.scale.z;
+    float blur = smoothstep(2.0, 7.0, fwidth(in.look.y));   // dashes and pulses melt before they flicker
     if (behind < 0) {
-        float dash = smoothstep(0.35, 0.5, abs(fract(in.look.y / 16) - 0.5) * 2) * (1 - smoothstep(0.10, 0.22, side));
-        return float4(u.trail.rgb * dash * 0.25 * exp(behind / 260) * strength, 0);
+        float dash = mix(smoothstep(0.35, 0.5, abs(fract(in.look.y / 16) - 0.5) * 2), 0.55, blur) * (1 - smoothstep(0.10, 0.22, side));
+        return float4(mix(u.trail.rgb, u.windowB.rgb, flowline * 0.6) * dash * (0.25 + 0.5 * flowline) * exp(behind / (260 * pace)) * strength, 0);
     }
     float core = exp(-side * side * 60), halo = exp(-side * side * 7) * (1 - smoothstep(0.7, 1.0, side));
-    float fresh = exp(-behind / 110);
-    float flow = 0.75 + 0.25 * sin(in.look.y * 0.09 - u.camera.w * 7);
+    float fresh = exp(-behind / (110 * pace));
+    float flow = mix(0.75 + 0.25 * sin(in.look.y * 0.09 - u.camera.w * 7), 0.75, blur);
     float3 color = u.trail.rgb * (halo * (0.30 + 0.9 * fresh) + core * (1.5 + 5.0 * fresh) * flow);
     color += float3(1) * core * fresh * 1.6;
-    return float4(color * strength, 0);
+    if (flowline > 0) {
+        // A Flowline keeps burning: hotter core, and two rails with light chasing along them.
+        float rail = exp(-(side - 0.62) * (side - 0.62) * 160);
+        float chase = mix(pow(0.5 + 0.5 * sin(in.look.y * 0.05 - u.camera.w * 9), 6.0), 0.3, blur);
+        color += flowline * (mix(u.trail.rgb, u.windowB.rgb, 0.5) * (halo * 0.5 + rail * (0.6 + 3.2 * chase)) + float3(1) * core * 1.1);
+    }
+    // Sinks into the haze far away, less than the ground does.
+    return float4(color * strength * exp(-distance(in.world, u.camera.xyz) * u.forward.w * 0.8), 0);
 }
 
 struct SpriteOut { float4 position [[position]]; float2 uv; float3 color; };
@@ -320,7 +355,7 @@ vertex SpriteOut riderVertex(uint id [[vertex_id]], constant Uniforms& u [[buffe
     SpriteOut out;
     out.position = toClip(center + (u.right.xyz * corner.x + u.up.xyz * corner.y) * size, u);
     out.uv = corner;
-    out.color = u.trail.rgb * r.gain;
+    out.color = u.trail.rgb * r.gain * (1 + u.view.w);
     return out;
 }
 fragment float4 spriteFragment(SpriteOut in [[stage_in]]) {
@@ -365,7 +400,7 @@ fragment float4 finalFragment(ScreenOut in [[stage_in]], constant Uniforms& u [[
     float3 c = float3(scene.sample(s, in.uv - split).r, scene.sample(s, in.uv).g, scene.sample(s, in.uv + split).b);
     c += bloom.sample(s, in.uv).rgb * bloomGain;
     c *= 1 - edge * 0.85;
-    c *= 1.15;
+    c *= 1.15 * u.scale.w;
     c = saturate((c * (2.51 * c + 0.03)) / (c * (2.43 * c + 0.59) + 0.14));
     c = select(1.055 * pow(c, 1 / 2.4) - 0.055, c * 12.92, c < 0.0031308);
     c += (hash(in.position.xy + fract(u.camera.w) * 100) - 0.5) * 0.014;

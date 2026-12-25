@@ -1,7 +1,7 @@
 import Foundation
 import simd
 
-/// The part of a ride the light runs through, in metres around its own origin (x east, y north).
+/// The ride the light runs through, in metres around its own origin (x east, y north).
 /// Start and finish are cut off, so a shared picture does not show where someone lives.
 struct LightRideRoute {
     struct Coordinate: Equatable {
@@ -11,59 +11,65 @@ struct LightRideRoute {
 
     /// Nothing within this distance of the ride's start or finish is drawn as route.
     static let privacyMeters = 500.0
-    static let maximumMeters = 2_800.0
     static let minimumMeters = 400.0
     static let spacing: Float = 5
+    /// A longer hole in the recording ends a stretch (a train, a broken recording).
+    private static let maximumGap: Float = 1_500
+    private static let maximumStretches = 5
 
     let origin: Coordinate
-    /// Points every `spacing` metres.
+    /// Points every `spacing` metres, all stretches one after the other: index × `spacing` is the ridden distance.
     let line: [SIMD2<Float>]
     /// The same line with corners rounded off, for the camera.
     let cameraLine: [SIMD2<Float>]
+    /// When the rider was at each point, in the unit of the recording.
+    let times: [Double]
+    /// The parts of `line` ridden without a cut.
+    let stretches: [Range<Int>]
+    /// Start and finish of the recording; nothing near them may be shown.
+    private let homes: [SIMD2<Float>]
 
     var length: Float { Float(line.count - 1) * Self.spacing }
 
-    /// `highlights` are places worth passing (finds, Flowlines): the stretch with most of them wins.
-    init?(coordinates: [Coordinate], highlights: [Coordinate] = []) {
-        let valid = coordinates.filter { abs($0.latitude) < 85 && abs($0.longitude) <= 180 }
+    init?(coordinates: [Coordinate], times recorded: [Double] = []) {
+        let valid = coordinates.indices.filter { abs(coordinates[$0].latitude) < 85 && abs(coordinates[$0].longitude) <= 180 }
         guard let first = valid.first, let last = valid.last else { return nil }
-        let origin = valid[valid.count / 2]
-        let start = Self.project(first, origin), finish = Self.project(last, origin)
+        let latitudes = valid.map { coordinates[$0].latitude }, longitudes = valid.map { coordinates[$0].longitude }
+        let origin = Coordinate(latitude: (latitudes.min()! + latitudes.max()!) / 2, longitude: (longitudes.min()! + longitudes.max()!) / 2)
+        let homes = [Self.project(coordinates[first], origin), Self.project(coordinates[last], origin)]
         let radius = Float(Self.privacyMeters)
 
-        // Stretches that stay outside both private circles; a gap in the recording also ends one.
-        var stretches: [[SIMD2<Float>]] = [[]]
-        for coordinate in valid {
-            let point = Self.project(coordinate, origin)
-            let hidden = simd_distance(point, start) < radius || simd_distance(point, finish) < radius
-            if hidden || (stretches[stretches.count - 1].last.map { simd_distance($0, point) > 400 } ?? false) {
-                if !stretches[stretches.count - 1].isEmpty { stretches.append([]) }
-            }
-            if !hidden { stretches[stretches.count - 1].append(point) }
+        var parts: [[(place: SIMD2<Float>, time: Double)]] = [[]]
+        for index in valid {
+            let place = Self.project(coordinates[index], origin)
+            let hidden = homes.contains { simd_distance($0, place) < radius }
+            let cut = parts[parts.count - 1].last.map { previous in
+                simd_distance(previous.place, place) > Self.maximumGap || homes.contains { Self.distance($0, previous.place, place) < radius }
+            } ?? false
+            if hidden || cut, !parts[parts.count - 1].isEmpty { parts.append([]) }
+            if !hidden { parts[parts.count - 1].append((place, recorded.count == coordinates.count ? recorded[index] : Double(index))) }
         }
-        let lines = stretches.map { Self.resample($0) }.filter { Float($0.count - 1) * Self.spacing >= Float(Self.minimumMeters) }
-        let places = highlights.map { Self.project($0, origin) }
+        var lines = parts.map(Self.resample).filter { Float($0.count - 1) * Self.spacing >= Float(Self.minimumMeters) }
+        if lines.count > Self.maximumStretches {
+            let shortest = lines.map(\.count).sorted(by: >)[Self.maximumStretches - 1]
+            lines = Array(lines.filter { $0.count >= shortest }.prefix(Self.maximumStretches))
+        }
+        guard !lines.isEmpty else { return nil }
 
-        var best: (score: Double, line: [SIMD2<Float>])?
-        let window = Int(Float(Self.maximumMeters) / Self.spacing)
-        for line in lines {
-            let passes = places.compactMap { place -> Int? in
-                guard let index = line.indices.min(by: { simd_distance_squared(line[$0], place) < simd_distance_squared(line[$1], place) }),
-                      simd_distance(line[index], place) < 150 else { return nil }
-                return index
-            }
-            for from in stride(from: 0, through: max(0, line.count - 1 - window), by: 40) {
-                let to = min(line.count - 1, from + window)
-                let middle = Double(from + to) / 2 / Double(line.count)
-                let score = Double(passes.filter { $0 > from + window / 10 && $0 < to }.count)
-                    + Double(to - from) / Double(window) * 0.5 - abs(middle - 0.5) * 0.1
-                if score > best?.score ?? -.infinity { best = (score, Array(line[from...to])) }
-            }
+        var line: [SIMD2<Float>] = [], cameraLine: [SIMD2<Float>] = [], times: [Double] = [], stretches: [Range<Int>] = []
+        for part in lines {
+            let places = part.map(\.place)
+            stretches.append(line.count..<line.count + part.count)
+            line += Self.smooth(places, radius: 4)
+            cameraLine += Self.smooth(Self.smooth(places, radius: 24), radius: 24)
+            times += part.map(\.time)
         }
-        guard let best else { return nil }
         self.origin = origin
-        line = Self.smooth(best.line, radius: 4)
-        cameraLine = Self.smooth(Self.smooth(best.line, radius: 24), radius: 24)
+        self.line = line
+        self.cameraLine = cameraLine
+        self.times = times
+        self.stretches = stretches
+        self.homes = homes
     }
 
     static func project(_ coordinate: Coordinate, _ origin: Coordinate) -> SIMD2<Float> {
@@ -74,23 +80,67 @@ struct LightRideRoute {
 
     func project(_ coordinate: Coordinate) -> SIMD2<Float> { Self.project(coordinate, origin) }
 
-    /// Position on a line at a distance; runs straight on past both ends.
-    static func position(on line: [SIMD2<Float>], at meters: Float) -> SIMD2<Float> {
+    func isPrivate(_ place: SIMD2<Float>) -> Bool { homes.contains { simd_distance($0, place) < Float(Self.privacyMeters) } }
+
+    /// Ridden distance at a time of the recording; nil while the rider was in a private zone or a cut.
+    func meters(atTime time: Double) -> Float? {
+        for stretch in stretches where time >= times[stretch.lowerBound] && time <= times[stretch.upperBound - 1] {
+            var low = stretch.lowerBound, high = stretch.upperBound - 1
+            while high - low > 1 {
+                let middle = (low + high) / 2
+                if times[middle] <= time { low = middle } else { high = middle }
+            }
+            return Float(low) * Self.spacing
+        }
+        return nil
+    }
+
+    func stretch(at meters: Float) -> Range<Int> {
+        let index = Int(meters / Self.spacing)
+        return stretches.last { $0.lowerBound <= index } ?? stretches[0]
+    }
+
+    /// Position on a line at a distance; runs straight on past both ends of the stretch.
+    static func position(on line: [SIMD2<Float>], at meters: Float, within stretch: Range<Int>) -> SIMD2<Float> {
         let exact = meters / spacing
-        let index = max(0, min(line.count - 2, Int(exact.rounded(.down))))
+        let index = max(stretch.lowerBound, min(stretch.upperBound - 2, Int(exact.rounded(.down))))
         return line[index] + (line[index + 1] - line[index]) * (exact - Float(index))
     }
 
-    private static func resample(_ points: [SIMD2<Float>]) -> [SIMD2<Float>] {
+    /// Heading at a ridden distance, corners rounded off.
+    func heading(at meters: Float) -> SIMD2<Float> {
+        let stretch = stretch(at: meters)
+        let behind = Self.position(on: cameraLine, at: meters - 20, within: stretch), ahead = Self.position(on: cameraLine, at: meters + 20, within: stretch)
+        return simd_normalize(ahead - behind + SIMD2(1e-4, 0))
+    }
+
+    /// Where a find stands beside the road: at its own place, but not on the road and not out of sight.
+    func roadside(_ place: SIMD2<Float>, at meters: Float) -> SIMD2<Float> {
+        let rider = Self.position(on: line, at: meters, within: stretch(at: meters)), heading = heading(at: meters)
+        let right = SIMD2(heading.y, -heading.x), aside = simd_dot(place - rider, right)
+        let distance = min(80, max(50, abs(aside)))
+        return rider + right * (aside < 0 ? -distance : distance)
+    }
+
+    /// Distance of a point from the piece between two others.
+    static func distance(_ point: SIMD2<Float>, _ a: SIMD2<Float>, _ b: SIMD2<Float>) -> Float {
+        let along = b - a, squared = simd_length_squared(along)
+        let t = squared > 0 ? min(1, max(0, simd_dot(point - a, along) / squared)) : 0
+        return simd_distance(point, a + along * t)
+    }
+
+    private static func resample(_ points: [(place: SIMD2<Float>, time: Double)]) -> [(place: SIMD2<Float>, time: Double)] {
         guard var previous = points.first else { return [] }
         var result = [previous], carried: Float = 0
         for point in points.dropFirst() {
-            var gap = simd_distance(previous, point)
+            var gap = simd_distance(previous.place, point.place)
             while carried + gap >= spacing {
-                previous += (point - previous) * ((spacing - carried) / gap)
+                let share = (spacing - carried) / gap
+                previous.place += (point.place - previous.place) * share
+                previous.time += (point.time - previous.time) * Double(share)
                 result.append(previous)
                 carried = 0
-                gap = simd_distance(previous, point)
+                gap = simd_distance(previous.place, point.place)
             }
             carried += gap
             previous = point
@@ -98,62 +148,14 @@ struct LightRideRoute {
         return result
     }
 
+    /// Mean over a window that shrinks at the ends, which keeps the first and last point in place.
     private static func smooth(_ line: [SIMD2<Float>], radius: Int) -> [SIMD2<Float>] {
-        line.indices.map { index in
-            // A window that shrinks at the ends keeps the first and last point in place.
+        var sums = [SIMD2<Double>.zero]
+        sums.reserveCapacity(line.count + 1)
+        for point in line { sums.append(sums[sums.count - 1] + SIMD2<Double>(point)) }
+        return line.indices.map { index in
             let reach = min(radius, index, line.count - 1 - index)
-            var sum = SIMD2<Float>.zero
-            for offset in -reach...reach { sum += line[index + offset] }
-            return sum / Float(2 * reach + 1)
+            return SIMD2<Float>((sums[index + reach + 1] - sums[index - reach]) / Double(2 * reach + 1))
         }
-    }
-}
-
-/// When the light arrives at each place: the ridden distance at which the wave from the route gets
-/// there, and how far the place is from the route. Sampled by the shaders as a texture.
-struct LightField {
-    static let cell: Float = 20
-    /// The wave spreads sideways a little slower than the rider moves.
-    static let spread: Float = 0.8
-    static let margin: Float = 900
-
-    let minimum: SIMD2<Float>
-    let size: SIMD2<Float>
-    let width: Int
-    let height: Int
-    /// (arrival, distance) in kilometres, row by row.
-    let values: [SIMD2<Float>]
-
-    init(line: [SIMD2<Float>]) {
-        var low = line[0], high = line[0]
-        for point in line {
-            low = simd_min(low, point)
-            high = simd_max(high, point)
-        }
-        minimum = low - Self.margin
-        width = Int(((high.x - low.x + 2 * Self.margin) / Self.cell).rounded(.up)) + 1
-        height = Int(((high.y - low.y + 2 * Self.margin) / Self.cell).rounded(.up)) + 1
-        size = SIMD2(Float(width), Float(height)) * Self.cell
-        let samples = stride(from: 0, to: line.count, by: 3).map { (line[$0], Float($0) * LightRideRoute.spacing) }
-        var values = [SIMD2<Float>](repeating: .zero, count: width * height)
-        for row in 0..<height {
-            for column in 0..<width {
-                let place = minimum + (SIMD2(Float(column), Float(row)) + 0.5) * Self.cell
-                var arrival = Float.infinity, nearest = Float.infinity
-                for (point, meters) in samples {
-                    let distance = simd_distance(point, place)
-                    arrival = min(arrival, meters + distance * Self.spread)
-                    nearest = min(nearest, distance)
-                }
-                values[row * width + column] = SIMD2(arrival, nearest) / 1000
-            }
-        }
-        self.values = values
-    }
-
-    func distance(at place: SIMD2<Float>) -> Float {
-        let cell = (place - minimum) / Self.cell
-        guard cell.x >= 0, cell.y >= 0, Int(cell.x) < width, Int(cell.y) < height else { return .infinity }
-        return values[Int(cell.y) * width + Int(cell.x)].y * 1000
     }
 }

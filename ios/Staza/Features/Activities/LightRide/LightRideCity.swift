@@ -1,7 +1,7 @@
 import Foundation
 import simd
 
-/// The city around the route as triangles, built from vector tiles.
+/// The city in one or more vector tiles as triangles, as far as the light reaches.
 struct LightRideCity {
     /// Layout shared with `BuildingVertex` in the shaders.
     struct BuildingVertex {
@@ -38,7 +38,9 @@ struct LightRideCity {
 
     static let layers: Set<String> = ["building", "transportation", "water", "landcover", "park"]
     static let reach: Float = 850
-    private static let maximumLamps = 14_000
+    /// Around a Flowline's start gate the wave lights a whole quarter.
+    static let gateReach: Float = 1_250
+    private static let maximumLamps = 3_000
 
     static func tileCoordinate(_ coordinate: LightRideRoute.Coordinate, zoom: Int) -> SIMD2<Double> {
         let scale = Double(1 << zoom), latitude = coordinate.latitude * .pi / 180
@@ -50,23 +52,7 @@ struct LightRideCity {
         return .init(latitude: atan(sinh(.pi * (1 - 2 * tile.y / scale))) * 180 / .pi, longitude: tile.x / scale * 360 - 180)
     }
 
-    /// Every tile the light can reach from the route.
-    static func tiles(for route: LightRideRoute, zoom: Int = 14) -> [TileID] {
-        let center = tileCoordinate(route.origin, zoom: zoom)
-        let perMeter = Double(1 << zoom) / (2 * .pi * 6_378_137 * cos(route.origin.latitude * .pi / 180))
-        var tiles = Set<TileID>()
-        for index in stride(from: 0, to: route.line.count, by: 20) {
-            for dx in [-reach, 0, reach] {
-                for dy in [-reach, 0, reach] {
-                    let place = route.line[index] + SIMD2(dx, dy)
-                    tiles.insert(TileID(z: zoom, x: Int(center.x + Double(place.x) * perMeter), y: Int(center.y - Double(place.y) * perMeter)))
-                }
-            }
-        }
-        return tiles.sorted { ($0.y, $0.x) < ($1.y, $1.x) }
-    }
-
-    mutating func add(_ tile: VectorTile, id: TileID, route: LightRideRoute, field: LightField) {
+    mutating func add(_ tile: VectorTile, id: TileID, route: LightRideRoute, field: LightField, gates: [SIMD2<Float>] = []) {
         let corner = route.project(Self.coordinate(tile: SIMD2(Double(id.x), Double(id.y)), zoom: id.z))
         let opposite = route.project(Self.coordinate(tile: SIMD2(Double(id.x + 1), Double(id.y + 1)), zoom: id.z))
         func placer(_ extent: Double) -> (VectorTile.Point) -> SIMD2<Float> {
@@ -75,6 +61,14 @@ struct LightRideCity {
         // Tiles overlap at their borders: each building and road piece belongs to one tile only.
         func owns(_ place: SIMD2<Float>) -> Bool {
             place.x >= corner.x && place.x < opposite.x && place.y <= corner.y && place.y > opposite.y
+        }
+
+        let gates = gates.filter { gate in
+            let nearest = simd_clamp(gate, simd_min(corner, opposite), simd_max(corner, opposite))
+            return simd_distance(gate, nearest) < Self.gateReach
+        }
+        func isLit(_ place: SIMD2<Float>) -> Bool {
+            field.distance(at: place) < Self.reach || gates.contains { simd_distance($0, place) < Self.gateReach }
         }
 
         if let layer = tile.layer("water") {
@@ -99,7 +93,7 @@ struct LightRideCity {
             for feature in layer.features where feature.type == .line && feature.strings["brunnel"] != "tunnel" {
                 guard let look = Self.roadLook(feature.strings["class"] ?? "") else { continue }
                 for part in feature.parts {
-                    addRoad(part.map(place), halfWidth: look.halfWidth, brightness: look.brightness, lamps: look.lamps, field: field, owns: owns)
+                    addRoad(part.map(place), halfWidth: look.halfWidth, brightness: look.brightness, lamps: look.lamps, isLit: isLit, owns: owns)
                 }
             }
         }
@@ -110,7 +104,7 @@ struct LightRideCity {
                 let base = Float(max(0, feature.tags["render_min_height"] ?? 0))
                 for polygon in Self.polygons(feature.parts.map { $0.map(place) }) {
                     let center = polygon[0].reduce(.zero, +) / Float(polygon[0].count)
-                    guard owns(center), field.distance(at: center) < Self.reach else { continue }
+                    guard owns(center), isLit(center) else { continue }
                     addBuilding(polygon, center: center, base: min(base, height - 1), height: height)
                 }
             }
@@ -192,7 +186,7 @@ struct LightRideCity {
     }
 
     private mutating func addRoad(_ line: [SIMD2<Float>], halfWidth: Float, brightness: Float, lamps wantsLamps: Bool,
-                                  field: LightField, owns: (SIMD2<Float>) -> Bool) {
+                                  isLit: (SIMD2<Float>) -> Bool, owns: (SIMD2<Float>) -> Bool) {
         guard let start = line.first else { return }
         let seed = Self.seed(start)
         var along: Float = 0, nextLamp: Float = 20
@@ -201,7 +195,7 @@ struct LightRideCity {
             guard length > 0.1 else { continue }
             defer { along += length }
             let direction = (b - a) / length, side = SIMD2(-direction.y, direction.x)
-            guard owns((a + b) / 2), min(field.distance(at: a), field.distance(at: b)) < Self.reach else { continue }
+            guard owns((a + b) / 2), isLit(a) || isLit(b) else { continue }
             let first = UInt32(roads.count)
             // Slightly longer than the piece, so bends have no gaps.
             for (point, meters) in [(a - direction * halfWidth * 0.5, along), (b + direction * halfWidth * 0.5, along + length)] {

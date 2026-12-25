@@ -2,6 +2,7 @@ import MetalKit
 import SwiftUI
 
 /// The light ride in full screen: the city lights up behind the rider, no map panels on top.
+/// Flowlines and collectibles are part of the scene.
 struct LightRideView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
@@ -21,7 +22,9 @@ struct LightRideView: View {
                 StazaStateView(systemImage: "moon.stars", title: Text(message(failure)))
                     .padding(StazaSpacing.lg)
             case .loaded(let renderer):
-                LightRideMetalView(renderer: renderer, clock: clock, reduceMotion: reduceMotion)
+                LightRideMetalView(renderer: renderer, clock: clock)
+                    // A new clip gets a new view and starts from its beginning.
+                    .id(ObjectIdentifier(renderer))
                     .accessibilityElement()
                     .accessibilityLabel(Text("lightRide.accessibility \(detail.title)"))
                     .accessibilityIdentifier("lightRideScene")
@@ -34,13 +37,14 @@ struct LightRideView: View {
         .statusBarHidden()
         .task {
             guard model == nil else { return }
-            let created = LightRideModel(api: container.apiClient, detail: detail)
+            let created = LightRideModel(api: container.apiClient, detail: detail, reduceMotion: reduceMotion, locale: locale)
             model = created
             await created.load()
         }
+        .onDisappear { model?.stop() }
     }
 
-    /// The name and one number, once the whole stretch is in view.
+    /// The name and one number, once the whole ride is in view.
     private var title: some View {
         VStack(spacing: StazaSpacing.xs) {
             Text(verbatim: detail.title)
@@ -76,6 +80,13 @@ struct LightRideView: View {
 
     private var controls: some View {
         VStack(spacing: StazaSpacing.md) {
+            Picker("lightRide.mode", selection: Binding(get: { model?.mode ?? .full }, set: { mode in Task { await model?.select(mode) } })) {
+                Text("lightRide.mode.full").tag(LightRideTimeline.Mode.full)
+                Text("lightRide.mode.highlights").tag(LightRideTimeline.Mode.highlights)
+            }
+            .pickerStyle(.segmented)
+            .frame(maxWidth: 260)
+            .accessibilityIdentifier("lightRideMode")
             HStack(spacing: StazaSpacing.md) {
                 ForEach(LightStyle.all) { style in styleButton(style) }
             }
@@ -129,21 +140,27 @@ struct LightRideView: View {
     }
 }
 
-/// Clip time, looping with a short hold on the last picture.
+/// Clip time, looping. It waits when the city ahead is not loaded yet, like a video that buffers.
 @MainActor
 @Observable
 final class LightRideClock {
-    static let hold = 3.0
     private(set) var showsTitle = false
     @ObservationIgnored private var elapsed = 0.0
     @ObservationIgnored private var last: CFTimeInterval?
 
-    func advance(now: CFTimeInterval) -> Double {
+    func restart() {
+        elapsed = 0
+        last = nil
+        showsTitle = false
+    }
+
+    func advance(now: CFTimeInterval, timeline: LightRideTimeline, isReady: (Double) -> Bool) -> Double {
         // A pause (app in the background) does not skip ahead.
-        elapsed += last.map { min(0.1, max(0, now - $0)) } ?? 0
+        var next = elapsed + (last.map { min(0.1, max(0, now - $0)) } ?? 0)
         last = now
-        if elapsed > LightRideTimeline.duration + Self.hold { elapsed = 0 }
-        let isTitle = elapsed > LightRideTimeline.duration - 1.6
+        if next > timeline.duration { next = 0 }
+        if isReady(next) { elapsed = next }
+        let isTitle = elapsed > timeline.rideEnd + 2
         if isTitle != showsTitle { showsTitle = isTitle }
         return elapsed
     }
@@ -152,7 +169,6 @@ final class LightRideClock {
 private struct LightRideMetalView: UIViewRepresentable {
     let renderer: LightRideRenderer
     let clock: LightRideClock
-    var reduceMotion: Bool
 
     func makeCoordinator() -> Coordinator { Coordinator(renderer: renderer, clock: clock) }
 
@@ -162,10 +178,11 @@ private struct LightRideMetalView: UIViewRepresentable {
         view.preferredFramesPerSecond = 60
         view.isOpaque = true
         view.delegate = context.coordinator
+        clock.restart()
         return view
     }
 
-    func updateUIView(_ view: MTKView, context: Context) { renderer.reduceMotion = reduceMotion }
+    func updateUIView(_ view: MTKView, context: Context) {}
 
     static func dismantleUIView(_ view: MTKView, coordinator: Coordinator) {
         view.isPaused = true
@@ -186,7 +203,8 @@ private struct LightRideMetalView: UIViewRepresentable {
 
         func draw(in view: MTKView) {
             guard let drawable = view.currentDrawable, let commands = renderer.queue.makeCommandBuffer() else { return }
-            renderer.encode(time: clock.advance(now: CACurrentMediaTime()), into: drawable.texture, commands: commands)
+            let time = clock.advance(now: CACurrentMediaTime(), timeline: renderer.timeline) { renderer.stream?.update(time: $0) ?? true }
+            renderer.encode(time: time, into: drawable.texture, commands: commands)
             commands.present(drawable)
             commands.commit()
         }
