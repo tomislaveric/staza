@@ -1,6 +1,8 @@
+import { createPrivateKey } from "node:crypto";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { DEFAULT_OSM_SNAPSHOT_FILE } from "./osm/snapshot.js";
+import type { ApnsConfig } from "./push/apns.js";
 
 const envFile = path.resolve(".env");
 if (existsSync(envFile)) process.loadEnvFile(envFile);
@@ -119,6 +121,26 @@ const stravaEnv = (): StravaConfig | undefined => {
   return { clientId, clientSecret, redirectUri: redirect.toString(), tokenEncryptionKey, recentActivityLimit };
 };
 
+const apnsEnv = (): ApnsConfig | undefined => {
+  const keyId = process.env.APNS_KEY_ID?.trim() || undefined;
+  const teamId = process.env.APNS_TEAM_ID?.trim() || undefined;
+  const encodedKey = process.env.APNS_PRIVATE_KEY_BASE64?.trim() || undefined;
+  if ([keyId, teamId, encodedKey].every((value) => value === undefined)) return undefined;
+  if (!keyId || !teamId || !encodedKey) {
+    console.warn("Push notifications are disabled: APNS_KEY_ID, APNS_TEAM_ID, and APNS_PRIVATE_KEY_BASE64 are all required.");
+    return undefined;
+  }
+  const privateKey = Buffer.from(encodedKey, "base64").toString("utf8");
+  let keyType: string | undefined;
+  try {
+    keyType = createPrivateKey(privateKey).asymmetricKeyType;
+  } catch {
+    keyType = undefined;
+  }
+  if (keyType !== "ec") throw new Error("APNS_PRIVATE_KEY_BASE64 must be the .p8 key file encoded as base64.");
+  return { keyId, teamId, privateKey };
+};
+
 const listEnv = (name: string): string[] =>
   (process.env[name]?.trim() || "").split(",").map((value) => value.trim()).filter((value) => value !== "");
 
@@ -155,7 +177,8 @@ export const config = {
   smtpUser: process.env.SMTP_USER?.trim() || undefined,
   smtpPassword: smtpPasswordEnv(),
   mailFrom: process.env.MAIL_FROM?.trim() || undefined,
-  strava: stravaEnv()
+  strava: stravaEnv(),
+  apns: apnsEnv()
 };
 
 if (config.nodeEnv === "production") {
