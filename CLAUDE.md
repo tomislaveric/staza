@@ -4,6 +4,18 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
+**The product in five sentences** (the user's own words, 2026-12-25; also at the top of `README.md`).
+This is what the app is meant to be; not all of it is built yet (status: `features/light-up-your-world/README.md`).
+Change the wording only when the user asks:
+
+- Geh raus und erleuchte deine Welt.
+- Jede Aktivität wird ein Video mit deinem persönlichen Höhepunkt.
+- Pässe, Burgen und Gipfel sammelst du unterwegs.
+- Mit der Taschenlampe spürst du auf, was noch im Dunkeln liegt.
+- Erhalte ein personalisiertes Highlight-Video.
+
+How the code works today, including older game features that are only hidden:
+
 Staza: a game layer on top of recorded sport activities. A FIT file (upload or Strava import) is turned into
 XP, collected World collectibles (peaks, passes, castles, viewpoints…), Flowline runs, quest progress and an
 animated replay; an optional GoPro video gets an overlay highlight render. One Node/TypeScript server serves

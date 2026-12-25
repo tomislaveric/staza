@@ -1,5 +1,13 @@
 # Post-ride AR POC
 
+## Was Staza ist
+
+- Geh raus und erleuchte deine Welt.
+- Jede Aktivität wird ein Video mit deinem persönlichen Höhepunkt.
+- Pässe, Burgen und Gipfel sammelst du unterwegs.
+- Mit der Taschenlampe spürst du auf, was noch im Dunkeln liegt.
+- Erhalte ein personalisiertes Highlight-Video.
+
 Single-container POC for turning a FIT ride into collectible game events and an optional GoPro highlight video. The approved Activity Mode milestone adds FIT-only activity results and an animated route replay while preserving the existing GPS5 GoPro rendering flow.
 
 ## Features
