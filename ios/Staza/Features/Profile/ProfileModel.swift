@@ -18,6 +18,8 @@ final class ProfileModel {
     private(set) var exportURL: URL?
     /// Development tools (game data reset) are offered only when the server reports a non-production stage.
     private(set) var devTools = false
+    /// Notifications are offered only when the server can send them.
+    private(set) var offersNotifications = false
     var actionError: String?
 
     private let api: APIClient
@@ -43,6 +45,7 @@ final class ProfileModel {
         await reloadPasskeys()
         let session: SessionResponse? = try? await api.get("/api/auth/session")
         devTools = session?.devTools ?? false
+        offersNotifications = session?.push ?? false
     }
 
     func reloadPasskeys() async {

@@ -61,10 +61,11 @@ struct AppShellView: View {
         .fullScreenCover(item: shown) { ActivityOverlayView(route: $0.route, onShowWorld: showWorld) }
         .task(id: container.dataRevision) { _ = await container.newActivities.load() }
         .task(id: container.dataRevision) { await container.trails.load() }
+        .task { await container.push.refresh() }
         .onChange(of: scenePhase) { _, phase in
             guard phase == .active else { return }
-            // What arrived while the app was away is missing on every screen, not only on the card.
-            Task { if await container.newActivities.load() { container.playerDataChanged() } }
+            Task { await container.loadNewActivities() }
+            Task { await container.push.refresh() }
         }
     }
 

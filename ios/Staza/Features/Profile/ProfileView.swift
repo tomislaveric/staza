@@ -29,6 +29,7 @@ struct ProfileView: View {
     private func content(_ model: ProfileModel) -> some View {
         List {
             summarySection(model)
+            if model.offersNotifications { notificationSection }
             passkeySection(model)
             dataSection(model)
             sessionSection(model)
@@ -92,6 +93,22 @@ struct ProfileView: View {
             .listRowBackground(Color.clear)
             .listRowSeparator(.hidden)
         }
+    }
+
+    private var notificationSection: some View {
+        Section {
+            Button { Task { await container.push.turnOn() } } label: {
+                switch container.push.permission {
+                case .notAsked: ProfileRow(title: "profile.notifications.turnOn", systemImage: "bell", titleColor: StazaColor.accent)
+                case .granted: ProfileRow(title: "profile.notifications.on", systemImage: "bell.fill")
+                case .denied: ProfileRow(title: "profile.notifications.allowInSettings", systemImage: "bell.slash", titleColor: StazaColor.accent)
+                }
+            }
+            .accessibilityIdentifier("notificationsButton")
+        } header: { OverlineText("profile.notifications.header") } footer: {
+            Text("profile.notifications.footer").font(StazaFont.footnote).foregroundStyle(StazaColor.textSubtle)
+        }
+        .listRowBackground(StazaColor.surface)
     }
 
     private func passkeySection(_ model: ProfileModel) -> some View {

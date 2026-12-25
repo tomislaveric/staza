@@ -2,6 +2,7 @@ import SwiftUI
 
 @main
 struct StazaApp: App {
+    @UIApplicationDelegateAdaptor private var appDelegate: AppDelegate
     @State private var container = AppContainer()
 
     // Before any map exists: MapLibre reads its network setup only once.
@@ -14,7 +15,10 @@ struct StazaApp: App {
                 .environment(container.authState)
                 .tint(StazaColor.accent)
                 .preferredColorScheme(.dark)
-                .task { await container.bootstrap() }
+                .task {
+                    appDelegate.connect(container)
+                    await container.bootstrap()
+                }
                 .onOpenURL { container.receive(fileURL: $0) }
         }
     }

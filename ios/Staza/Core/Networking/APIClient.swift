@@ -46,6 +46,14 @@ final class APIClient: Sendable {
         try await perform(method: "POST", path: path, query: [], body: Optional<EmptyResponse>.none, authenticated: true)
     }
 
+    func put<Body: Encodable, Response: Decodable>(
+        _ path: String,
+        body: Body,
+        as type: Response.Type = Response.self
+    ) async throws -> Response {
+        try await perform(method: "PUT", path: path, query: [], body: body, authenticated: true)
+    }
+
     /// Multipart upload of a single file plus text fields. Retries once after a token refresh.
     func upload<Response: Decodable>(
         _ path: String,

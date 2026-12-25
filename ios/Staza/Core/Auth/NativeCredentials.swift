@@ -72,6 +72,8 @@ struct SessionResponse: Decodable, Sendable {
     let user: SessionUser?
     /// True on localhost and the DEV stage, where destructive development tools are available.
     var devTools: Bool? = nil
+    /// True when the server can send notifications.
+    var push: Bool? = nil
 }
 
 struct RefreshRequest: Encodable, Sendable { let refreshToken: String }
