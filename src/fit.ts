@@ -2,7 +2,6 @@ import { readFile } from "node:fs/promises";
 import FitParser from "fit-file-parser";
 import type { ActivityType, TrackPoint } from "./domain.js";
 import { UserInputError } from "./errors.js";
-import { synchronizationFailure } from "./synchronization.js";
 
 interface FitRecord {
   position_lat?: number;
@@ -118,7 +117,7 @@ export const usableFitTrackPoints = (records: FitRecord[]): TrackPoint[] => {
     .filter((point): point is TrackPoint => point !== undefined)
     .sort((left, right) => left.timestampMs - right.timestampMs);
 
-  if (points.length < 2) throw synchronizationFailure("INVALID_FIT_TIMESTAMPS");
+  if (points.length < 2) throw new UserInputError("FIT file has fewer than two usable timestamped GPS trackpoints.");
   return points;
 };
 

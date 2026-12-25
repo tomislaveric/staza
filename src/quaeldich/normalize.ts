@@ -1,5 +1,4 @@
 import type { Collectible } from "../domain.js";
-import { mountainPassValueFromElevation } from "./value.js";
 
 export const QUAELDICH_SOURCE_TYPE = "quaeldich";
 export const QUAELDICH_ATTRIBUTION = "quäldich.de";
@@ -84,7 +83,6 @@ export const normalizeQuaeldichFeature = (
     latitude,
     longitude,
     radiusMeters,
-    value: mountainPassValueFromElevation(elevationMeters),
     status: "published",
     primaryCategory: MOUNTAIN_PASS_CATEGORY,
     ...(elevationMeters === undefined ? {} : { elevationMeters }),

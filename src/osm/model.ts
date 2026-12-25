@@ -7,13 +7,6 @@ export const OSM_COPYRIGHT_URL = "https://www.openstreetmap.org/copyright";
 /** Existing categories win over the broader `place` fallback for overlapping objects. */
 export const OSM_CATEGORY_ORDER: Exclude<CollectibleCategory, "mountain_pass">[] =
   ["castle", "peak", "waterfall", "viewpoint", "place"];
-export const COLLECTIBLE_VALUES: Record<Exclude<CollectibleCategory, "mountain_pass">, number> = {
-  viewpoint: 20,
-  peak: 50,
-  castle: 35,
-  waterfall: 35,
-  place: 25
-};
 export const COLLECTIBLE_RADII: Record<Exclude<CollectibleCategory, "mountain_pass">, number> = {
   viewpoint: 100,
   peak: 100,
@@ -82,7 +75,6 @@ export const collectibleFromCandidate = (
     latitude: candidate.latitude,
     longitude: candidate.longitude,
     radiusMeters: COLLECTIBLE_RADII[candidate.primaryCategory],
-    value: COLLECTIBLE_VALUES[candidate.primaryCategory],
     status: "published",
     ...(candidate.elevationMeters === undefined ? {} : { elevationMeters: candidate.elevationMeters }),
     ...(candidate.wikidataQid === undefined ? {} : { wikidataQid: candidate.wikidataQid }),

@@ -33,7 +33,6 @@ const isUnchanged = (incoming: Collectible, existing: Collectible): boolean =>
   incoming.latitude === existing.latitude &&
   incoming.longitude === existing.longitude &&
   incoming.radiusMeters === existing.radiusMeters &&
-  incoming.value === existing.value &&
   (incoming.status ?? "published") === (existing.status ?? "published") &&
   (incoming.elevationMeters ?? null) === (existing.elevationMeters ?? null) &&
   (incoming.source?.sourceUrl ?? null) === (existing.source?.sourceUrl ?? null) &&

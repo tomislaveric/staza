@@ -4,11 +4,10 @@ import { getRelevantCollectibles, getRouteBounds, padGeoBounds } from "./worldQu
 const collectible = (id: string, latitude: number, longitude: number) => ({
   id,
   name: id,
-  type: "coin" as const,
+  type: "landmark" as const,
   latitude,
   longitude,
-  radiusMeters: 10,
-  value: 10
+  radiusMeters: 10
 });
 
 describe("world query", () => {

@@ -75,17 +75,4 @@ describe("landing page localization", () => {
     expect(script).toContain('window.location.hostname.startsWith("dev.")');
     expect(script).toContain('"dev.play.staza.world"');
   });
-
-  it("routes app-host root and locale-neutral paths to the app document", () => {
-    const server = readFileSync(path.resolve("src/server.ts"), "utf8");
-    expect(server).toMatch(/app\.get\("\/", \(_request, response\) => \{\s*response\.redirect\(302, "\/home"\);/);
-    expect(server).toContain('  "/sign-in",\n  "/register",\n  "/home",');
-    expect(server).toContain("response.sendFile(appDocument)");
-    expect(server).toContain('app.get("/activities/:activityId"');
-    expect(server).not.toContain('app.get(/^\\/(?:en|de)(?:\\/.*)?$/');
-    expect(server).toContain('response.redirect(303, `/add-activity?strava=${outcome}`)');
-    expect(server).toContain('response.cookie("staza_locale", locale,');
-    expect(server).not.toContain("/de/aktivitaet-hinzufuegen");
-    expect(server).not.toContain("/en/add-activity");
-  });
 });

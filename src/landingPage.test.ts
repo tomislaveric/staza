@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { getTotalXpRequiredForLevel } from "./progression.js";
 import { translateLandingTemplate } from "./landing/locales.js";
 
 const landingDirectory = path.resolve("public/landing");
@@ -106,12 +105,6 @@ describe("landing page isolation from the authenticated app", () => {
     expect(scripts).toEqual(["/landing/landing.js"]);
   });
 
-  it("keeps the landing palette out of the shared design tokens", () => {
-    const tokens = readFileSync(path.resolve("public/styles/design-tokens.css"), "utf8");
-    expect(tokens).not.toContain("--landing-");
-    expect(css).toContain("--landing-accent: #ffd83d");
-  });
-
   it("satisfies the strict content security policy by avoiding inline script and style blocks", () => {
     expect(html).not.toMatch(/<style[\s>]/i);
     expect(html).not.toMatch(/<script(?![^>]*\bsrc=)[^>]*>/i);
@@ -141,26 +134,5 @@ describe("landing page content accuracy", () => {
 
   it("labels illustrative product mockups as examples", () => {
     expect([...html.matchAll(/class="mockup-note"/g)].length).toBeGreaterThanOrEqual(2);
-  });
-
-  it("uses the real collectible categories and XP values", () => {
-    for (const category of ["Mountain Pass", "Summit", "Castle", "Waterfall", "Viewpoint"]) {
-      expect(html).toContain(`>${category}</h3>`);
-    }
-    for (const value of ["100–600 XP", "50 XP", "35 XP", "20 XP"]) {
-      expect(html).toContain(value);
-    }
-    expect(html).not.toContain("Ancient Ruin");
-  });
-
-  it("shows real level thresholds without named ranks", () => {
-    for (const level of [5, 6, 8, 9, 10]) {
-      const threshold = getTotalXpRequiredForLevel(level).toLocaleString("en-US");
-      expect(html).toContain(`>Level ${level}</span>`);
-      expect(html).toContain(`>${threshold} XP</span>`);
-    }
-    for (const rank of ["Adventurer", "Pathfinder", "Trailblazer", "Waymaker"]) {
-      expect(html).not.toContain(rank);
-    }
   });
 });

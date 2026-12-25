@@ -9,7 +9,7 @@ import {
   type RegistrationResponseJSON,
   type AuthenticatorTransportFuture
 } from "@simplewebauthn/server";
-import type { Pool } from "pg";
+import type { Pool, PoolClient } from "pg";
 
 export interface AuthConfig {
   rpId?: string;
@@ -20,8 +20,8 @@ export interface AuthConfig {
   production: boolean;
 }
 
-/** Short-lived access credential plus a rotating refresh credential, issued to opted-in native clients. */
-export interface NativeCredentials {
+/** Short-lived access credential plus a rotating refresh credential. */
+export interface SessionCredentials {
   tokenType: "Bearer";
   accessToken: string;
   accessTokenExpiresAt: string;
@@ -29,15 +29,11 @@ export interface NativeCredentials {
   refreshTokenExpiresAt: string;
 }
 
-export interface SessionOptions {
-  native?: boolean;
-}
-
-export type SessionResult = { sessionToken: string; user: SessionUser; native?: NativeCredentials };
+export type SessionResult = { user: SessionUser; credentials: SessionCredentials };
 
 export class AuthenticationError extends Error {}
 
-const NATIVE_ACCESS_TTL_MS = 15 * 60_000;
+const ACCESS_TTL_MS = 15 * 60_000;
 const SESSION_ABSOLUTE_TTL_MS = 30 * 24 * 60 * 60_000;
 
 export interface SessionUser {
@@ -46,7 +42,6 @@ export interface SessionUser {
   emailVerified: boolean;
   playerId: string;
   sessionId: string;
-  csrfToken: string;
   stepUpAt?: Date;
 }
 
@@ -147,7 +142,7 @@ export class AuthService {
     await this.emailSender.sendAuthenticationCode(email, code);
   }
 
-  async register(rawEmail: unknown, code: unknown, options: SessionOptions = {}): Promise<SessionResult> {
+  async register(rawEmail: unknown, code: unknown): Promise<SessionResult> {
     const email = canonicalEmail(rawEmail);
     await this.verifyEmailCode(email, code, "register");
     const client = await this.pool.connect();
@@ -176,12 +171,12 @@ export class AuthService {
           [randomUUID(), email.split("@")[0], user.rows[0].id]
         );
       }
-      const session = await this.createSessionWithClient(client, user.rows[0].id, false, options.native);
-      const sessionUser = await this.sessionUserWithClient(client, session.tokenHash);
+      const session = await this.createSessionWithClient(client, user.rows[0].id);
+      const sessionUser = await this.sessionUserWithClient(client, opaqueTokenHash(session.accessToken));
       await this.eventWithClient(client, user.rows[0].id, "registration", true);
       await client.query("COMMIT");
       if (!sessionUser) throw new Error("A player could not be created for the new account.");
-      return { sessionToken: session.token, user: sessionUser, ...(session.native ? { native: session.native } : {}) };
+      return { user: sessionUser, credentials: session };
     } catch (error) {
       await client.query("ROLLBACK");
       throw error;
@@ -190,37 +185,37 @@ export class AuthService {
     }
   }
 
-  async emailLogin(rawEmail: unknown, code: unknown, options: SessionOptions = {}): Promise<Partial<SessionResult>> {
+  async emailLogin(rawEmail: unknown, code: unknown): Promise<SessionResult | undefined> {
     const email = canonicalEmail(rawEmail);
     await this.verifyEmailCode(email, code, "login");
     const user = await this.pool.query<{ id: string }>(
       "SELECT id FROM users WHERE email = $1 AND deleted_at IS NULL", [email]
     );
-    if (user.rowCount !== 1) return {};
+    if (user.rowCount !== 1) return undefined;
     await this.ensurePlayer(user.rows[0].id);
-    const session = await this.createSession(user.rows[0].id, false, options.native);
+    const session = await this.createSession(user.rows[0].id);
     await this.event(user.rows[0].id, "email_login", true);
-    const sessionUser = await this.getSessionUser(session.token);
+    const sessionUser = await this.getSessionUser(session.accessToken);
     if (!sessionUser) throw new Error("A player could not be created for the account.");
-    return { sessionToken: session.token, user: sessionUser, ...(session.native ? { native: session.native } : {}) };
+    return { user: sessionUser, credentials: session };
   }
 
   /**
    * Dev sign-in (see `devSignIn.ts`): a session for an existing local account without a passkey or
    * email code. The caller must have checked that dev tools are on and the request is local.
    */
-  async devLogin(rawEmail: unknown, options: SessionOptions = {}): Promise<SessionResult> {
+  async devLogin(rawEmail: unknown): Promise<SessionResult> {
     const email = canonicalEmail(rawEmail);
     const user = await this.pool.query<{ id: string }>(
       "SELECT id FROM users WHERE email = $1 AND deleted_at IS NULL", [email]
     );
     if (user.rowCount !== 1) throw new AuthenticationError("No local account has that email.");
     await this.ensurePlayer(user.rows[0].id);
-    const session = await this.createSession(user.rows[0].id, false, options.native);
+    const session = await this.createSession(user.rows[0].id);
     await this.event(user.rows[0].id, "dev_login", true);
-    const sessionUser = await this.getSessionUser(session.token);
+    const sessionUser = await this.getSessionUser(session.accessToken);
     if (!sessionUser) throw new Error("A player could not be created for the account.");
-    return { sessionToken: session.token, user: sessionUser, ...(session.native ? { native: session.native } : {}) };
+    return { user: sessionUser, credentials: session };
   }
 
   /** The local accounts for dev sign-in, most activities first. */
@@ -251,8 +246,8 @@ export class AuthService {
     return user;
   }
 
-  /** Rotates a native session's access and refresh credentials; replaying a rotated refresh credential revokes the session. */
-  async refreshNativeSession(rawRefreshToken: unknown): Promise<NativeCredentials> {
+  /** Rotates a session's access and refresh credentials; replaying a rotated refresh credential revokes the session. */
+  async refreshSession(rawRefreshToken: unknown): Promise<SessionCredentials> {
     if (typeof rawRefreshToken !== "string" || !rawRefreshToken) throw new AuthenticationError("The refresh credential is invalid or expired.");
     const hash = opaqueTokenHash(rawRefreshToken);
     const client = await this.pool.connect();
@@ -264,7 +259,7 @@ export class AuthService {
         `SELECT sessions.id, sessions.user_id, sessions.refresh_token_hash, sessions.revoked_at,
                 (sessions.absolute_expires_at > now() AND users.deleted_at IS NULL) AS valid
          FROM sessions INNER JOIN users ON users.id = sessions.user_id
-         WHERE sessions.kind = 'native' AND (sessions.refresh_token_hash = $1 OR sessions.previous_refresh_token_hash = $1)
+         WHERE sessions.refresh_token_hash = $1 OR sessions.previous_refresh_token_hash = $1
          FOR UPDATE OF sessions`,
         [hash]
       );
@@ -279,7 +274,7 @@ export class AuthService {
         await client.query("COMMIT");
         throw new AuthenticationError("The refresh credential is invalid or expired.");
       }
-      const credentials = this.nativeCredentials();
+      const credentials = this.newCredentials();
       const updated = await client.query<{ absolute_expires_at: Date }>(
         `UPDATE sessions SET token_hash = $2, refresh_token_hash = $3, previous_refresh_token_hash = $4,
                 expires_at = $5, last_seen_at = now()
@@ -339,14 +334,14 @@ export class AuthService {
     await this.event(user.id, "passkey_registered", true);
   }
 
-  async rotateNativeSession(user: SessionUser, rawAccessToken: string | undefined): Promise<NativeCredentials> {
+  async rotateSession(user: SessionUser, rawAccessToken: string | undefined): Promise<SessionCredentials> {
     if (!rawAccessToken) throw new AuthenticationError("Sign in is required.");
     const client = await this.pool.connect();
     try {
       await client.query("BEGIN");
       const current = await client.query<{ refresh_token_hash: string | null; absolute_expires_at: Date }>(
         `SELECT refresh_token_hash, absolute_expires_at FROM sessions
-         WHERE id = $1 AND user_id = $2 AND token_hash = $3 AND kind = 'native'
+         WHERE id = $1 AND user_id = $2 AND token_hash = $3
            AND revoked_at IS NULL AND expires_at > now() AND absolute_expires_at > now()
          FOR UPDATE`,
         [user.sessionId, user.id, opaqueTokenHash(rawAccessToken)]
@@ -354,9 +349,9 @@ export class AuthService {
       const row = current.rows[0];
       if (!row) throw new AuthenticationError("Sign in is required.");
 
-      const generated = this.nativeCredentials();
+      const generated = this.newCredentials();
       const accessExpiresAt = new Date(Math.min(generated.accessTokenExpiresAt.getTime(), row.absolute_expires_at.getTime()));
-      const credentials: NativeCredentials = {
+      const credentials: SessionCredentials = {
         ...generated,
         accessTokenExpiresAt: accessExpiresAt.toISOString(),
         refreshTokenExpiresAt: row.absolute_expires_at.toISOString()
@@ -384,7 +379,7 @@ export class AuthService {
     return options;
   }
 
-  async verifyLogin(response: AuthenticationResponseJSON, options: SessionOptions = {}): Promise<SessionResult> {
+  async verifyLogin(response: AuthenticationResponseJSON): Promise<SessionResult> {
     const credentialId = response.id;
     const passkey = await this.pool.query<PasskeyRow>("SELECT * FROM passkeys WHERE credential_id = $1", [credentialId]);
     if (passkey.rowCount !== 1) throw new Error("Passkey login could not be verified.");
@@ -402,11 +397,11 @@ export class AuthService {
       [credential.id, verification.authenticationInfo.newCounter]
     );
     await this.ensurePlayer(credential.user_id);
-    const session = await this.createSession(credential.user_id, true, options.native);
+    const session = await this.createSession(credential.user_id, true);
     await this.event(credential.user_id, "passkey_login", true);
-    const sessionUser = await this.getSessionUser(session.token);
+    const sessionUser = await this.getSessionUser(session.accessToken);
     if (!sessionUser) throw new Error("A player could not be created for the account.");
-    return { sessionToken: session.token, user: sessionUser, ...(session.native ? { native: session.native } : {}) };
+    return { user: sessionUser, credentials: session };
   }
 
   async listPasskeys(userId: string): Promise<Array<{ id: string; name: string; createdAt: string; lastUsedAt?: string }>> {
@@ -440,13 +435,13 @@ export class AuthService {
 
   async exportAccount(user: SessionUser): Promise<unknown> {
     const [player, activities, events] = await Promise.all([
-      this.pool.query("SELECT id, display_name, total_xp, journey_started_at, created_at FROM players WHERE id = $1", [user.playerId]),
+      this.pool.query("SELECT id, display_name, created_at FROM players WHERE id = $1", [user.playerId]),
       this.pool.query(
-        `SELECT id, source_type, started_at, distance_meters, duration_seconds, xp_earned, collected_count, has_video, created_at
+        `SELECT id, source_type, activity_type, started_at, distance_meters, duration_seconds, collected_count, light_style, created_at
          FROM activities WHERE player_id = $1 ORDER BY created_at`, [user.playerId]
       ),
       this.pool.query(
-        `SELECT events.id, events.activity_id, events.source_id, events.event_type, events.activity_timestamp, events.value,
+        `SELECT events.id, events.activity_id, events.source_id, events.event_type, events.activity_timestamp,
                 events.latitude, events.longitude, events.collectible_name, events.collectible_type
          FROM activity_events AS events INNER JOIN activities ON activities.id = events.activity_id
          WHERE activities.player_id = $1 ORDER BY events.activity_timestamp, events.id`, [user.playerId]
@@ -473,7 +468,7 @@ export class AuthService {
     return { confirmationToken, expiresAt: expiresAt.toISOString() };
   }
 
-  async confirmDeletion(user: SessionUser, confirmationToken: unknown): Promise<string[]> {
+  async confirmDeletion(user: SessionUser, confirmationToken: unknown): Promise<void> {
     if (!this.isFreshStepUp(user) || typeof confirmationToken !== "string") {
       throw new Error("Recent step-up authentication and a deletion confirmation are required.");
     }
@@ -486,24 +481,11 @@ export class AuthService {
         [user.id, opaqueTokenHash(confirmationToken)]
       );
       if (intent.rowCount !== 1) throw new Error("The deletion confirmation is invalid or expired.");
-      const paths = await client.query<{ source_path: string; output_path: string | null }>(
-        `SELECT video.source_path, video.output_path FROM activity_videos AS video
-         INNER JOIN activities ON activities.id = video.activity_id WHERE activities.player_id = $1`,
-        [user.playerId]
-      );
-      const mediaPaths = paths.rows.flatMap((row) => [row.source_path, ...(row.output_path ? [row.output_path] : [])]);
-      for (const path of mediaPaths) {
-        await client.query(
-          "INSERT INTO media_cleanup_tasks (id, path) VALUES ($1, $2) ON CONFLICT (path) DO NOTHING",
-          [randomUUID(), path]
-        );
-      }
       await client.query("UPDATE deletion_intents SET completed_at = now() WHERE id = $1", [intent.rows[0].id]);
       await client.query("DELETE FROM email_codes WHERE email = $1", [user.email]);
       await client.query("DELETE FROM players WHERE user_id = $1", [user.id]);
       await client.query("DELETE FROM users WHERE id = $1", [user.id]);
       await client.query("COMMIT");
-      return mediaPaths;
     } catch (error) {
       await client.query("ROLLBACK");
       throw error;
@@ -545,16 +527,10 @@ export class AuthService {
     if (consumed.rowCount !== 1) throw new Error("The code is invalid or expired.");
   }
 
-  private async createSession(userId: string, steppedUp = false, native = false): Promise<{ token: string; tokenHash: string; native?: NativeCredentials }> {
+  private async createSession(userId: string, steppedUp = false): Promise<SessionCredentials> {
     const client = await this.pool.connect();
     try {
-      await client.query("BEGIN");
-      const result = await this.createSessionWithClient(client, userId, steppedUp, native);
-      await client.query("COMMIT");
-      return result;
-    } catch (error) {
-      await client.query("ROLLBACK");
-      throw error;
+      return await this.createSessionWithClient(client, userId, steppedUp);
     } finally {
       client.release();
     }
@@ -571,29 +547,23 @@ export class AuthService {
     );
   }
 
-  private nativeCredentials(): Omit<NativeCredentials, "accessTokenExpiresAt" | "refreshTokenExpiresAt"> & { accessTokenExpiresAt: Date } {
-    return { tokenType: "Bearer", accessToken: token(), accessTokenExpiresAt: new Date(Date.now() + NATIVE_ACCESS_TTL_MS), refreshToken: token() };
+  private newCredentials(): Omit<SessionCredentials, "accessTokenExpiresAt" | "refreshTokenExpiresAt"> & { accessTokenExpiresAt: Date } {
+    return { tokenType: "Bearer", accessToken: token(), accessTokenExpiresAt: new Date(Date.now() + ACCESS_TTL_MS), refreshToken: token() };
   }
 
-  private async createSessionWithClient(
-    client: import("pg").PoolClient, userId: string, steppedUp = false, native = false
-  ): Promise<{ token: string; tokenHash: string; native?: NativeCredentials }> {
-    // Web sign-in keeps its single-session behavior for web sessions; native sessions are independent.
-    if (!native) await client.query("UPDATE sessions SET revoked_at = now() WHERE user_id = $1 AND kind = 'web' AND revoked_at IS NULL", [userId]);
-    const nativeCredentials = native ? this.nativeCredentials() : undefined;
-    const value = nativeCredentials?.accessToken ?? token();
-    const hash = opaqueTokenHash(value);
+  private async createSessionWithClient(client: PoolClient, userId: string, steppedUp = false): Promise<SessionCredentials> {
+    const credentials = this.newCredentials();
     const absoluteExpiresAt = new Date(Date.now() + SESSION_ABSOLUTE_TTL_MS);
     await client.query(
-      `INSERT INTO sessions (id, user_id, token_hash, csrf_token, expires_at, absolute_expires_at, step_up_at, kind, refresh_token_hash)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-      [randomUUID(), userId, hash, token(),
-        nativeCredentials?.accessTokenExpiresAt ?? new Date(Date.now() + 7 * 24 * 60 * 60_000), absoluteExpiresAt,
-        steppedUp ? new Date() : null, native ? "native" : "web", nativeCredentials ? opaqueTokenHash(nativeCredentials.refreshToken) : null]
+      `INSERT INTO sessions (id, user_id, token_hash, refresh_token_hash, expires_at, absolute_expires_at, step_up_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+      [randomUUID(), userId, opaqueTokenHash(credentials.accessToken), opaqueTokenHash(credentials.refreshToken),
+        credentials.accessTokenExpiresAt, absoluteExpiresAt, steppedUp ? new Date() : null]
     );
     return {
-      token: value, tokenHash: hash,
-      ...(nativeCredentials ? { native: { ...nativeCredentials, accessTokenExpiresAt: nativeCredentials.accessTokenExpiresAt.toISOString(), refreshTokenExpiresAt: absoluteExpiresAt.toISOString() } } : {})
+      ...credentials,
+      accessTokenExpiresAt: credentials.accessTokenExpiresAt.toISOString(),
+      refreshTokenExpiresAt: absoluteExpiresAt.toISOString()
     };
   }
 
@@ -602,10 +572,10 @@ export class AuthService {
     try { return await this.sessionUserWithClient(client, tokenHash); } finally { client.release(); }
   }
 
-  private async sessionUserWithClient(client: import("pg").PoolClient, tokenHash: string): Promise<SessionUser | undefined> {
-    const result = await client.query<{ id: string; email: string; email_verified_at: Date | null; player_id: string; session_id: string; csrf_token: string; step_up_at: Date | null }>(
+  private async sessionUserWithClient(client: PoolClient, tokenHash: string): Promise<SessionUser | undefined> {
+    const result = await client.query<{ id: string; email: string; email_verified_at: Date | null; player_id: string; session_id: string; step_up_at: Date | null }>(
       `SELECT users.id, users.email, users.email_verified_at, players.id AS player_id, sessions.id AS session_id,
-              sessions.csrf_token, sessions.step_up_at
+              sessions.step_up_at
        FROM sessions INNER JOIN users ON users.id = sessions.user_id
        INNER JOIN players ON players.user_id = users.id
        WHERE sessions.token_hash = $1 AND sessions.revoked_at IS NULL AND users.deleted_at IS NULL
@@ -619,7 +589,6 @@ export class AuthService {
       emailVerified: row.email_verified_at !== null,
       playerId: row.player_id,
       sessionId: row.session_id,
-      csrfToken: row.csrf_token,
       ...(row.step_up_at ? { stepUpAt: row.step_up_at } : {})
     } : undefined;
   }
@@ -674,7 +643,7 @@ export class AuthService {
     await this.pool.query("INSERT INTO security_events (id, user_id, event_type, success) VALUES ($1, $2, $3, $4)", [randomUUID(), userId ?? null, type, success]);
   }
 
-  private async eventWithClient(client: import("pg").PoolClient, userId: string | undefined, type: string, success: boolean): Promise<void> {
+  private async eventWithClient(client: PoolClient, userId: string | undefined, type: string, success: boolean): Promise<void> {
     await client.query("INSERT INTO security_events (id, user_id, event_type, success) VALUES ($1, $2, $3, $4)", [randomUUID(), userId ?? null, type, success]);
   }
 }

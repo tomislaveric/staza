@@ -9,7 +9,6 @@ export const STRAVA_OAUTH_STATE_TTL_MS = 10 * 60_000;
 export const STRAVA_REFRESH_MARGIN_MS = 10 * 60_000;
 
 export type StravaConnectionState = "disconnected" | "connected" | "reconnect_required";
-export type StravaReturnLocale = "en" | "de";
 
 /** Safe, credential-free connection status suitable for API responses. */
 export interface StravaConnectionStatus {
@@ -32,57 +31,44 @@ export class StravaConnectionRepository {
   constructor(private readonly pool: Pool, private readonly cipher: TokenCipher) {}
 
   /** Creates a random, short-lived, single-use OAuth state bound to the player and session. */
-  async createOAuthState(playerId: string, sessionId: string, locale: StravaReturnLocale, native = false): Promise<string> {
+  async createOAuthState(playerId: string, sessionId: string): Promise<string> {
     const state = randomBytes(32).toString("base64url");
     await this.pool.query(
       "DELETE FROM strava_oauth_states WHERE player_id = $1 AND (expires_at <= now() OR used_at IS NOT NULL)",
       [playerId]
     );
     await this.pool.query(
-      `INSERT INTO strava_oauth_states (id, state_hash, player_id, session_id, return_locale, expires_at, native)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-      [randomUUID(), stateHash(state), playerId, sessionId, locale, new Date(Date.now() + STRAVA_OAUTH_STATE_TTL_MS), native]
+      `INSERT INTO strava_oauth_states (id, state_hash, player_id, session_id, expires_at)
+       VALUES ($1, $2, $3, $4, $5)`,
+      [randomUUID(), stateHash(state), playerId, sessionId, new Date(Date.now() + STRAVA_OAUTH_STATE_TTL_MS)]
     );
     return state;
   }
 
-  /** Atomically consumes a state only for the same player and session that created it. */
-  async consumeOAuthState(state: string, playerId: string, sessionId: string): Promise<{ locale: StravaReturnLocale } | undefined> {
-    const result = await this.pool.query<{ return_locale: StravaReturnLocale }>(
-      `UPDATE strava_oauth_states SET used_at = now()
-       WHERE state_hash = $1 AND player_id = $2 AND session_id = $3 AND native = false AND used_at IS NULL AND expires_at > now()
-       RETURNING return_locale`,
-      [stateHash(state), playerId, sessionId]
-    );
-    return result.rowCount === 1 ? { locale: result.rows[0].return_locale } : undefined;
-  }
-
   /**
-   * Whether a native-client state is pending. The system browser that receives the OAuth redirect
-   * has no session, so it may only check the state and hand the code back to the app; it never
-   * consumes the state or exchanges the code.
+   * Whether a state is pending. The system browser that receives the OAuth redirect has no session,
+   * so it may only check the state and hand the code back to the app; it never consumes the state or
+   * exchanges the code.
    */
-  async isPendingNativeOAuthState(state: string): Promise<boolean> {
+  async isPendingOAuthState(state: string): Promise<boolean> {
     const result = await this.pool.query(
-      "SELECT 1 FROM strava_oauth_states WHERE state_hash = $1 AND native = true AND used_at IS NULL AND expires_at > now()",
+      "SELECT 1 FROM strava_oauth_states WHERE state_hash = $1 AND used_at IS NULL AND expires_at > now()",
       [stateHash(state)]
     );
     return (result.rowCount ?? 0) > 0;
   }
 
   /**
-   * Atomically consumes a native-client state only for the authenticated player and session that
-   * created it, so an authorization started by one account cannot be completed by another. The
-   * caller's session is authenticated, which also rules out revoked sessions.
+   * Atomically consumes a state only for the authenticated player and session that created it, so an
+   * authorization started by one account cannot be completed by another.
    */
-  async consumeNativeOAuthState(state: string, playerId: string, sessionId: string): Promise<{ locale: StravaReturnLocale } | undefined> {
-    const result = await this.pool.query<{ return_locale: StravaReturnLocale }>(
+  async consumeOAuthState(state: string, playerId: string, sessionId: string): Promise<boolean> {
+    const result = await this.pool.query(
       `UPDATE strava_oauth_states SET used_at = now()
-       WHERE state_hash = $1 AND player_id = $2 AND session_id = $3 AND native = true AND used_at IS NULL AND expires_at > now()
-       RETURNING return_locale`,
+       WHERE state_hash = $1 AND player_id = $2 AND session_id = $3 AND used_at IS NULL AND expires_at > now()`,
       [stateHash(state), playerId, sessionId]
     );
-    return result.rowCount === 1 ? { locale: result.rows[0].return_locale } : undefined;
+    return result.rowCount === 1;
   }
 
   async saveConnection(playerId: string, authorization: StravaAuthorization, scope: string): Promise<void> {

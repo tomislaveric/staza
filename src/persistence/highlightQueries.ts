@@ -50,21 +50,3 @@ export const storeHighlights = async (
   await client.query("UPDATE activities SET highlights = $2 WHERE id = $1", [activityId, JSON.stringify(stored)]);
   return stored;
 };
-
-/** Highlights of activities from before they existed, oldest first, as if each had just been imported. */
-export const backfillHighlights = async (client: PoolClient): Promise<void> => {
-  const open = await client.query<{ id: string; player_id: string }>(
-    "SELECT id, player_id FROM activities WHERE highlights IS NULL ORDER BY player_id, started_at, id"
-  );
-  // Snapshots are large, so one at a time.
-  for (const { id, player_id: playerId } of open.rows) {
-    const row = (await client.query<{ activity_type: ActivityType; distance_meters: number | null; route: Activity["route"] | null }>(
-      "SELECT activity_type, distance_meters, replay_snapshot->'activity'->'route' AS route FROM activities WHERE id = $1", [id]
-    )).rows[0]!;
-    await storeHighlights(client, playerId, id, {
-      type: row.activity_type,
-      route: Array.isArray(row.route) ? row.route : [],
-      ...(row.distance_meters === null ? {} : { distance: row.distance_meters })
-    });
-  }
-};

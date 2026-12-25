@@ -1,6 +1,5 @@
 import { readFile } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
-import { mountainPassValueFromElevation } from "./value.js";
 import {
   normalizeQuaeldichCollection,
   normalizeQuaeldichFeature,
@@ -20,27 +19,6 @@ const feature = (overrides: Record<string, unknown> = {}) => ({
   ...overrides
 });
 
-describe("mountainPassValueFromElevation", () => {
-  it("maps elevation onto bounded stepped tiers", () => {
-    expect(mountainPassValueFromElevation(120)).toBe(100);
-    expect(mountainPassValueFromElevation(499)).toBe(100);
-    expect(mountainPassValueFromElevation(500)).toBe(150);
-    expect(mountainPassValueFromElevation(999)).toBe(150);
-    expect(mountainPassValueFromElevation(1000)).toBe(250);
-    expect(mountainPassValueFromElevation(1499)).toBe(250);
-    expect(mountainPassValueFromElevation(1500)).toBe(400);
-    expect(mountainPassValueFromElevation(1999)).toBe(400);
-    expect(mountainPassValueFromElevation(2000)).toBe(600);
-    expect(mountainPassValueFromElevation(3200)).toBe(600);
-  });
-
-  it("falls back to the lowest tier for missing or invalid elevation", () => {
-    expect(mountainPassValueFromElevation(undefined)).toBe(100);
-    expect(mountainPassValueFromElevation(null)).toBe(100);
-    expect(mountainPassValueFromElevation(Number.NaN)).toBe(100);
-  });
-});
-
 describe("normalizeQuaeldichFeature", () => {
   it("maps a valid feature to a canonical mountain_pass collectible", () => {
     const result = normalizeQuaeldichFeature(feature(), OPTIONS);
@@ -53,7 +31,6 @@ describe("normalizeQuaeldichFeature", () => {
     expect(c.longitude).toBe(6.979551792144775);
     expect(c.radiusMeters).toBe(100);
     expect(c.elevationMeters).toBe(2744);
-    expect(c.value).toBe(600);
     expect(c.status).toBe("published");
     expect(c.primaryCategory).toBe("mountain_pass");
     expect(c.source).toEqual({
@@ -72,7 +49,6 @@ describe("normalizeQuaeldichFeature", () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.collectible.elevationMeters).toBeUndefined();
-    expect(result.collectible.value).toBe(100);
   });
 
   it("rejects missing TextID, invalid coordinates, and invalid elevation", () => {
@@ -128,7 +104,6 @@ const sourced = (id: string, name: string, over: Partial<Collectible> = {}): Col
   latitude: 47,
   longitude: 8,
   radiusMeters: 100,
-  value: 250,
   status: "published",
   elevationMeters: 1200,
   source: {
@@ -168,8 +143,7 @@ describe("planQuaeldichImport", () => {
       type: "landmark",
       latitude: 47.9138,
       longitude: 7.8988,
-      radiusMeters: 15,
-      value: 30
+      radiusMeters: 15
     };
     const plan = planQuaeldichImport({
       batch: batchOf(incoming),

@@ -2,16 +2,11 @@ import { randomUUID } from "node:crypto";
 import {
   STRAVA_ONBOARDING_IMPORT_LIMIT,
   type ActivityImportResult,
-  type ActivityType,
-  type PersistedActivity
+  type ActivityType
 } from "../domain.js";
-import type { CanonicalActivityProcessor } from "../activityProcessing.js";
+import type { ActivityProcessor } from "../activityProcessing.js";
 import type { ActivityRepository } from "../persistence/activityRepository.js";
-import type {
-  StravaConnectionRepository,
-  StravaConnectionStatus,
-  StravaReturnLocale
-} from "../persistence/stravaConnectionRepository.js";
+import type { StravaConnectionRepository, StravaConnectionStatus } from "../persistence/stravaConnectionRepository.js";
 import { STRAVA_SCOPE, type StravaActivitySummary, type StravaClient } from "./client.js";
 import { StravaError } from "./errors.js";
 import { mapStravaSportType, normalizeStravaActivity } from "./normalize.js";
@@ -60,7 +55,7 @@ const hasRoute = (summary: StravaActivitySummary): boolean =>
 const finite = (value: unknown): number | undefined =>
   typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : undefined;
 
-export const NATIVE_STRAVA_CALLBACK = "staza://strava";
+export const APP_STRAVA_CALLBACK = "staza://strava";
 
 const isValidState = (state: unknown): state is string => typeof state === "string" && state.length > 0 && state.length <= 200;
 
@@ -78,7 +73,7 @@ export class StravaService {
     private readonly client: StravaClient,
     private readonly connections: StravaConnectionRepository,
     private readonly activities: ActivityRepository,
-    private readonly process: CanonicalActivityProcessor,
+    private readonly process: ActivityProcessor,
     private readonly recentLimit: number,
     private readonly ignoreJourneyCutoff = false
   ) {}
@@ -87,62 +82,40 @@ export class StravaService {
     return this.recentLimit;
   }
 
-  async startAuthorization(playerId: string, sessionId: string, locale: StravaReturnLocale, native = false): Promise<string> {
-    return this.client.authorizationUrl(await this.connections.createOAuthState(playerId, sessionId, locale, native));
-  }
-
-  /** Validates the returning session and state before exchanging the authorization code. */
-  async completeAuthorization(
-    user: { playerId: string; sessionId: string } | undefined,
-    query: StravaCallbackQuery
-  ): Promise<{ outcome: StravaCallbackOutcome; locale: StravaReturnLocale }> {
-    if (!user || typeof query.state !== "string" || query.state.length === 0 || query.state.length > 200) {
-      return { outcome: "invalid_state", locale: "en" };
-    }
-    const state = await this.connections.consumeOAuthState(query.state, user.playerId, user.sessionId);
-    if (!state) return { outcome: "invalid_state", locale: "en" };
-    return this.finishAuthorization(user.playerId, state.locale, query);
+  async startAuthorization(playerId: string, sessionId: string): Promise<string> {
+    return this.client.authorizationUrl(await this.connections.createOAuthState(playerId, sessionId));
   }
 
   /**
-   * For a pending native-client state, returns the app URL the sessionless browser callback redirects to.
-   * Successful authorizations hand `code`, `state` and `scope` to the app, which completes them with
-   * {@link completeNativeAuthorization}. Undefined when the state is not a pending native one.
+   * The app URL the browser callback redirects to. Successful authorizations hand `code`, `state` and
+   * `scope` to the app, which completes them with {@link completeAuthorization}.
    */
-  async nativeCallbackRedirect(query: StravaCallbackQuery): Promise<string | undefined> {
-    if (!isValidState(query.state) || !(await this.connections.isPendingNativeOAuthState(query.state))) return undefined;
-    const outcome = callbackFailure(query);
-    if (outcome) return `${NATIVE_STRAVA_CALLBACK}?outcome=${outcome}`;
-    const params = new URLSearchParams({ code: query.code as string, state: query.state, scope: query.scope as string });
-    return `${NATIVE_STRAVA_CALLBACK}?${params.toString()}`;
+  async callbackRedirect(query: StravaCallbackQuery): Promise<string> {
+    const outcome = isValidState(query.state) && await this.connections.isPendingOAuthState(query.state)
+      ? callbackFailure(query)
+      : "invalid_state";
+    if (outcome) return `${APP_STRAVA_CALLBACK}?outcome=${outcome}`;
+    const params = new URLSearchParams({ code: query.code as string, state: query.state as string, scope: query.scope as string });
+    return `${APP_STRAVA_CALLBACK}?${params.toString()}`;
   }
 
-  /** Completes a native-client flow for the authenticated player and session that started it. */
-  async completeNativeAuthorization(
+  /** Completes the flow for the authenticated player and session that started it. */
+  async completeAuthorization(
     user: { playerId: string; sessionId: string },
     query: StravaCallbackQuery
   ): Promise<{ outcome: StravaCallbackOutcome }> {
-    if (!isValidState(query.state)) return { outcome: "invalid_state" };
-    const state = await this.connections.consumeNativeOAuthState(query.state, user.playerId, user.sessionId);
-    if (!state) return { outcome: "invalid_state" };
-    const { outcome } = await this.finishAuthorization(user.playerId, state.locale, query);
-    return { outcome };
-  }
-
-  private async finishAuthorization(
-    playerId: string,
-    locale: StravaReturnLocale,
-    query: StravaCallbackQuery
-  ): Promise<{ outcome: StravaCallbackOutcome; locale: StravaReturnLocale }> {
+    if (!isValidState(query.state) || !await this.connections.consumeOAuthState(query.state, user.playerId, user.sessionId)) {
+      return { outcome: "invalid_state" };
+    }
     const failure = callbackFailure(query);
-    if (failure) return { outcome: failure, locale };
+    if (failure) return { outcome: failure };
     try {
       const authorization = await this.client.exchangeCode(query.code as string);
-      await this.connections.saveConnection(playerId, authorization, STRAVA_SCOPE);
-      return { outcome: "connected", locale };
+      await this.connections.saveConnection(user.playerId, authorization, STRAVA_SCOPE);
+      return { outcome: "connected" };
     } catch (error) {
       console.error("Strava authorization failed:", error instanceof StravaError ? error.code : "unexpected error");
-      return { outcome: "error", locale };
+      return { outcome: "error" };
     }
   }
 
@@ -194,14 +167,10 @@ export class StravaService {
    * Imports exactly one activity chosen from the fixed recent list. An existing import of the same
    * Strava activity is returned unchanged before any provider request is made.
    */
-  async importActivity(
-    playerId: string,
-    rawActivityId: string,
-    attachUrls: (activity: PersistedActivity) => PersistedActivity = (activity) => activity
-  ): Promise<ActivityImportResult> {
+  async importActivity(playerId: string, rawActivityId: string): Promise<ActivityImportResult> {
     if (!STRAVA_ACTIVITY_ID.test(rawActivityId)) throw new StravaError("invalid_activity_id");
     const existing = await this.activities.getActivityByImportKey(playerId, rawActivityId, "strava");
-    if (existing) return { activity: attachUrls(existing), inserted: false };
+    if (existing) return { activity: existing, inserted: false };
 
     const { summary, streams } = await this.withAccessToken(playerId, async (token) => {
       const recent = await this.recentWithRoute(token);
@@ -210,9 +179,7 @@ export class StravaService {
       return { summary: selected, streams: await this.client.getActivityStreams(token, rawActivityId) };
     });
     const activity = normalizeStravaActivity(randomUUID(), summary, streams);
-    const { result } = await this.process(activity);
-    const persisted = await this.activities.persistCompletedActivity(playerId, activity, result, rawActivityId);
-    return { activity: attachUrls(persisted.activity), inserted: persisted.inserted };
+    return this.activities.persistCompletedActivity(playerId, activity, await this.process(activity), rawActivityId);
   }
 
   /** The newest activities with GPS data, taken from a single first-page request. */

@@ -14,7 +14,7 @@ const summary = {
   map: { summary_polyline: "abc" }
 };
 const streams = { latlng: { data: [[48.2, 16.3], [48.21, 16.31]] }, time: { data: [0, 300] } };
-const result = { activityId: "x", collectedCount: 0, totalPoints: 0, events: [] } as unknown as ActivityResult;
+const result: ActivityResult = { collectibles: [], events: [] };
 
 const setup = () => {
   const client = {
@@ -27,9 +27,8 @@ const setup = () => {
   };
   const connections = {
     createOAuthState: vi.fn(async () => "state"),
-    consumeOAuthState: vi.fn(async () => ({ locale: "de" as const })),
-    isPendingNativeOAuthState: vi.fn(async () => true),
-    consumeNativeOAuthState: vi.fn(async (): Promise<{ locale: "de" } | undefined> => ({ locale: "de" })),
+    isPendingOAuthState: vi.fn(async () => true),
+    consumeOAuthState: vi.fn(async () => true),
     saveConnection: vi.fn(async () => undefined),
     getStatus: vi.fn(async () => ({ status: "connected" as const })),
     getAccessToken: vi.fn(async () => "access"),
@@ -46,7 +45,7 @@ const setup = () => {
       inserted: true
     }))
   };
-  const process = vi.fn(async () => ({ result, totalCollectibles: 0, relevantCollectibles: 0 }));
+  const process = vi.fn(async () => result);
   const service = new StravaService(client as never, connections as never, activities as never, process, 3);
   return { client, connections, activities, process, service };
 };
@@ -54,68 +53,47 @@ const setup = () => {
 describe("StravaService authorization", () => {
   const user = { playerId: "player", sessionId: "session" };
 
-  it("rejects callbacks without a matching session-bound state before exchanging a code", async () => {
+  it("hands the callback's code back to the app without exchanging it", async () => {
     const { service, client, connections } = setup();
-    expect(await service.completeAuthorization(undefined, { state: "s", code: "c", scope: "read,activity:read_all" })).toEqual({ outcome: "invalid_state", locale: "en" });
-    connections.consumeOAuthState.mockResolvedValueOnce(undefined as never);
-    expect((await service.completeAuthorization(user, { state: "s", code: "c", scope: "read,activity:read_all" })).outcome).toBe("invalid_state");
-    expect(client.exchangeCode).not.toHaveBeenCalled();
-  });
-
-  it("handles denial and a missing activity:read_all scope without storing tokens", async () => {
-    const { service, connections } = setup();
-    expect(await service.completeAuthorization(user, { state: "s", error: "access_denied" })).toEqual({ outcome: "denied", locale: "de" });
-    expect((await service.completeAuthorization(user, { state: "s", code: "c", scope: "read,activity:read" })).outcome).toBe("missing_scope");
-    expect(connections.saveConnection).not.toHaveBeenCalled();
-  });
-
-  it("stores the connection after a valid callback", async () => {
-    const { service, connections } = setup();
-    expect(await service.completeAuthorization(user, { state: "s", code: "c", scope: "read,activity:read_all" })).toEqual({ outcome: "connected", locale: "de" });
-    expect(connections.saveConnection).toHaveBeenCalledWith("player", expect.objectContaining({ athleteId: 7 }), "activity:read_all");
-  });
-
-  it("hands a native callback's code back to the app without exchanging it", async () => {
-    const { service, client, connections } = setup();
-    const redirect = await service.nativeCallbackRedirect({ state: "s/+", code: "c", scope: "read,activity:read_all" });
+    const redirect = await service.callbackRedirect({ state: "s/+", code: "c", scope: "read,activity:read_all" });
     expect(redirect).toBe("staza://strava?code=c&state=s%2F%2B&scope=read%2Cactivity%3Aread_all");
-    expect(connections.isPendingNativeOAuthState).toHaveBeenCalledWith("s/+");
-    expect(connections.consumeNativeOAuthState).not.toHaveBeenCalled();
+    expect(connections.isPendingOAuthState).toHaveBeenCalledWith("s/+");
+    expect(connections.consumeOAuthState).not.toHaveBeenCalled();
     expect(client.exchangeCode).not.toHaveBeenCalled();
   });
 
-  it("redirects denied, missing-scope and malformed native callbacks with an outcome only", async () => {
+  it("redirects denied, missing-scope and malformed callbacks with an outcome only", async () => {
     const { service, client } = setup();
-    expect(await service.nativeCallbackRedirect({ state: "s", error: "access_denied" })).toBe("staza://strava?outcome=denied");
-    expect(await service.nativeCallbackRedirect({ state: "s", code: "c", scope: "read,activity:read" })).toBe("staza://strava?outcome=missing_scope");
-    expect(await service.nativeCallbackRedirect({ state: "s", scope: "activity:read_all" })).toBe("staza://strava?outcome=error");
+    expect(await service.callbackRedirect({ state: "s", error: "access_denied" })).toBe("staza://strava?outcome=denied");
+    expect(await service.callbackRedirect({ state: "s", code: "c", scope: "read,activity:read" })).toBe("staza://strava?outcome=missing_scope");
+    expect(await service.callbackRedirect({ state: "s", scope: "activity:read_all" })).toBe("staza://strava?outcome=error");
     expect(client.exchangeCode).not.toHaveBeenCalled();
   });
 
-  it("leaves non-native or unknown states to the web callback", async () => {
+  it("tells the app when a state is unknown, used or missing", async () => {
     const { service, connections } = setup();
-    expect(await service.nativeCallbackRedirect({ code: "c" })).toBeUndefined();
-    connections.isPendingNativeOAuthState.mockResolvedValueOnce(false);
-    expect(await service.nativeCallbackRedirect({ state: "s", code: "c", scope: "activity:read_all" })).toBeUndefined();
+    expect(await service.callbackRedirect({ code: "c" })).toBe("staza://strava?outcome=invalid_state");
+    connections.isPendingOAuthState.mockResolvedValueOnce(false);
+    expect(await service.callbackRedirect({ state: "s", code: "c", scope: "activity:read_all" })).toBe("staza://strava?outcome=invalid_state");
   });
 
-  it("completes a native authorization only for the player and session that started it", async () => {
+  it("completes an authorization only for the player and session that started it", async () => {
     const { service, client, connections } = setup();
-    expect(await service.completeNativeAuthorization(user, { state: "s", code: "c", scope: "read,activity:read_all" })).toEqual({ outcome: "connected" });
-    expect(connections.consumeNativeOAuthState).toHaveBeenCalledWith("s", "player", "session");
+    expect(await service.completeAuthorization(user, { state: "s", code: "c", scope: "read,activity:read_all" })).toEqual({ outcome: "connected" });
+    expect(connections.consumeOAuthState).toHaveBeenCalledWith("s", "player", "session");
     expect(connections.saveConnection).toHaveBeenCalledWith("player", expect.anything(), "activity:read_all");
 
-    connections.consumeNativeOAuthState.mockResolvedValueOnce(undefined);
+    connections.consumeOAuthState.mockResolvedValueOnce(false);
     const other = { playerId: "victim", sessionId: "victim-session" };
-    expect(await service.completeNativeAuthorization(other, { state: "s", code: "c", scope: "activity:read_all" })).toEqual({ outcome: "invalid_state" });
-    expect(await service.completeNativeAuthorization(user, { code: "c", scope: "activity:read_all" })).toEqual({ outcome: "invalid_state" });
+    expect(await service.completeAuthorization(other, { state: "s", code: "c", scope: "activity:read_all" })).toEqual({ outcome: "invalid_state" });
+    expect(await service.completeAuthorization(user, { code: "c", scope: "activity:read_all" })).toEqual({ outcome: "invalid_state" });
     expect(client.exchangeCode).toHaveBeenCalledTimes(1);
   });
 
-  it("reports native denial and missing scope without storing tokens", async () => {
+  it("reports denial and missing scope without storing tokens", async () => {
     const { service, connections } = setup();
-    expect(await service.completeNativeAuthorization(user, { state: "s", error: "access_denied" })).toEqual({ outcome: "denied" });
-    expect(await service.completeNativeAuthorization(user, { state: "s", code: "c", scope: "read" })).toEqual({ outcome: "missing_scope" });
+    expect(await service.completeAuthorization(user, { state: "s", error: "access_denied" })).toEqual({ outcome: "denied" });
+    expect(await service.completeAuthorization(user, { state: "s", code: "c", scope: "read" })).toEqual({ outcome: "missing_scope" });
     expect(connections.saveConnection).not.toHaveBeenCalled();
   });
 });

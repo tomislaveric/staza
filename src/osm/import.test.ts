@@ -66,7 +66,6 @@ describe("OSM import planning", () => {
       wikidataQid: "Q1003",
       wikipediaReference: "de:Schloss_Beispiel",
 
-      value: 35,
       radiusMeters: 100
     });
     expect(plan.possibleDuplicates).toContainEqual(expect.objectContaining({
@@ -112,7 +111,6 @@ describe("OSM import planning", () => {
       latitude: 48,
       longitude: 8,
       radiusMeters: 100,
-      value: 20,
       source: { sourceType: "osm", sourceExternalId: "node:old" }
     };
     const plan = await buildPlan([existing]);
@@ -128,7 +126,6 @@ describe("OSM import planning", () => {
       latitude: 48,
       longitude: 8,
       radiusMeters: 100,
-      value: 20,
       source: { sourceType: "osm", sourceExternalId: "node:old" }
     };
     const records = normalizeOSMJsonLines("");
@@ -178,7 +175,6 @@ describe("OSM import planning", () => {
       primaryCategory: "place",
       type: "landmark",
       tags: ["historic", "square"],
-      value: 25,
       radiusMeters: 100
     })]);
     expect(formatOSMImportReport(plan, {
