@@ -71,6 +71,38 @@ first four are all set:
 | `STRAVA_TOKEN_ENCRYPTION_KEY` | Base64 32-byte key that encrypts Strava tokens at rest. Generate with `openssl rand -base64 32`; use a different key per environment and keep it stable, because changing it requires users to reconnect. |
 | `STRAVA_RECENT_ACTIVITY_LIMIT` | Optional number of recent GPS activities shown (default `3`, maximum `30`). |
 
+### Notifications and Garmin
+
+On DEV these six go into `/opt/staza/dev/.env`; the DEV Compose file passes them to the app. The PROD Compose file does not
+pass them yet. After a change run `up -d` (see [Manual commands](#manual-commands)): `restart app` does not read `.env` again.
+
+| Variable | Purpose |
+| --- | --- |
+| `APNS_KEY_ID` | Key id of the push key. |
+| `APNS_TEAM_ID` | Team id of the Apple developer account. |
+| `APNS_PRIVATE_KEY_BASE64` | The `.p8` file of the push key as base64. Notifications stay off unless all three `APNS_*` are set. |
+| `GARMIN_PERSONAL_API_KEY` | Personal key of one's own Garmin account. |
+| `GARMIN_PERSONAL_PLAYER_EMAIL` | Email of the Staza account that receives the activities. Needed together with the key. |
+| `GARMIN_PERSONAL_POLL_SECONDS` | Optional: seconds between two questions to Garmin (default `300`, minimum `60`). |
+
+The `GARMIN_PERSONAL_*` settings are ignored in production.
+
+**Push key.** On [developer.apple.com](https://developer.apple.com): Certificates, Identifiers & Profiles → Keys → + → Apple
+Push Notifications service (APNs) → Configure → Environment "Sandbox & Production", Team Scoped. A key for Sandbox only is
+refused for apps from TestFlight and the App Store (`BadEnvironmentKeyInToken`). The `.p8` file can be downloaded only once;
+the key id is in its name. Copy it as base64 without line breaks:
+
+```sh
+base64 -i AuthKey_<KEY_ID>.p8 | tr -d '\n' | pbcopy
+```
+
+To renew it, create the new key, replace id and key on the servers, restart the app (`up -d`), then revoke the old one.
+
+**Garmin key.** Create it at
+[connect.garmin.com/app/settings/personalApiToken](https://connect.garmin.com/app/settings/personalApiToken). It expires after
+30 days to one year, chosen when it is created; Garmin sends a mail a week before. To renew it, create a new one the same way,
+replace `GARMIN_PERSONAL_API_KEY` and run `up -d`.
+
 Compose sets `NODE_ENV` (`dev` or `production`) and `PORT=3000`. The app
 container uses an environment-specific named volume for `/data`, which only holds
 the Wikidata cache; PostgreSQL uses a different named volume for its data directory. Never reuse database credentials or `DATABASE_URL` between DEV and

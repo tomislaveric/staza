@@ -2,7 +2,7 @@
 
 An activity uploaded to Garmin Connect arrives in Staza by itself, and the iPhone says so when its video is ready.
 
-**Status:** design approved by the user on 2026-12-25, plan waiting for approval. Nothing is built. Replaces stage 2 of
+**Status:** tasks 1 to 5 are built (see [Results](#results)); a real iPhone and stage 2 are open. Replaces stage 2 of
 [new-activity-flow](../new-activity-flow/README.md). Concept: [light-up-your-world](../light-up-your-world/README.md).
 
 > **For agentic workers:** REQUIRED SUB-SKILL: use superpowers:subagent-driven-development or superpowers:executing-plans to
@@ -148,20 +148,20 @@ export class ApnsClient { constructor(config: ApnsConfig, post?: ApnsPost, now?:
 export type ApnsPost = (host: string, path: string, headers: Record<string, string>, body: string) => Promise<{ status: number; reason?: string }>;
 ```
 
-- [ ] Failing tests for `activityMessage`: title `Deine Runde leuchtet` / `Your trail is glowing`; body
+- [x] Failing tests for `activityMessage`: title `Deine Runde leuchtet` / `Your trail is glowing`; body
   `42 km, dein längster Anstieg` / `42 km, your longest climb` for 42,195 m and `climb`; `8,4 km` / `8.4 km` below 10 km; only the distance
   without a highlight; only the highlight, starting with a capital letter, without a distance; `Dein Video ist fertig` / `Your video is ready`
   without both. One case per `HighlightKind`, so a new kind breaks the test. A `first_place` names the category ("dein erster Pass"), never the place.
-- [ ] Failing tests for `ApnsClient` with a stub `post` and a key pair from `generateKeyPairSync("ec", { namedCurve: "P-256" })`: host
+- [x] Failing tests for `ApnsClient` with a stub `post` and a key pair from `generateKeyPairSync("ec", { namedCurve: "P-256" })`: host
   `api.sandbox.push.apple.com` or `api.push.apple.com`; path `/3/device/<token>`; headers `apns-topic` = bundle id, `apns-push-type: alert`,
   `apns-priority: 10`, `apns-collapse-id` = activity id, `apns-expiration` = now + 24 h; body
   `{"aps":{"alert":{"title","body"},"sound":"default"},"activityId"}`; the JWT (ES256, `iat`, `iss`, `kid`) verifies with the public key, is reused for
   50 minutes and then renewed. Answers: 200 → `sent`; 410 or `Unregistered` → `unknown_device`; 400 `BadDeviceToken` → `wrong_environment`; anything else and a
   network error → `failed`.
-- [ ] Implement both. Sign with `dsaEncoding: "ieee-p1363"`; the default `post` opens one `node:http2` session per call, with a timeout of 10 s.
-- [ ] `config.apns` from `APNS_KEY_ID`, `APNS_TEAM_ID`, `APNS_PRIVATE_KEY_BASE64` (the `.p8` file as base64): all missing → undefined; some missing →
+- [x] Implement both. Sign with `dsaEncoding: "ieee-p1363"`; the default `post` opens one `node:http2` session per call, with a timeout of 10 s.
+- [x] `config.apns` from `APNS_KEY_ID`, `APNS_TEAM_ID`, `APNS_PRIVATE_KEY_BASE64` (the `.p8` file as base64): all missing → undefined; some missing →
   warning and undefined, like `stravaEnv`; not a private key → error at start.
-- [ ] `npx vitest run src/push src/config.test.ts` and `npx tsc --noEmit` pass. Commit `Server: words and delivery of notifications`.
+- [x] `npx vitest run src/push src/config.test.ts` and `npx tsc --noEmit` pass. Commit `Server: words and delivery of notifications`.
 
 ### Task 2: the server knows the devices
 
@@ -180,7 +180,7 @@ export class PushDeviceRepository {
 export class Announcer { constructor(devices: PushDeviceRepository, apns: Pick<ApnsClient, "send">); announce(playerId: string, activity: PersistedActivity): Promise<void> }
 ```
 
-- [ ] Migration `102_incoming_activities_and_push`, complete for tasks 2 and 3:
+- [x] Migration `102_incoming_activities_and_push`, complete for tasks 2 and 3:
 
 ```sql
 ALTER TABLE activities DROP CONSTRAINT activities_source_type_check;
@@ -211,14 +211,14 @@ CREATE TABLE incoming_activities (
 ```
 
   Before writing it, compare the type of `activities.id` in `100_lit_world` with `activity_id`.
-- [ ] Failing database tests: a device is listed for its player; not after `logout`, `logoutAll` or account deletion; still after `refreshSession`; the same token
+- [x] Failing database tests: a device is listed for its player; not after `logout`, `logoutAll` or account deletion; still after `refreshSession`; the same token
   registered by another account belongs only to that one.
-- [ ] Failing tests for `Announcer` with stubs: every device in its own language with the first highlight; an unknown environment tries `sandbox`, on
+- [x] Failing tests for `Announcer` with stubs: every device in its own language with the first highlight; an unknown environment tries `sandbox`, on
   `wrong_environment` then `production`, and remembers the one that worked; wrong in both, or `unknown_device` → removed; one failing device does not stop the others.
-- [ ] Implement. Route `PUT /api/push/device` (`requireUser`), body `{ token, bundleId, locale }`: token `^[0-9a-f]{64,200}$`, bundle id
+- [x] Implement. Route `PUT /api/push/device` (`requireUser`), body `{ token, bundleId, locale }`: token `^[0-9a-f]{64,200}$`, bundle id
   `world.staza.app` or `world.staza.app.dev`, locale `de` or `en`; otherwise 400; success 204. `GET /api/auth/session` also returns
   `push: config.apns !== undefined`.
-- [ ] `npm run test:persistence` against a disposable database, `npx vitest run src`, `npx tsc --noEmit` pass. Commit
+- [x] `npm run test:persistence` against a disposable database, `npx vitest run src`, `npx tsc --noEmit` pass. Commit
   `Server: devices that want notifications`.
 
 ### Task 3: the inbox
@@ -244,16 +244,16 @@ export type FetchTrackFile = (item: IncomingActivity) => Promise<Buffer>;
 export const processIncoming: (dependencies: IncomingDependencies) => Promise<void>;
 ```
 
-- [ ] Failing database tests: a repeated id is added once and keeps its status; `due` leaves out rows whose time has not come; the fifth failure is `failed`;
+- [x] Failing database tests: a repeated id is added once and keeps its status; `due` leaves out rows whose time has not come; the fifth failure is `failed`;
   `claimAnnouncements` returns an activity once, also when called twice at the same time; "Reset data" empties the player's inbox.
-- [ ] Failing tests for `processIncoming` with a short invented GPX track written in the test (the repository has no FIT file for tests): the activity is stored with source `garmin` and the Garmin id as import
+- [x] Failing tests for `processIncoming` with a short invented GPX track written in the test (the repository has no FIT file for tests): the activity is stored with source `garmin` and the Garmin id as import
   key; the sport comes from the file, else from `details.activityType`; the title from `details.title`, else from the file; `ActivityImportRejectedError` and
   `UserInputError` → `skipped`, no announcement; other errors → `retryLater`; one bad item does not stop the next; stored by an earlier run that
   crashed before `imported` → no second activity, one announcement; without APNs settings everything is imported and nothing is announced.
-- [ ] Implement. `processIncoming` works through `due(10)` one by one and then announces what `claimAnnouncements` returns. The file is written into a temporary folder, because
+- [x] Implement. `processIncoming` works through `due(10)` one by one and then announces what `claimAnnouncements` returns. The file is written into a temporary folder, because
   `parseTrackFile` takes a path, and is always removed.
-- [ ] `ActivityRepository`: the DEV switch that lets Strava activities be older than the account also covers `garmin`; rename it to `skipJourneyCutoff`.
-- [ ] All server tests and the typecheck pass. Commit `Server: activities that arrive by themselves`.
+- [x] `ActivityRepository`: the DEV switch that lets Strava activities be older than the account also covers `garmin`; rename it to `skipJourneyCutoff`.
+- [x] All server tests and the typecheck pass. Commit `Server: activities that arrive by themselves`.
 
 ### Task 4: the app is told
 
@@ -282,17 +282,17 @@ export const processIncoming: (dependencies: IncomingDependencies) => Promise<vo
 }
 ```
 
-- [ ] Failing tests: `turnOn` asks once and registers on yes; when denied it opens the settings; `received(token:)` sends the token as lower-case hex with bundle id and
+- [x] Failing tests: `turnOn` asks once and registers on yes; when denied it opens the settings; `received(token:)` sends the token as lower-case hex with bundle id and
   `de` or `en` (every other language → `en`); a failed request is repeated by the next `refresh`; `signedOut` unregisters on the phone, so that signing out
   without network also ends the notifications; `refresh` does not register while signed out.
-- [ ] Failing tests for the tap: `AppContainer.openNotification(userInfo:)` calls `overlay.open(.activity(id))`; during an upload the video waits and the file is
+- [x] Failing tests for the tap: `AppContainer.openNotification(userInfo:)` calls `overlay.open(.activity(id))`; during an upload the video waits and the file is
   kept; without a valid `activityId` nothing happens.
-- [ ] Implement. `AppDelegate` is the `UNUserNotificationCenterDelegate`, set in `didFinishLaunching`, so that a tap that starts the app is not lost; a tap that arrives before the
+- [x] Implement. `AppDelegate` is the `UNUserNotificationCenterDelegate`, set in `didFinishLaunching`, so that a tap that starts the app is not lost; a tap that arrives before the
   container is connected is kept until then. In the foreground: no banner, load `newActivities` and call `playerDataChanged()` when something appeared.
-- [ ] Profile, only when the session says `push`: section "Mitteilungen" / "Notifications" with one row: "Einschalten" / "Turn on", "An" / "On", or
+- [x] Profile, only when the session says `push`: section "Mitteilungen" / "Notifications" with one row: "Einschalten" / "Turn on", "An" / "On", or
   "In den Einstellungen erlauben" / "Allow in Settings". Footer: "Sobald das Video einer neuen Aktivität fertig ist." / "As soon as the video of a new activity is ready."
-- [ ] `aps-environment` = `development` in both entitlements; Xcode replaces it when the app is distributed.
-- [ ] All iOS tests pass. In the simulator, with `xcrun simctl push` and the id of a real local activity: tap with the app closed, in the background, signed out, and
+- [x] `aps-environment` = `development` in both entitlements; Xcode replaces it when the app is distributed.
+- [x] All iOS tests pass. In the simulator, with `xcrun simctl push` and the id of a real local activity: tap with the app closed, in the background, signed out, and
   during an upload; app in the foreground. Commit `iOS notifications: a tap opens the video`.
 
 ### Task 5: the user's own Garmin account
@@ -315,23 +315,23 @@ export const garminActivityType = (typeKey?: string): ActivityType;
 export const pollGarmin: (dependencies: PollDependencies) => Promise<number>; // milliseconds until the next poll
 ```
 
-- [ ] Failing tests for `firstTrackFile`: a stored and a deflated entry; a ZIP with sizes only in the central directory; no track file; a truncated file; an entry that claims or unpacks to more than
+- [x] Failing tests for `firstTrackFile`: a stored and a deflated entry; a ZIP with sizes only in the central directory; no track file; a truncated file; an entry that claims or unpacks to more than
   `config.maxUploadBytes` is refused.
-- [ ] Failing tests for the client: the token is fetched once and reused for 23 hours; a 401 on a request fetches one new token and tries once more; 401 or 403 for the token →
+- [x] Failing tests for the client: the token is fetched once and reused for 23 hours; a 401 on a request fetches one new token and tries once more; 401 or 403 for the token →
   `key_rejected`; 429 → `rate_limited` with `Retry-After`; an answer that is not a JWT → `unexpected`, without repeating it; timeout 15 s; the key
   never appears in an error.
-- [ ] Failing tests for `garminActivityType`: `road_biking`, `cycling`, `gravel_cycling` → cycling; `trail_running` → running; `hiking` → hiking; `walking` → walking;
+- [x] Failing tests for `garminActivityType`: `road_biking`, `cycling`, `gravel_cycling` → cycling; `trail_running` → running; `hiking` → hiking; `walking` → walking;
   anything else → unknown.
-- [ ] Failing tests for `pollGarmin`: first contact → the newest with a route is `waiting`, all others `skipped`; later → every new one with a route is `waiting`, without one
+- [x] Failing tests for `pollGarmin`: first contact → the newest with a route is `waiting`, all others `skipped`; later → every new one with a route is `waiting`, without one
   `skipped`; an empty Garmin account stays a first contact; next poll after the set interval, after `Retry-After` or 30 minutes for a 429, after 1 hour for a rejected key;
   the same problem is logged once until it is solved; an email without an account → a log line, no request.
-- [ ] Implement. Settings `GARMIN_PERSONAL_API_KEY`, `GARMIN_PERSONAL_PLAYER_EMAIL`, `GARMIN_PERSONAL_POLL_SECONDS` (default 300, at least 60). With `NODE_ENV=production`
+- [x] Implement. Settings `GARMIN_PERSONAL_API_KEY`, `GARMIN_PERSONAL_PLAYER_EMAIL`, `GARMIN_PERSONAL_POLL_SECONDS` (default 300, at least 60). With `NODE_ENV=production`
   they are ignored with a warning. `server.ts` runs `pollGarmin` → `processIncoming` in one loop that starts the next round only after the last has ended; the inbox is
   worked through even when Garmin does not answer.
-- [ ] The three settings and the three of task 1 in both example files and in the DEV Compose file, with `${NAME:-}`; not in the PROD Compose file.
-- [ ] With the real key in the local `.env`, set by the user: the newest activity arrives and its video plays. Correct the token answer and the fields here if they
+- [x] The three settings and the three of task 1 in both example files and in the DEV Compose file, with `${NAME:-}`; not in the PROD Compose file.
+- [x] With the real key in the local `.env`, set by the user: the newest activity arrives and its video plays. Correct the token answer and the fields here if they
   differ. Do not store real files or positions in the repository.
-- [ ] All tests pass. Commit `Server: fetch the own Garmin account on DEV`.
+- [x] All tests pass. Commit `Server: fetch the own Garmin account on DEV`.
 
 ### Task 6: the whole way, documents
 
@@ -368,3 +368,14 @@ Gets its own detailed tasks once the documentation in Garmin's portal can be rea
 - Server: the unit and database tests of tasks 1, 2, 3 and 5, with stubs for Garmin and Apple.
 - iOS: the unit tests of task 4, the taps in the simulator.
 - By hand: real Garmin account locally (task 5), real iPhone (task 6).
+
+## Results
+
+2026-12-26, locally with the real Garmin key:
+
+- 100 activities listed; the newest outdoor one was imported, the other 99 only noted. Its video plays. No second import.
+- In the simulator the notification arrived through Apple's sandbox. A tap opened the video from a closed app, from the
+  background and over an open sheet. In the foreground there is no banner.
+
+Open: a real iPhone with `Staza Dev` from TestFlight, a freshly recorded activity, signing out, and a ride uploaded as a file
+before.

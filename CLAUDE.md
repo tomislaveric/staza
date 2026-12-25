@@ -60,12 +60,14 @@ Imports of places (`import:osm-wikidata`, `import:quaeldich`) are manual, idempo
 
 - `src/server.ts` is the whole HTTP layer: one Express app with every route, auth middleware (`requireUser`, rate
   limiters) and the wiring. Domain logic lives in pure modules beside it with colocated `*.test.ts`: `activity.ts`, `highlights.ts` (personal highlights), `litWorld.ts` (light styles, simplified
-  tracks), `worldQuery.ts`, `strava/`, `osm/`, `quaeldich/`.
+  tracks), `worldQuery.ts`, `strava/`, `garmin/`, `push/`, `osm/`, `quaeldich/`.
 - `src/persistence/` holds the repositories (raw `pg`, no ORM) and `migrations.ts`: an ordered array of
   `{ id: "NNN_name", up }`. Append new migrations; never edit or rename applied ones. A database of the former game has to be
   reset once (`npm run reset:database`); only the imported places survive that.
 - From file to light: FIT or GPX file, or Strava import → track → places near the route (`worldQuery`) → precise passage detection →
   `collectible_collected` events → stored activity with personal highlights, light style and simplified track.
+- Garmin (own account, never in production): `garmin/` notes new activities in an inbox, `incomingActivities.ts` imports
+  them the same way, and `push/` sends one notification (APNs) per activity.
 - A place counts as visited only through a stored collection event, never through being near on the map.
 - The light ride, the world and the shared video are drawn on the device, not on the server.
 - `GET /api/world/lit` contains the area around home. Never show it to other players.
