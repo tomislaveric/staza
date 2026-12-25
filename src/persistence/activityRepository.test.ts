@@ -3,6 +3,7 @@ import type { Activity, ActivityResult } from "../domain.js";
 import { createDatabasePool } from "./database.js";
 import { ActivityRepository } from "./activityRepository.js";
 import { CollectibleRepository } from "./collectibleRepository.js";
+import { backfillHighlights } from "./highlightQueries.js";
 import { migrate } from "./migrate.js";
 
 const databaseUrl = process.env.TEST_DATABASE_URL;
@@ -109,6 +110,33 @@ describePersistence("ActivityRepository", () => {
     expect(lit.map((item) => item.places)).toEqual([[], [[55.6761, 12.5683]]]);
     expect(await repository!.setLightStyle(playerId, foreign, "neon")).toBe(false);
     expect((await repository!.listLitActivities(other))[0]?.lightStyle).toBe("sodium");
+  });
+
+  it("celebrates with what was known at import, and keeps it", async () => {
+    const ids = ["a", "b", "c"].map((letter) => letter.repeat(48)) as [string, string, string];
+    const ride = (id: string, day: number, distance: number): Activity => ({ ...activity(id), type: "cycling", startedAt: Date.parse(`2026-01-0${day}T03:04:05.000Z`), distance });
+    await repository!.persistCompletedActivity(playerId, ride(ids[0], 5, 60_000), result(ids[0]));
+    const second = (await repository!.persistCompletedActivity(playerId, ride(ids[1], 6, 70_000), result(ids[1]))).activity;
+    expect((await repository!.getActivity(playerId, ids[0]))!.highlights).toMatchObject([
+      { kind: "first_activity" }, { kind: "first_place", category: "peak" }
+    ]);
+    expect(second.highlights).toMatchObject([{ kind: "milestone_distance", value: 100_000, group: "bike" }, { kind: "record_distance", value: 70_000 }]);
+    // An older activity that follows later changes nothing, and gets no total that was already celebrated.
+    const older = (await repository!.persistCompletedActivity(playerId, ride(ids[2], 1, 50_000), result(ids[2]))).activity;
+    expect(older.highlights).toEqual([]);
+    expect((await repository!.getActivity(playerId, ids[1]))!.highlights).toEqual(second.highlights);
+  });
+
+  it("finds the highlights of activities from before they existed, oldest first", async () => {
+    const newer = "a".repeat(48), older = "b".repeat(48);
+    const ride = (id: string, day: number): Activity => ({ ...activity(id), type: "cycling", startedAt: Date.parse(`2026-01-0${day}T03:04:05.000Z`), distance: 60_000 });
+    await repository!.persistCompletedActivity(playerId, ride(newer, 6), result(newer));
+    await repository!.persistCompletedActivity(playerId, ride(older, 5), result(older));
+    await pool!.query("UPDATE activities SET highlights = NULL");
+    const client = await pool!.connect();
+    try { await backfillHighlights(client); } finally { client.release(); }
+    expect((await repository!.getActivity(playerId, older))!.highlights[0]).toMatchObject({ kind: "first_activity" });
+    expect((await repository!.getActivity(playerId, newer))!.highlights).toMatchObject([{ kind: "milestone_distance", value: 100_000 }]);
   });
 
   it("persists snapshots, orders history, and only awards an activity once", async () => {

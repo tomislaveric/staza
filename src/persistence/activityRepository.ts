@@ -37,6 +37,8 @@ import { litLines, type LightStyle, type LitActivity } from "../litWorld.js";
 import { getLevelProgress } from "../progression.js";
 import { withXpPercentOfBest } from "../activitySummary.js";
 import { FartlekCompletionRepository } from "./fartlekCompletionRepository.js";
+import type { StoredHighlights } from "../highlights.js";
+import { storeHighlights } from "./highlightQueries.js";
 import { FlowlineRevealRepository } from "./flowlineRevealRepository.js";
 import type { SkillTreeStats } from "../skillTree/types.js";
 import { aggregateSkillTreeStats } from "../skillTree/statsQuery.js";
@@ -55,12 +57,14 @@ interface ActivityRow {
   revisit_count: string | number;
   flowline_count: string | number;
   light_style: LightStyle;
+  highlights: StoredHighlights | null;
 }
 
 /** Columns shared by every activity query; list queries skip the heavy replay snapshot. */
 const activityColumns = (includeSnapshot: boolean): string => `
   activities.id, activity_type, started_at, distance_meters, duration_seconds, xp_earned, collected_count, has_video, light_style,
   ${includeSnapshot ? "replay_snapshot" : "NULL::jsonb AS replay_snapshot"},
+  ${includeSnapshot ? "highlights" : "NULL::jsonb AS highlights"},
   replay_snapshot->'activity'->>'title' AS title,
   (SELECT COUNT(*) FROM activity_events e WHERE e.activity_id = activities.id AND e.repeat) AS revisit_count,
   (SELECT COUNT(*) FROM fartlek_completions f WHERE f.activity_id = activities.id) AS flowline_count`;
@@ -399,6 +403,7 @@ export class ActivityRepository {
         activity.id,
         JSON.stringify(createReplaySnapshot(activity, result, outcome))
       ]);
+      await storeHighlights(client, playerId, activity.id, activity);
       const persisted = await this.getActivityWithClient(client, playerId, activity.id);
       await client.query("COMMIT");
       return { activity: persisted, progress: getLevelProgress(updatedPlayer.rows[0].total_xp), inserted: true };
@@ -858,6 +863,7 @@ export class ActivityRepository {
     return {
       ...mapActivity(activityResult.rows[0]),
       events: events.rows.map(mapEvent),
+      highlights: activityResult.rows[0].highlights?.items ?? [],
       ...(snapshot === null
         ? {}
         : { replay: withPreviousFlowlineBests(

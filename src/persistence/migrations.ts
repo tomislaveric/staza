@@ -2,6 +2,7 @@ import type { PoolClient } from "pg";
 import { createActivityFingerprint } from "../activityFingerprint.js";
 import type { ReplaySnapshot, TrackPoint } from "../domain.js";
 import { litLines } from "../litWorld.js";
+import { backfillHighlights } from "./highlightQueries.js";
 
 export interface Migration {
   id: string;
@@ -1025,6 +1026,12 @@ export const migrations: Migration[] = [{
         ADD COLUMN lit_lines TEXT[];
     `);
     await backfillLitLines(client);
+  }
+}, {
+  id: "045_activity_highlights",
+  async up(client) {
+    await client.query("ALTER TABLE activities ADD COLUMN highlights JSONB");
+    await backfillHighlights(client);
   }
 }];
 

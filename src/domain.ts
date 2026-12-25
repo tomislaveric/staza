@@ -356,6 +356,8 @@ export interface ActivityHistoryItem {
 
 export interface PersistedActivity extends ActivityHistoryItem {
   events: PersistedActivityEvent[];
+  /** What the light ride celebrates, the main highlight first. */
+  highlights: import("./highlights.js").ActivityHighlight[];
   replay?: ReplaySnapshot;
   video?: ActivityVideo;
 }
