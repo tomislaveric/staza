@@ -49,6 +49,8 @@ final class AppContainer {
         authState.onSignedOut = { [weak self] in
             newActivities.forget()
             trails.forget()
+            // Answers of the server contain whole tracks, also the way home.
+            URLCache.shared.removeAllCachedResponses()
             self?.litWorldFocus = nil
         }
     }

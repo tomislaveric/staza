@@ -11,6 +11,8 @@ final class TrailPictures {
 
     /// Newest first; nil until an answer arrived.
     private(set) var tracks: [TrailTrack]?
+    /// Counts answers of the server, also unchanged ones: the network is there, so missing pictures are worth another try.
+    private(set) var answers = 0
     private var byId: [String: TrailTrack] = [:]
 
     private let api: APIClient
@@ -41,7 +43,9 @@ final class TrailPictures {
     func load() async {
         startedLoads += 1
         let load = startedLoads
-        guard let answer: LitWorldResponse = try? await api.get("/api/world/lit"), load > appliedLoad, answer != self.answer else { return }
+        guard let answer: LitWorldResponse = try? await api.get("/api/world/lit"), load > appliedLoad else { return }
+        answers += 1
+        guard answer != self.answer else { return }
         let tracks = await Self.tracks(answer)
         // The session may have ended meanwhile, or a later answer was faster.
         guard load > appliedLoad else { return }

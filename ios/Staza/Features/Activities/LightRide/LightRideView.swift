@@ -51,7 +51,7 @@ struct LightRideView: View {
         .onChange(of: scenePhase) { if scenePhase == .background { share.interrupt() } }
         // The last picture is the one on the card in Trails.
         .task(id: LastPicture(isSeen: clock.isFinished && !share.isBusy, style: model?.style)) {
-            guard clock.isFinished, !share.isBusy, let model, let picture = await model.lastPicture() else { return }
+            guard clock.isFinished, !share.isBusy, let model, let picture = await model.lastPicture(), !Task.isCancelled else { return }
             container.trails.handOver(picture.image, of: detail.id, style: picture.style)
         }
         // Another activity waits meanwhile instead of taking the video away.

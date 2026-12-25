@@ -21,6 +21,8 @@ struct TrailCard: View {
         let key: String?
         /// A video that is open needs the graphics chip.
         let mayMake: Bool
+        /// Another try for cards that stayed without a picture.
+        let answers: Int
     }
 
     var body: some View {
@@ -46,9 +48,11 @@ struct TrailCard: View {
         .overlay(shape.strokeBorder(StazaColor.border, lineWidth: 1))
         .contentShape(shape)
         .accessibilityElement(children: .combine)
-        .task(id: Request(key: track?.key(style: style), mayMake: container.overlay.current == nil)) {
+        .task(id: Request(key: track?.key(style: style), mayMake: container.overlay.current == nil, answers: container.trails.answers)) {
             if let track { await load(track, style) }
         }
+        // Pictures out of sight are kept by the store, which limits how many.
+        .onDisappear { picture = nil }
     }
 
     private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: StazaRadius.card, style: .continuous) }

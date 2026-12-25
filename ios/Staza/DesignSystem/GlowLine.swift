@@ -27,8 +27,6 @@ struct GlowLine: View {
     let colors: GlowColors
     /// Width of the coloured line; the halo is a few times as wide.
     var width: CGFloat = 3
-    /// Share of the full halo. Small pictures need less to stay sharp.
-    var halo: Double = 1
     /// Away from the main thread, for lists.
     var isAsynchronous = false
     let path: (CGSize) -> Path
@@ -43,8 +41,8 @@ struct GlowLine: View {
                     layer.stroke(path, with: .color(color), style: StrokeStyle(lineWidth: width * share, lineCap: .round, lineJoin: .round))
                 }
             }
-            stroke(colors.halo, 4, blur: 2.4, opacity: 0.45 * halo)
-            stroke(colors.halo, 1.8, blur: 0.7, opacity: 0.7 * halo)
+            stroke(colors.halo, 4, blur: 2.4, opacity: 0.45)
+            stroke(colors.halo, 1.8, blur: 0.7, opacity: 0.7)
             stroke(colors.line, 1, blur: 0, opacity: 1)
             stroke(colors.core, 0.45, blur: 0.08, opacity: 1)
         }

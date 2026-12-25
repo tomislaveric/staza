@@ -87,6 +87,15 @@ final class TrailScrollTests: XCTestCase {
         }
     }
 
+    /// What the system counts when it decides whether to end an app.
+    private static func megabytes() -> Int {
+        var info = task_vm_info_data_t(), count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<integer_t>.size)
+        _ = withUnsafeMutablePointer(to: &info) {
+            $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) { task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count) }
+        }
+        return Int(info.phys_footprint / 1_048_576)
+    }
+
     func testScrollingThroughAHundredActivities() async throws {
         let environment = ProcessInfo.processInfo.environment
         guard environment["TRAIL_SCROLL"] != nil else { throw XCTSkip("Only by hand, on a real iPhone") }
@@ -103,7 +112,7 @@ final class TrailScrollTests: XCTestCase {
         func find(_ view: UIView) -> UIScrollView? { (view as? UIScrollView).flatMap { $0.contentSize.height > 5_000 ? $0 : nil } ?? view.subviews.lazy.compactMap(find).first }
         let view = try XCTUnwrap(find(window))
         UIApplication.shared.isIdleTimerDisabled = true
-        var report = ""
+        var report = "memory at the start: \(Self.megabytes()) MB\n"
         // Slow enough that pictures are made meanwhile, then a flick, then back over kept ones.
         for (name, speed, seconds) in [("slow", 150.0, 15.0), ("medium", 700, 10), ("fast", 4_000, 10)] {
             let driver = Driver(view)
@@ -111,7 +120,7 @@ final class TrailScrollTests: XCTestCase {
             driver.start()
             try await Task.sleep(for: .seconds(seconds))
             driver.stop()
-            report += "\(name): \(driver.frames) frames, \(driver.late.count) late, worst \(Int(driver.late.max() ?? 0)) ms\n"
+            report += "\(name): \(driver.frames) frames, \(driver.late.count) late, worst \(Int(driver.late.max() ?? 0)) ms, memory \(Self.megabytes()) MB\n"
         }
         print("TRAIL SCROLL\n" + report)
         add(XCTAttachment(string: report))

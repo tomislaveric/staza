@@ -120,7 +120,8 @@ final class LightRideModel {
     /// Nil when parts of the map are missing, because the picture is kept.
     func lastPicture() async -> (image: UIImage, style: LightStyle)? {
         guard case .loaded(let renderer) = state, let scene, scene.isOverviewComplete, await scene.tiles.isComplete,
-              let drawing = try? TrailPictureMaker.Drawing(renderer, framing: .card) else { return nil }
+              // The screen may have closed meanwhile and taken the city along.
+              !Task.isCancelled, let drawing = try? TrailPictureMaker.Drawing(renderer, framing: .card) else { return nil }
         let style = renderer.style
         return (try? await drawing.image()).map { ($0, style) }
     }
@@ -300,6 +301,9 @@ enum LightRideTiles {
 
     private struct TileJSON: Decodable { let tiles: [String] }
 
+    /// The provider has nothing at this place, now and later. Everything else may work the next time.
+    struct NotThere: Error {}
+
     static func template(styleURL: URL, session: URLSession) async throws -> String {
         let style = try JSONDecoder().decode(Style.self, from: try await data(styleURL, session))
         guard let source = style.sources.values.first(where: { $0.type == "vector" }) else { throw LightRideModel.Failure.map }
@@ -333,7 +337,10 @@ enum LightRideTiles {
     static func data(_ url: URL, _ session: URLSession) async throws -> Data {
         // Short, so a dead connection leaves a dark spot and does not stop the ride.
         let (data, response) = try await session.data(for: URLRequest(url: url, timeoutInterval: 12))
-        guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw LightRideModel.Failure.map }
-        return data
+        switch (response as? HTTPURLResponse)?.statusCode {
+        case 200: return data
+        case 204, 404: throw NotThere()
+        default: throw LightRideModel.Failure.map
+        }
     }
 }

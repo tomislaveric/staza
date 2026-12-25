@@ -23,8 +23,8 @@ final class TrailPictureMaker: Sendable {
         }
     }
 
-    /// Fetches map tiles. A tile the provider does not have stays dark; a bad connection spoils the picture, because it
-    /// would be kept with a hole.
+    /// Fetches map tiles. A tile the provider does not have stays dark; a bad connection or an answer like "too many
+    /// requests" spoils the picture, because it would be kept with a hole.
     private actor Tiles {
         private let template: String
         private let session: URLSession
@@ -37,7 +37,7 @@ final class TrailPictureMaker: Sendable {
 
         func data(_ id: LightRideCity.TileID) async -> Data? {
             guard !isBroken, let url = LightRideTiles.url(id, template: template) else { return nil }
-            do { return try await LightRideTiles.data(url, session) } catch is LightRideModel.Failure { return nil } catch {
+            do { return try await LightRideTiles.data(url, session) } catch is LightRideTiles.NotThere { return nil } catch {
                 isBroken = true
                 return nil
             }

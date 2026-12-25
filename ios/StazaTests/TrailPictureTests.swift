@@ -229,6 +229,53 @@ final class TrailPictureTests: XCTestCase {
         XCTAssertNil(pictures.shownPicture(of: track, style: .neon))
     }
 
+    /// A style that names the tiles, and one answer for all tiles.
+    private final class Map: URLProtocol {
+        nonisolated(unsafe) static var tileStatus = 200
+        override class func canInit(with request: URLRequest) -> Bool { true }
+        override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+        override func startLoading() {
+            let url = request.url!, isStyle = url.path == "/style"
+            let response = HTTPURLResponse(url: url, statusCode: isStyle ? 200 : Self.tileStatus, httpVersion: nil, headerFields: nil)!
+            client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+            client?.urlProtocol(self, didLoad: Data(isStyle ? #"{"sources":{"map":{"type":"vector","tiles":["https://map.test/{z}/{x}/{y}"]}}}"#.utf8 : "".utf8))
+            client?.urlProtocolDidFinishLoading(self)
+        }
+        override func stopLoading() {}
+    }
+
+    /// A picture is kept, so it must not have holes because the map was busy.
+    func testABusyMapGivesNoPictureButAnEmptyPlaceDoes() async throws {
+        let points = (0..<300).map { ActivityTrackPoint(latitude: 52.5 + Double($0) * 0.0001, longitude: 13.4, timestampMs: Double($0) * 2_000) }
+        let detail = ActivityDetail(id: "a", type: "ride", title: "", startedAt: "", distanceMeters: nil, durationSeconds: nil,
+                                    replay: .init(activity: .init(route: points), activityResult: nil))
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [Map.self]
+        func picture(_ status: Int) async -> UIImage? {
+            Map.tileStatus = status
+            let api = APIClient(baseURL: baseURL, transport: StubTransport([.init(status: 200, body: #"{"styleUrl":"https://map.test/style"}"#)]))
+            return try? await TrailPictureMaker(api: api, session: URLSession(configuration: configuration)).picture(of: detail, style: .neon)
+        }
+        for status in [429, 500, 503] {
+            let spoiled = await picture(status)
+            XCTAssertNil(spoiled, "\(status)")
+        }
+        let empty = await picture(404)
+        XCTAssertNotNil(empty)
+    }
+
+    @MainActor
+    func testEveryAnswerIsAReasonToTryAgain() async throws {
+        let answer = StubTransport.Stub(status: 200, body: #"{"activities":[]}"#), (cache, _) = cache(maximumBytes: 1_000)
+        let transport = StubTransport([answer, answer, .init(status: 500, body: "{}")])
+        let pictures = TrailPictures(api: APIClient(baseURL: baseURL, transport: transport), cache: cache)
+        await pictures.load()
+        await pictures.load()
+        XCTAssertEqual(pictures.answers, 2)
+        await pictures.load()
+        XCTAssertEqual(pictures.answers, 2)
+    }
+
     @MainActor
     func testAWatchedVideoNeedsNoPictureOfItsOwn() async throws {
         let studio = Studio(), body = StubTransport([]), (cache, _) = cache(maximumBytes: 1_000_000)

@@ -14,7 +14,7 @@ struct ProfileHeader: View {
             if profile.activityCount == 0 {
                 empty
             } else {
-                TrailWall(tracks: container.trails.tracks ?? [])
+                TrailWall(tracks: container.trails.tracks, expected: profile.activityCount)
                 numbers
             }
             VStack(spacing: StazaSpacing.xxs) {
@@ -82,8 +82,10 @@ struct ProfileHeader: View {
 /// The newest trails, each small and equally large, whatever its length. Lines only, no city.
 struct TrailWall: View {
     @Environment(AppContainer.self) private var container
-    /// Newest first.
-    let tracks: [TrailTrack]
+    /// Newest first; nil while they load.
+    let tracks: [TrailTrack]?
+    /// Keeps the room meanwhile, so that nothing jumps.
+    let expected: Int
 
     static let maximum = 24
 
@@ -98,9 +100,14 @@ struct TrailWall: View {
     }
 
     var body: some View {
-        let shown = Array(tracks.prefix(Self.maximum)), columns = Self.columns(shown.count)
-        let rows = max(1, (shown.count + columns - 1) / columns)
-        Color.clear
+        // Activities without a track to show need no room.
+        if tracks?.isEmpty != true { wall }
+    }
+
+    private var wall: some View {
+        let shown = Array((tracks ?? []).prefix(Self.maximum)), count = tracks == nil ? min(max(expected, 1), Self.maximum) : shown.count
+        let columns = Self.columns(count), rows = (count + columns - 1) / columns
+        return Color.clear
             .aspectRatio(CGFloat(columns) / CGFloat(rows), contentMode: .fit)
             .overlay {
                 GeometryReader { proxy in
