@@ -5,6 +5,7 @@ import path from "node:path";
 import { deriveActivity } from "./activity.js";
 import type { ActivityProcessor } from "./activityProcessing.js";
 import { ActivityImportRejectedError, UserInputError } from "./errors.js";
+import { GarminError } from "./garmin/errors.js";
 import type { ActivityRepository } from "./persistence/activityRepository.js";
 import type { IncomingActivity, IncomingActivityRepository } from "./persistence/incomingActivityRepository.js";
 import type { Announcer } from "./push/announcer.js";
@@ -23,10 +24,10 @@ export interface IncomingDependencies {
 
 const BATCH_SIZE = 10;
 
-/** Not the message: it can repeat parts of the file. */
+/** The message only of a `GarminError`, which is written for the log. Any other can repeat parts of the file. */
 export const logFailure = (what: string, error: unknown): void => {
   const { code, name } = (error ?? {}) as { code?: string; name?: string };
-  console.error(`${what} failed: ${code ?? name}`);
+  console.error(`${what} failed: ${error instanceof GarminError ? error.message : code ?? name}`);
 };
 
 /** `parseTrackFile` takes a path, so the file exists on disk for as long as it is read. */
@@ -62,7 +63,12 @@ const processItem = async (dependencies: IncomingDependencies, item: IncomingAct
   try {
     await inbox.imported(item, await importItem(dependencies, item));
   } catch (error) {
-    if (error instanceof ActivityImportRejectedError || error instanceof UserInputError) return inbox.skipped(item);
+    if (error instanceof ActivityImportRejectedError) return inbox.skipped(item);
+    if (error instanceof UserInputError) {
+      await inbox.skipped(item);
+      console.error(`Garmin activity ${item.externalId} is skipped for good: no usable track file.`);
+      return;
+    }
     logFailure(`Importing Garmin activity ${item.externalId}`, error);
     await inbox.retryLater(item);
   }

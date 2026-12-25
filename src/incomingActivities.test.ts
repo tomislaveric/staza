@@ -4,6 +4,7 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Activity, ActivityImportResult, ActivityResult, PersistedActivity } from "./domain.js";
 import { ActivityImportRejectedError, UserInputError } from "./errors.js";
+import { GarminError } from "./garmin/errors.js";
 import { processIncoming, type IncomingDependencies } from "./incomingActivities.js";
 import type { IncomingActivity } from "./persistence/incomingActivityRepository.js";
 
@@ -123,6 +124,22 @@ describe("processIncoming", () => {
     expect(inbox.retryLater.mock.calls).toEqual([[item("1001")]]);
     expect(inbox.imported.mock.calls.map(([done]) => done.externalId)).toEqual(["1002"]);
     expect(log.mock.calls).toEqual([["Importing Garmin activity 1001 failed: ECONNRESET"]]);
+  });
+
+  it("logs why Garmin did not deliver a file", async () => {
+    const { dependencies, inbox } = setup([item("1001")], () => { throw new GarminError("unexpected", "Garmin answered with status 404."); });
+    await processIncoming(dependencies);
+
+    expect(inbox.retryLater).toHaveBeenCalledTimes(1);
+    expect(log.mock.calls).toEqual([["Importing Garmin activity 1001 failed: Garmin answered with status 404."]]);
+  });
+
+  it("logs that a file is skipped for good, without the message of the parser", async () => {
+    const { dependencies, inbox } = setup([item("1001")], () => { throw new UserInputError("secret content"); });
+    await processIncoming(dependencies);
+
+    expect(inbox.skipped).toHaveBeenCalledTimes(1);
+    expect(log.mock.calls).toEqual([["Garmin activity 1001 is skipped for good: no usable track file."]]);
   });
 
   it("goes on when the inbox cannot note a result", async () => {

@@ -29,12 +29,21 @@ const connectionFailed = (error: unknown): GarminError => {
   return new GarminError("unexpected", `The connection to Garmin failed: ${cause?.code ?? name}.`);
 };
 
-const readJson = async (response: Response): Promise<unknown> => {
+const readText = async (response: Response): Promise<string> => {
   try {
-    return await response.json();
+    return await response.text();
   } catch (error) {
-    if (error instanceof SyntaxError) throw new GarminError("unexpected", "Garmin's answer is not JSON.");
     throw connectionFailed(error);
+  }
+};
+
+const readJson = async (response: Response): Promise<unknown> => {
+  const text = await readText(response);
+  try {
+    return JSON.parse(text);
+  } catch {
+    // Not the error's message: it repeats the text.
+    throw new GarminError("unexpected", "Garmin's answer is not JSON.");
   }
 };
 
@@ -54,8 +63,9 @@ const readLimited = async (response: Response): Promise<Buffer> => {
   return Buffer.concat(chunks);
 };
 
+/** Only an activity with a route has a start. The position itself is not kept. */
 const toActivity = (item: unknown): GarminActivity => {
-  const { activityId, activityName, activityType, hasPolyline } = (item ?? {}) as Record<string, unknown>;
+  const { activityId, activityName, activityType, startLatitude, startLongitude } = (item ?? {}) as Record<string, unknown>;
   const id = String(activityId);
   if (!/^\d+$/.test(id)) throw new GarminError("unexpected", "Garmin's list has an activity without a usable activityId.");
   const typeKey = (activityType as { typeKey?: unknown } | null | undefined)?.typeKey;
@@ -63,7 +73,7 @@ const toActivity = (item: unknown): GarminActivity => {
     id,
     ...(typeof activityName === "string" ? { name: activityName } : {}),
     ...(typeof typeKey === "string" ? { typeKey } : {}),
-    hasRoute: hasPolyline === true
+    hasRoute: typeof startLatitude === "number" && typeof startLongitude === "number"
   };
 };
 
@@ -82,8 +92,8 @@ export class GarminPersonalClient {
     if (!Array.isArray(list)) throw new GarminError("unexpected", "Garmin's answer is not a list of activities.");
     const activities = list.map(toActivity);
     // Otherwise a renamed field would look like activities without a route, and those are skipped for good.
-    if (list.length > 0 && list.every((item) => item.hasPolyline === undefined)) {
-      throw new GarminError("unexpected", "Garmin's list no longer has the field hasPolyline.");
+    if (list.length > 0 && list.every((item) => item.startLatitude === undefined)) {
+      throw new GarminError("unexpected", "No activity in Garmin's list has a startLatitude. Either all are indoors, or the field has a new name.");
     }
     return activities;
   }
@@ -109,11 +119,10 @@ export class GarminPersonalClient {
     if (response.status === 401 || response.status === 403) {
       throw new GarminError("key_rejected", "Garmin rejected GARMIN_PERSONAL_API_KEY. It may have expired.");
     }
-    const answer = await readJson(this.successful(response, "the request for a token"));
-    const value = (answer as { access_token?: unknown } | null)?.access_token;
-    if (typeof value !== "string" || value === "") {
-      const fields = typeof answer === "object" && answer !== null && !Array.isArray(answer) ? Object.keys(answer).join(", ") : "";
-      throw new GarminError("unexpected", `Garmin's token answer has no access_token. Its fields: ${fields || "none"}.`);
+    // The answer is the bare token as text: a JSON Web Token.
+    const value = (await readText(this.successful(response, "the request for a token"))).trim();
+    if (!/^[\w-]+\.[\w-]+\.[\w-]+$/.test(value)) {
+      throw new GarminError("unexpected", "Garmin's answer to the request for a token is not a token.");
     }
     this.token = { value, fetchedAt: time };
     return value;

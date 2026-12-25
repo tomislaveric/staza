@@ -36,7 +36,6 @@ describe("pollGarmin", () => {
     const { dependencies, client, inbox, rows, statuses } = setup();
     client.newest.mockResolvedValue([activity("4", false), activity("3"), activity("2"), activity("1", false)]);
     expect(await pollGarmin(dependencies)).toBe(INTERVAL);
-    expect(client.newest).toHaveBeenCalledWith(20);
     expect(inbox.add).toHaveBeenCalledWith("player-1", expect.anything());
     expect(statuses()).toEqual({ 4: "skipped", 3: "waiting", 2: "skipped", 1: "skipped" });
     expect(rows.get("3")!.details).toEqual({ title: "Ride 3", activityType: "cycling" });
@@ -49,6 +48,14 @@ describe("pollGarmin", () => {
     client.newest.mockResolvedValueOnce([activity("4"), activity("3", false), activity("2"), activity("1")]);
     await pollGarmin(dependencies);
     expect(statuses()).toEqual({ 1: "waiting", 2: "waiting", 3: "skipped", 4: "waiting" });
+  });
+
+  it("looks further back at first contact, so that a deletion does not bring up an older one as new", async () => {
+    const { dependencies, client } = setup();
+    client.newest.mockResolvedValue([activity("1")]);
+    await pollGarmin(dependencies);
+    await pollGarmin(dependencies);
+    expect(client.newest.mock.calls).toEqual([[100], [20]]);
   });
 
   it("still has its first contact ahead after an empty account", async () => {

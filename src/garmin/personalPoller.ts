@@ -4,6 +4,8 @@ import { GarminError } from "./errors.js";
 import { garminActivityType, type GarminPersonalClient } from "./personalClient.js";
 
 const LIST_LENGTH = 20;
+/** Longer, so that a later deletion in Garmin does not bring an older activity into the list as a new one. */
+const FIRST_LIST_LENGTH = 100;
 const MINUTE_MS = 60_000;
 const RATE_LIMIT_PAUSE_MS = 30 * MINUTE_MS;
 const REJECTED_KEY_PAUSE_MS = 60 * MINUTE_MS;
@@ -45,11 +47,11 @@ export const pollGarmin = async ({ client, inbox, findPlayerId, intervalMs, prob
     problems.report("no account has the email in GARMIN_PERSONAL_PLAYER_EMAIL.");
     return intervalMs;
   }
+  // The first contact brings one activity, as proof that it works. Everything older stays out.
+  const first = !await inbox.hasAny(playerId);
   try {
-    const activities = await client.newest(LIST_LENGTH);
+    const activities = await client.newest(first ? FIRST_LIST_LENGTH : LIST_LENGTH);
     problems.solved();
-    // The first contact brings one activity, as proof that it works. Everything older stays out.
-    const first = !await inbox.hasAny(playerId);
     const newestWithRoute = activities.find((activity) => activity.hasRoute);
     await inbox.add(playerId, activities.map((activity) => ({
       externalId: activity.id,

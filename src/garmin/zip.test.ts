@@ -69,6 +69,10 @@ describe("firstTrackFile", () => {
     expect(failure(testZip([{ name: "1.fit", content: track, deflate: true, claimedSize: 1_001 }]))).toBeInstanceOf(UserInputError);
   });
 
+  it("does not take the placeholder of a ZIP64 for a size", () => {
+    expect(failure(testZip([{ name: "1.fit", content: track, claimedSize: 0xffffffff }]))).toMatchObject({ code: "unexpected" });
+  });
+
   it("refuses an entry that is larger than it claims", () => {
     const content = Buffer.alloc(100_000);
     for (const deflate of [false, true]) {

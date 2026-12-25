@@ -15,14 +15,17 @@ const HOUR = 3_600_000;
 
 const json = (body: unknown, status = 200, headers: Record<string, string> = {}): Response =>
   new Response(JSON.stringify(body), { status, headers });
-const ride = { activityId: 1001, activityName: "Ride", activityType: { typeKey: "road_biking" }, hasPolyline: true };
+// Garmin answers with the bare token as text.
+const jwt = (number: number): string => `invented-header.payload_${number}.signature`;
+// Invented: a place in the open North Sea.
+const ride = { activityId: 1001, activityName: "Ride", activityType: { typeKey: "road_biking" }, startLatitude: 56.25, startLongitude: 3.75 };
 
 /** Garmin with a new token for every token request; `answer` serves everything else. */
 const setup = (answer: (url: string) => Response | Promise<Response> = () => json([]), token?: () => Response) => {
   let tokens = 0;
   const clock = { now: 0 };
   const fetchLike = vi.fn(async (url: string, _init?: RequestInit) =>
-    url === TOKEN_URL ? token?.() ?? json({ access_token: `token-${++tokens}` }) : answer(url));
+    url === TOKEN_URL ? token?.() ?? new Response(jwt(++tokens)) : answer(url));
   const authorizations = () => fetchLike.mock.calls.map(([, init]) => new Headers(init?.headers).get("Authorization"));
   return { client: new GarminPersonalClient(KEY, fetchLike, () => clock.now), fetchLike, authorizations, clock };
 };
@@ -39,14 +42,15 @@ afterEach(() => vi.restoreAllMocks());
 describe("GarminPersonalClient", () => {
   it("fetches a token with the key, then the list with the token", async () => {
     const { client, fetchLike, authorizations } = setup(() => json([
-      ride, { activityId: 1000, activityType: null, hasPolyline: false }
+      ride, { activityId: 1000, activityType: { typeKey: "hiit" } }, { ...ride, activityId: 999, startLongitude: null }
     ]));
     expect(await client.newest(20)).toEqual([
       { id: "1001", name: "Ride", typeKey: "road_biking", hasRoute: true },
-      { id: "1000", hasRoute: false }
+      { id: "1000", typeKey: "hiit", hasRoute: false },
+      { id: "999", name: "Ride", typeKey: "road_biking", hasRoute: false }
     ]);
     expect(fetchLike.mock.calls.map(([url, init]) => [init?.method ?? "GET", url])).toEqual([["POST", TOKEN_URL], ["GET", LIST_URL]]);
-    expect(authorizations()).toEqual([`ApiKey ${KEY}`, "Bearer token-1"]);
+    expect(authorizations()).toEqual([`ApiKey ${KEY}`, `Bearer ${jwt(1)}`]);
   });
 
   it("uses a token for 23 hours", async () => {
@@ -56,14 +60,14 @@ describe("GarminPersonalClient", () => {
     await client.newest(20);
     clock.now = 23 * HOUR;
     await client.newest(20);
-    expect(authorizations()).toEqual([`ApiKey ${KEY}`, "Bearer token-1", "Bearer token-1", `ApiKey ${KEY}`, "Bearer token-2"]);
+    expect(authorizations()).toEqual([`ApiKey ${KEY}`, `Bearer ${jwt(1)}`, `Bearer ${jwt(1)}`, `ApiKey ${KEY}`, `Bearer ${jwt(2)}`]);
   });
 
   it("fetches one new token after a 401 and tries once more", async () => {
     const answers = [json({}, 401), json([ride])];
     const { client, authorizations } = setup(() => answers.shift()!);
     expect(await client.newest(20)).toHaveLength(1);
-    expect(authorizations()).toEqual([`ApiKey ${KEY}`, "Bearer token-1", `ApiKey ${KEY}`, "Bearer token-2"]);
+    expect(authorizations()).toEqual([`ApiKey ${KEY}`, `Bearer ${jwt(1)}`, `ApiKey ${KEY}`, `Bearer ${jwt(2)}`]);
   });
 
   it("gives up after the second 401", async () => {
@@ -88,25 +92,29 @@ describe("GarminPersonalClient", () => {
     expect(await failure(token)).toMatchObject({ code: "rate_limited", retryAfterMs: 60_000 });
   });
 
-  it("names only the fields of a token answer that it does not understand", async () => {
-    const error = await failure(setup(undefined, () => json({ accessToken: "hidden", expires: 86_400 })).client.newest(20));
-    expect(error.code).toBe("unexpected");
-    expect(error.message).toContain("accessToken, expires");
-    expect(error.message).not.toMatch(/hidden|86/);
+  it("ignores white space around the token", async () => {
+    const { client, authorizations } = setup(undefined, () => new Response(`${jwt(7)}\n`));
+    await client.newest(20);
+    expect(authorizations()).toEqual([`ApiKey ${KEY}`, `Bearer ${jwt(7)}`]);
   });
 
-  it.each([["plain text", () => new Response("hidden")], ["a JSON string", () => json("hidden")], ["null", () => json(null)]])(
-    "does not repeat a token answer that is %s", async (_what, token) => {
-      const error = await failure(setup(undefined, token).client.newest(20));
-      expect(error.code).toBe("unexpected");
-      expect(error.message).not.toContain("hidden");
-    }
-  );
+  it.each([
+    ["a web page", "<html>hidden</html>"], ["JSON", JSON.stringify({ access_token: jwt(1) })], ["a quoted token", `"${jwt(1)}"`],
+    ["two parts", "hidden.hidden"], ["four parts", "hidden.a.b.c"], ["an empty part", "hidden..a"], ["two lines", `${jwt(1)}\nhidden`], ["nothing", ""]
+  ])("does not take %s for a token, nor repeat it", async (_what, body) => {
+    const { client, fetchLike } = setup(undefined, () => new Response(body));
+    const error = await failure(client.newest(20));
+    expect(error).toMatchObject({ code: "unexpected", message: expect.stringContaining("token") });
+    expect(error.message).not.toMatch(/hidden|invented/);
+    expect(fetchLike).toHaveBeenCalledTimes(1);
+  });
 
   it("reports a list that it does not understand", async () => {
-    const { hasPolyline: _, ...withoutRoute } = ride;
-    for (const body of [{ activities: [] }, [{ ...ride, activityId: undefined }], [{ ...ride, activityId: "../1" }], [null], [withoutRoute]]) {
-      expect(await failure(setup(() => json(body)).client.newest(20))).toMatchObject({ code: "unexpected" });
+    const { startLatitude: _, ...withoutStart } = ride;
+    for (const body of [{ activities: [] }, [{ ...ride, activityId: undefined }], [{ ...ride, activityId: "../1" }], [null], [withoutStart]]) {
+      const error = await failure(setup(() => json(body)).client.newest(20));
+      expect(error.code).toBe("unexpected");
+      expect(error.message).not.toMatch(/56|3\.75|Ride/);
     }
   });
 

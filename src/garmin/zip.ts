@@ -7,6 +7,8 @@ const LOCAL_HEADER = 0x04034b50;
 const DIRECTORY_HEADER = 0x02014b50;
 const DIRECTORY_END = 0x06054b50;
 const DIRECTORY_END_LENGTH = 22;
+/** Stands for a size that only a ZIP64 record holds, which is not read here. */
+const ZIP64_PLACEHOLDER = 0xffffffff;
 const STORED = 0;
 const DEFLATED = 8;
 
@@ -61,6 +63,7 @@ export const firstTrackFile = (zip: Buffer): Buffer => {
   try {
     const entry = findTrackEntry(zip);
     if (!entry) throw new UserInputError("The ZIP contains no track file.");
+    expectThat(entry.size !== ZIP64_PLACEHOLDER && entry.packedSize !== ZIP64_PLACEHOLDER);
     if (entry.size > config.maxUploadBytes || (entry.method === STORED && entry.packedSize > config.maxUploadBytes)) throw tooLarge();
     return unpack(zip, entry);
   } catch (error) {
