@@ -24,7 +24,16 @@ struct LightRideLabel {
         let attributes = [kCTFontAttributeName: font, kCTForegroundColorAttributeName: CGColor(gray: 1, alpha: 1), kCTParagraphStyleAttributeName: paragraph] as CFDictionary
         guard !text.isEmpty, let string = CFAttributedStringCreate(nil, text as CFString, attributes) else { return nil }
         let setter = CTFramesetterCreateWithAttributedString(string)
-        let fit = CTFramesetterSuggestFrameSizeWithConstraints(setter, CFRange(), nil, CGSize(width: limit, height: size * 2.6), nil)
+        var fit = CTFramesetterSuggestFrameSizeWithConstraints(setter, CFRange(), nil, CGSize(width: limit, height: size * 2.6), nil)
+        // Two lines of about the same length, no single word below.
+        if fit.height > size * 1.6 {
+            for share in stride(from: 0.95, to: 0.5, by: -0.05) {
+                var shown = CFRange()
+                let narrow = CTFramesetterSuggestFrameSizeWithConstraints(setter, CFRange(), nil, CGSize(width: limit * share, height: size * 2.6), &shown)
+                guard shown.length == CFAttributedStringGetLength(string), narrow.height <= fit.height + 1 else { break }
+                fit = narrow
+            }
+        }
         let width = Int((fit.width + 2 * padding).rounded(.up)), height = Int((fit.height + 2 * padding).rounded(.up))
         var pixels = [UInt8](repeating: 0, count: width * height)
         let isDrawn = pixels.withUnsafeMutableBytes { bytes -> Bool in

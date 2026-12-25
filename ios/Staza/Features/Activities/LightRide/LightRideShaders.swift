@@ -107,6 +107,18 @@ vertex ScreenOut screenVertex(uint id [[vertex_id]]) {
     out.uv = float2(p.x, 1 - p.y);
     return out;
 }
+static float3 aurora(float angle, float h, constant Uniforms& u) {
+    float fold = fbm(float2(angle * 1.4 + u.camera.w * 0.05, u.camera.w * 0.08)) * 2 - 1;
+    float3 light = 0;
+    for (int i = 0; i < 3; i++) {
+        float base = 0.10 + 0.10 * i + fold * 0.10 + 0.03 * sin(angle * (2 + i) + u.camera.w * 0.4);
+        float above = h - base;
+        float curtain = above > 0 ? exp(-above * 9) : exp(above * 70);
+        float rays = 0.45 + 0.55 * noise(float2(angle * 26 + fold * 9 + i * 31, u.camera.w * 0.5));
+        light += mix(u.windowA.rgb, u.windowC.rgb, saturate(above * 4 + 0.15 * i)) * curtain * rays * 0.30;
+    }
+    return light;
+}
 fragment float4 skyFragment(ScreenOut in [[stage_in]], constant Uniforms& u [[buffer(0)]]) {
     float2 ndc = float2(in.uv.x, 1 - in.uv.y) * 2 - 1;
     float3 ray = normalize(u.forward.xyz + u.right.xyz * ndc.x * u.right.w + u.up.xyz * ndc.y * u.up.w);
@@ -122,15 +134,11 @@ fragment float4 skyFragment(ScreenOut in [[stage_in]], constant Uniforms& u [[bu
     }
     int effect = int(u.windowA.w);
     if (effect == EFFECT_AURORA) {
-        float angle = atan2(ray.y, ray.x) * 4;
-        float fold = fbm(float2(angle * 1.4 + u.camera.w * 0.05, u.camera.w * 0.08)) * 2 - 1;
-        for (int i = 0; i < 3; i++) {
-            float base = 0.10 + 0.10 * i + fold * 0.10 + 0.03 * sin(angle * (2 + i) + u.camera.w * 0.4);
-            float above = h - base;
-            float curtain = above > 0 ? exp(-above * 9) : exp(above * 70);
-            float rays = 0.45 + 0.55 * noise(float2(angle * 26 + fold * 9 + i * 31, u.camera.w * 0.5));
-            color += mix(u.windowA.rgb, u.windowC.rgb, saturate(above * 4 + 0.15 * i)) * curtain * rays * 0.30;
-        }
+        float around = atan2(ray.y, ray.x), seam = smoothstep(M_PI_F - 0.6, M_PI_F, around);
+        float3 light = aurora(around * 4, h, u);
+        // Due west the angle jumps by a full turn: fade over to the other side before it does.
+        if (seam > 0) light = mix(light, aurora((around - 2 * M_PI_F) * 4, h, u), seam);
+        color += light;
     } else if (effect == EFFECT_EMBER) {
         color += u.road.rgb * 0.10 * fbm(ray.xy * 5 / (h + 0.25) + u.camera.w * 0.04) * exp(-h * 4);
     }
@@ -306,22 +314,22 @@ vertex TrailOut trailVertex(uint id [[vertex_id]], constant Uniforms& u [[buffer
     return out;
 }
 fragment float4 trailFragment(TrailOut in [[stage_in]], constant Uniforms& u [[buffer(0)]], constant float& strength [[buffer(1)]]) {
-    float side = abs(in.look.x), behind = u.rider.w - in.look.y, flowline = in.look.z, pace = u.scale.z;
+    float side = abs(in.look.x), behind = u.rider.w - in.look.y, highlight = in.look.z, pace = u.scale.z;
     float blur = smoothstep(2.0, 7.0, fwidth(in.look.y));   // dashes and pulses melt before they flicker
     if (behind < 0) {
         float dash = mix(smoothstep(0.35, 0.5, abs(fract(in.look.y / 16) - 0.5) * 2), 0.55, blur) * (1 - smoothstep(0.10, 0.22, side));
-        return float4(mix(u.trail.rgb, u.windowB.rgb, flowline * 0.6) * dash * (0.25 + 0.5 * flowline) * exp(behind / (260 * pace)) * strength, 0);
+        return float4(mix(u.trail.rgb, u.windowB.rgb, highlight * 0.6) * dash * (0.25 + 0.5 * highlight) * exp(behind / (260 * pace)) * strength, 0);
     }
     float core = exp(-side * side * 60), halo = exp(-side * side * 7) * (1 - smoothstep(0.7, 1.0, side));
     float fresh = exp(-behind / (110 * pace));
     float flow = mix(0.75 + 0.25 * sin(in.look.y * 0.09 - u.camera.w * 7), 0.75, blur);
     float3 color = u.trail.rgb * (halo * (0.30 + 0.9 * fresh) + core * (1.5 + 5.0 * fresh) * flow);
     color += float3(1) * core * fresh * 1.6;
-    if (flowline > 0) {
-        // A Flowline keeps burning: hotter core, and two rails with light chasing along them.
+    if (highlight > 0) {
+        // A highlight keeps burning: hotter core, and two rails with light chasing along them.
         float rail = exp(-(side - 0.62) * (side - 0.62) * 160);
         float chase = mix(pow(0.5 + 0.5 * sin(in.look.y * 0.05 - u.camera.w * 9), 6.0), 0.3, blur);
-        color += flowline * (mix(u.trail.rgb, u.windowB.rgb, 0.5) * (halo * 0.5 + rail * (0.6 + 3.2 * chase)) + float3(1) * core * 1.1);
+        color += highlight * (mix(u.trail.rgb, u.windowB.rgb, 0.5) * (halo * 0.5 + rail * (0.6 + 3.2 * chase)) + float3(1) * core * 1.1);
     }
     // Sinks into the haze far away, less than the ground does.
     return float4(color * strength * exp(-distance(in.world, u.camera.xyz) * u.forward.w * 0.8), 0);

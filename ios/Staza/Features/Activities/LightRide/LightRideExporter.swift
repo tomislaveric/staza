@@ -13,21 +13,21 @@ enum LightRideExporter {
     }
 
     /// Calls `progress` with 0 to 1. Leaves no file behind when it fails or is cancelled.
-    static func export(_ renderer: LightRideRenderer, title: String, distance: String?, to url: URL, format: Format = .init(),
+    static func export(_ renderer: LightRideRenderer, title: String, highlight: String? = nil, distance: String?, to url: URL, format: Format = .init(),
                        progress: @escaping @Sendable (Double) -> Void) async throws {
         try? FileManager.default.removeItem(at: url)
         do {
-            try await write(renderer, title: title, distance: distance, to: url, format: format, progress: progress)
+            try await write(renderer, title: title, highlight: highlight, distance: distance, to: url, format: format, progress: progress)
         } catch {
             try? FileManager.default.removeItem(at: url)
             throw error
         }
     }
 
-    private static func write(_ renderer: LightRideRenderer, title: String, distance: String?, to url: URL, format: Format,
+    private static func write(_ renderer: LightRideRenderer, title: String, highlight: String? = nil, distance: String?, to url: URL, format: Format,
                               progress: @Sendable (Double) -> Void) async throws {
         let size = CGSize(width: format.width, height: format.height), timeline = renderer.timeline
-        guard let branding = LightRideBranding(title: title, distance: distance, size: size, device: renderer.device) else { throw Failure.graphics }
+        guard let branding = LightRideBranding(title: title, highlight: highlight, distance: distance, size: size, device: renderer.device) else { throw Failure.graphics }
 
         let writer = try AVAssetWriter(outputURL: url, fileType: .mp4)
         // The beginning of the file tells how to play it, so messengers can show it while it loads.

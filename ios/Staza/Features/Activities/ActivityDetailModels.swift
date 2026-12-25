@@ -50,6 +50,8 @@ struct ActivityDetail: Decodable, Equatable, Identifiable, Sendable {
     var hasVideo: Bool? = nil
     /// Id of its `LightStyle`; missing from older servers.
     var lightStyle: String? = nil
+    /// The main one first; missing from older servers.
+    var highlights: ActivityHighlights? = nil
     let events: [ActivityDetailEvent]
     let replay: Replay?
 

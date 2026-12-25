@@ -150,9 +150,9 @@ struct LightRideTimeline {
             steps = [(m - 240, m - 70, cruise, 85, nil), (m - 70, m + 40, 85, 85, nil), (m + 40, m + 190, 85, cruise, nil)]
         case .city:
             steps = [(m - 260, m + 260, cruise, cruise, nil)]
-        case .flowline(let length):
+        case .highlight:
             // Dive to the gate, stand still, shoot through.
-            let launch = min(200, length * 0.6), top = max(cruise, launch * 2 / 0.95)
+            let length = moment.sceneLength, launch = min(200, length * 0.6), top = max(cruise, launch * 2 / 0.95)
             steps = [(m - 420, m - 60, 330, 90, nil), (m - 60, m - 3, 90, 6, nil), (m - 3, m + launch, 6, top, nil)]
             let rest = length - launch
             if rest > 20 { steps.append((m + launch, m + length, top, max(cruise, top * 0.7), Double(min(2.4, max(0.5, rest / 600))))) }
@@ -170,7 +170,7 @@ struct LightRideTimeline {
         switch moment.kind {
         case .find: (moment.meters - 240)...(moment.meters + 190)
         case .city: (moment.meters - 260)...(moment.meters + 260)
-        case .flowline(let length): (moment.meters - 420)...(moment.meters + max(length, 60))
+        case .highlight: (moment.meters - 420)...(moment.meters + max(moment.sceneLength, 60))
         }
     }
 
@@ -183,7 +183,7 @@ struct LightRideTimeline {
             guard !staged.contains(where: { Self.window(moments[$0]).overlaps(window) }) else { continue }
             let stretch = route.stretch(at: moments[index].meters)
             let end = Float(stretch.upperBound - 1) * LightRideRoute.spacing
-            guard moments[index].endMeters <= end + 5 else { continue }
+            guard moments[index].meters + (moments[index].isHighlight ? moments[index].sceneLength : 0) <= end + 5 else { continue }
             let cost = scene(moments[index], from: Float(stretch.lowerBound) * LightRideRoute.spacing, end: end).reduce(0) { $0 + $1.seconds }
             guard cost <= left else { continue }
             left -= cost
@@ -309,7 +309,7 @@ struct LightRideTimeline {
             var gate: Float = 0, aside = SIMD2<Float>.zero
             for moment in moments {
                 let along = meters - moment.meters
-                if moment.isFlowline {
+                if moment.isHighlight {
                     if along > -190, along < 260 { gate = 1 }
                 } else if moment.isFind, along > -230, along < 90 {
                     aside = (moment.place - positions[index]) * 0.5

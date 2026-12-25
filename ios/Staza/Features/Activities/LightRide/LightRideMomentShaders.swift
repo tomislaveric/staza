@@ -58,7 +58,7 @@ fragment float4 shapeFragment(SpriteOut in [[stage_in]], constant float& strengt
     return float4(in.color * (exp(-d * 7) * saturate(1 - d) + 1.6 * exp(-d * 40)) * strength, 0);
 }
 
-// MARK: Flowlines: the start gate
+// MARK: Personal highlights: the gate
 
 struct GateIn {
     float4 place;   // xyz of the middle of the line, turn (direction of travel)
@@ -109,7 +109,9 @@ fragment float4 gateFragment(GateOut in [[stage_in]], constant Uniforms& u [[buf
         // Light hangs from the arch like a curtain.
         float inside = step(abs(p.x), 0.93) * step(p.y < post ? abs(p.x) : length(p - float2(0, post)), 0.93);
         float top = post + sqrt(max(0.0, 0.865 - p.x * p.x));
-        float curtain = inside * exp(-(top - p.y) * 1.9) * (0.35 + 0.65 * noise(float2(p.x * 13 + sin(p.y * 3 + time) * 0.7, time * 0.9)));
+        // Opens for the word in the gate, which would drown in it.
+        float open = 1 - 0.75 * smoothstep(-0.5, -0.1, since);
+        float curtain = open * inside * exp(-(top - p.y) * 1.9) * (0.35 + 0.65 * noise(float2(p.x * 13 + sin(p.y * 3 + time) * 0.7, time * 0.9)));
         color += mix(u.windowA.rgb, u.windowC.rgb, saturate(0.5 + 0.7 * (top - p.y))) * curtain * charge * 0.8;
         color += u.windowB.rgb * (exp(-d * d * 4000) * 2.0 + glow * 0.6) * (0.10 + burning);
     } else if (effect == EFFECT_EMBER) {
@@ -128,6 +130,27 @@ fragment float4 gateFragment(GateOut in [[stage_in]], constant Uniforms& u [[buf
     float2 edge = smoothstep(float2(1.6, 1.55), float2(1.15, 1.30), float2(abs(in.at.x), in.at.y));
     float gone = since > 0 ? exp(-since * 4.0) : 1;
     return float4(color * presence * gone * edge.x * edge.y * smoothstep(-0.02, 0.05, in.at.y), 0);
+}
+
+// MARK: Fountains behind the main gate
+
+constant uint SPARKS = 56;   // `LightRideRenderer.sparks`
+vertex SpriteOut fountainVertex(uint id [[vertex_id]], uint instance [[instance_id]], constant Uniforms& u [[buffer(0)]],
+                                const device float4* fountains [[buffer(1)]], constant float2& state [[buffer(2)]]) {
+    float2 corner = float2(id & 1, id >> 1) * 2 - 1;
+    float4 fountain = fountains[instance / SPARKS];   // xy, delay, seed
+    float seed = hash(float2(instance % SPARKS, fountain.w)), other = hash(float2(seed * 91, fountain.w + 3)), third = hash(float2(other * 57, seed));
+    float age = state.x - fountain.z - seed * 1.1, life = 1.0 + 0.5 * third;
+    float2 aside = float2(cos(other * 2 * M_PI_F), sin(other * 2 * M_PI_F)) * (2 + 7 * third);
+    float3 place = float3(fountain.xy + aside * age, 1 + (34 + 20 * other) * age - 23 * age * age);
+    float shown = age > 0 && age < life && place.z > 0 ? smoothstep(0.0, 0.05, age) * pow(1 - age / life, 1.4) * state.y : 0;
+    float size = max(0.55, distance(place, u.camera.xyz) * 0.0030) * (0.7 + 0.6 * third);
+    float3 tint = seed < 0.6 ? u.windowB.rgb : (seed < 0.85 ? u.windowA.rgb : u.windowC.rgb);
+    SpriteOut out;
+    out.position = shown > 0.004 ? toClip(place + (u.right.xyz * corner.x + u.up.xyz * corner.y) * size, u) : float4(0, 0, -1, 1);
+    out.uv = corner;
+    out.color = mix(tint, float3(1), 0.25 * shown) * shown * 1.9;
+    return out;
 }
 
 // MARK: Words in the scene
@@ -197,7 +220,7 @@ vertex SpriteOut overviewLightVertex(uint id [[vertex_id]], uint instance [[inst
 }
 
 // Every moment of the ride as a star.
-struct MarkIn { float4 place; float4 look; };   // xyz, size; strength, burst 0...1, flowline
+struct MarkIn { float4 place; float4 look; };   // xyz, size; strength, burst 0...1
 struct MarkOut { float4 position [[position]]; float2 uv; float3 color; float burst; };
 vertex MarkOut markVertex(uint id [[vertex_id]], uint instance [[instance_id]], constant Uniforms& u [[buffer(0)]], const device MarkIn* marks [[buffer(1)]]) {
     float2 corner = float2(id & 1, id >> 1) * 2 - 1;

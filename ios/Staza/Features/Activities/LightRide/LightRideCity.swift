@@ -38,7 +38,7 @@ struct LightRideCity {
 
     static let layers: Set<String> = ["building", "transportation", "water", "landcover", "park"]
     static let reach: Float = 850
-    /// Around a Flowline's start gate the wave lights a whole quarter.
+    /// Around the gate of a highlight the wave lights a whole quarter.
     static let gateReach: Float = 1_250
     private static let maximumLamps = 3_000
 

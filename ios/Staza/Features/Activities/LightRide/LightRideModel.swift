@@ -41,7 +41,6 @@ final class LightRideModel {
     private let api: APIClient
     private let session: URLSession
     private let source: LightRideSource
-    private let go: String
     private let reduceMotion: Bool
     private var scene: Scene?
     private var sharedScene: Scene?
@@ -54,8 +53,7 @@ final class LightRideModel {
         self.style = style
         self.mode = mode
         self.reduceMotion = reduceMotion
-        source = LightRideSource(detail: detail)
-        go = String(localized: "replay.run.go", locale: locale)
+        source = LightRideSource(detail: detail, locale: locale)
     }
 
     func load() async {
@@ -90,11 +88,11 @@ final class LightRideModel {
     /// A clip of its own for a video that leaves the phone: what is selected now, with start and finish
     /// hidden more carefully. The caller stops its stream.
     func sharedClip() async throws -> LightRideRenderer {
-        let mode = mode, style = style, go = go, reduceMotion = reduceMotion
+        let mode = mode, style = style, reduceMotion = reduceMotion
         let shared: Scene
         if let sharedScene { shared = sharedScene } else { shared = try await prepare(.shared, tiles: scene?.tiles) }
         sharedScene = shared
-        let renderer = try await Task.detached(priority: .userInitiated) { try Self.clip(mode, shared, go: go, reduceMotion: reduceMotion) }.value
+        let renderer = try await Task.detached(priority: .userInitiated) { try Self.clip(mode, shared, reduceMotion: reduceMotion) }.value
         renderer.style = style
         renderer.reduceMotion = reduceMotion
         return renderer
@@ -105,8 +103,8 @@ final class LightRideModel {
         if let clip = clips[mode] {
             renderer = clip
         } else {
-            let go = go, reduceMotion = reduceMotion
-            renderer = try await Task.detached(priority: .userInitiated) { try Self.clip(mode, scene, go: go, reduceMotion: reduceMotion) }.value
+            let reduceMotion = reduceMotion
+            renderer = try await Task.detached(priority: .userInitiated) { try Self.clip(mode, scene, reduceMotion: reduceMotion) }.value
             await renderer.stream?.waitUntilReady(time: 0)
             try Task.checkCancellation()
             clips[mode] = renderer
@@ -118,14 +116,14 @@ final class LightRideModel {
         state = .loaded(renderer)
     }
 
-    nonisolated private static func clip(_ mode: LightRideTimeline.Mode, _ scene: Scene, go: String, reduceMotion: Bool) throws -> LightRideRenderer {
+    nonisolated private static func clip(_ mode: LightRideTimeline.Mode, _ scene: Scene, reduceMotion: Bool) throws -> LightRideRenderer {
         let timeline = LightRideTimeline(route: scene.route, moments: scene.moments, mode: mode)
-        let gates = timeline.moments.filter(\.isFlowline).map(\.place)
+        let gates = timeline.moments.filter(\.isHighlight).map(\.place)
         let plan = LightRideTilePlan(timeline: timeline, gates: gates, reduceMotion: reduceMotion)
         let tiles = scene.tiles
         let stream = LightRideStream(device: scene.device, plan: plan, route: scene.route, field: scene.field, gates: gates) { await tiles.data($0) }
         do {
-            return try LightRideRenderer(device: scene.device, timeline: timeline, field: scene.field, overview: scene.overview, stream: stream, go: go)
+            return try LightRideRenderer(device: scene.device, timeline: timeline, field: scene.field, overview: scene.overview, stream: stream)
         } catch {
             throw Failure.graphics
         }
@@ -166,21 +164,21 @@ final class LightRideModel {
 struct LightRideSource: Sendable {
     private let points: [(coordinate: LightRideRoute.Coordinate, time: Double)]
     private let finds: [CollectibleMoment]
-    private let runs: [FlowlineRun]
+    private let highlights: [(highlight: ActivityHighlight, name: String, word: String)]
 
-    init(detail: ActivityDetail) {
+    init(detail: ActivityDetail, locale: Locale = .current) {
         points = (detail.replay?.activity?.route ?? []).sorted { $0.timestampMs < $1.timestampMs }
             .map { (.init(latitude: $0.latitude, longitude: $0.longitude), $0.timestampMs) }
         let result = detail.replay?.activityResult
         finds = ReplayMoments.moments(events: result?.events ?? [], collectibles: result?.collectibles ?? [])
-        runs = ReplayFlowlineRuns.runs(result?.fartlekCompletions ?? [])
+        highlights = (detail.highlights?.items ?? []).filter(\.hasGate).map { ($0, $0.title(locale: locale), $0.word(locale: locale)) }
     }
 
     func route(_ privacy: LightRideRoute.Privacy) -> LightRideRoute? {
         LightRideRoute(coordinates: points.map(\.coordinate), times: points.map(\.time), privacy: privacy)
     }
 
-    /// Finds and Flowlines by the time they happened. What lies in a private zone is left out.
+    /// Finds and highlights by the time they happened. What lies in a private zone is left out.
     func moments(on route: LightRideRoute) -> [LightRideMoment] {
         let places = finds.compactMap { find -> LightRideMoment? in
             let place = route.project(.init(latitude: find.coordinate.latitude, longitude: find.coordinate.longitude))
@@ -188,14 +186,43 @@ struct LightRideSource: Sendable {
             return LightRideMoment(kind: .find(.init(category: find.category)), meters: meters,
                                    place: route.roadside(place, at: meters), name: find.name, isNew: !find.isRepeat)
         }
-        let flowlines = runs.compactMap { run -> LightRideMoment? in
-            guard let start = route.meters(atTime: run.startMs), let end = route.meters(atTime: run.endMs), end - start >= 60,
-                  route.stretch(at: start) == route.stretch(at: end) else { return nil }
-            return LightRideMoment(kind: .flowline(length: end - start), meters: start,
-                                   place: LightRideRoute.position(on: route.line, at: start, within: route.stretch(at: start)),
-                                   name: run.name, isNew: run.previousBestS == nil)
+        let gates = highlights.compactMap { item in Self.span(item.highlight, on: route).map { (item, $0) } }
+        return places + gates.enumerated().map { order, gate in
+            let (item, span) = gate
+            return LightRideMoment(kind: .highlight(length: span.upperBound - span.lowerBound), meters: span.lowerBound,
+                                   place: LightRideRoute.position(on: route.line, at: span.lowerBound, within: route.stretch(at: span.lowerBound)),
+                                   name: item.name, word: item.word, order: order)
         }
-        return places + flowlines
+    }
+
+    /// Room for the camera to see a gate before the rider is there.
+    private static let approach: Float = 300
+    /// Glow behind the gate of something that happened at one spot.
+    private static let spotMeters: Float = 400
+
+    /// The ridden metres of a highlight, gate first; nil when it is not to be seen on this route.
+    static func span(_ highlight: ActivityHighlight, on route: LightRideRoute) -> ClosedRange<Float>? {
+        guard highlight.hasGate, let from = highlight.fromMs else { return nil }
+        guard let to = highlight.toMs else {
+            guard let meters = route.meters(atTime: from) else { return nil }
+            let stretch = visible(route.stretch(at: meters))
+            // Exactly there or not at all: a gate somewhere else would be wrong.
+            guard meters >= stretch.lowerBound + approach, stretch.upperBound - meters >= 60 else { return nil }
+            return meters...min(stretch.upperBound, meters + spotMeters)
+        }
+        // The visible part of a stretch; it has to be most of it.
+        let parts = route.stretches.compactMap { stretch -> ClosedRange<Float>? in
+            let first = route.times[stretch.lowerBound], last = route.times[stretch.upperBound - 1]
+            guard from < last, to > first, let start = route.meters(atTime: max(from, first)), let end = route.meters(atTime: min(to, last)),
+                  min(to, last) - max(from, first) >= (to - from) / 2 else { return nil }
+            let begin = max(start, visible(stretch).lowerBound + approach)
+            return end - begin >= 60 ? begin...end : nil
+        }
+        return parts.max { $0.upperBound - $0.lowerBound < $1.upperBound - $1.lowerBound }
+    }
+
+    private static func visible(_ stretch: Range<Int>) -> ClosedRange<Float> {
+        Float(stretch.lowerBound) * LightRideRoute.spacing...Float(stretch.upperBound - 1) * LightRideRoute.spacing
     }
 }
 

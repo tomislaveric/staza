@@ -21,12 +21,12 @@ final class LightRideBranding: @unchecked Sendable {
     private let closing: MTLTexture
     private let pipeline: MTLRenderPipelineState
 
-    init?(title: String, distance: String?, size: CGSize, device: MTLDevice) {
+    init?(title: String, highlight: String? = nil, distance: String?, size: CGSize, device: MTLDevice) {
         guard let logo = UIImage(named: "StazaLogo"),
               let library = try? device.makeLibrary(source: Self.shaders, options: nil),
               let always = Self.layer(size, device, draw: { Self.drawCredits() }),
               let corner = Self.layer(size, device, draw: { Self.drawCorner(logo) }),
-              let closing = Self.layer(size, device, draw: { Self.drawClosing(logo, title: title, distance: distance) }) else { return nil }
+              let closing = Self.layer(size, device, draw: { Self.drawClosing(logo, title: title, highlight: highlight, distance: distance) }) else { return nil }
         let descriptor = MTLRenderPipelineDescriptor()
         descriptor.vertexFunction = library.makeFunction(name: "brandingVertex")
         descriptor.fragmentFunction = library.makeFunction(name: "brandingFragment")
@@ -97,14 +97,16 @@ final class LightRideBranding: @unchecked Sendable {
         draw(logo, in: CGRect(x: 40, y: 84, width: 266, height: 112), alpha: 0.9)
     }
 
-    private static func drawClosing(_ logo: UIImage, title: String, distance: String?) {
+    private static func drawClosing(_ logo: UIImage, title: String, highlight: String?, distance: String?) {
         shadow()
         var bottom: CGFloat = 400
         if let distance {
             let font = UIFont.systemFont(ofSize: 84, weight: .semibold, width: .condensed)
             bottom -= text(distance, font: font, color: UIColor(red: 0xF5 / 255, green: 0xC8 / 255, blue: 0x23 / 255, alpha: 1), bottom: bottom) + 4
         }
-        text(title, font: .systemFont(ofSize: 58, weight: .bold), color: UIColor(red: 0xED / 255, green: 0xE9 / 255, blue: 0xE2 / 255, alpha: 1), bottom: bottom)
+        let light = UIColor(red: 0xED / 255, green: 0xE9 / 255, blue: 0xE2 / 255, alpha: 1)
+        if let highlight { bottom -= text(highlight, font: .systemFont(ofSize: 44, weight: .semibold), color: light, bottom: bottom) + 10 }
+        text(title, font: .systemFont(ofSize: 58, weight: .bold), color: light, bottom: bottom)
         draw(logo, in: CGRect(x: 320, y: 1_478, width: 440, height: 185), alpha: 1)
         text(address, font: .systemFont(ofSize: 40, weight: .medium), color: .white.withAlphaComponent(0.85), bottom: 1_724)
     }

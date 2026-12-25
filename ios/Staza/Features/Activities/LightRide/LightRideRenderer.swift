@@ -33,7 +33,7 @@ final class LightRideRenderer: @unchecked Sendable {
 
     private struct TrailVertex {
         var place: SIMD4<Float>
-        /// Side, ridden metres, 1 on a Flowline.
+        /// Side, ridden metres, 1 on a highlight.
         var look: SIMD4<Float>
     }
 
@@ -76,12 +76,15 @@ final class LightRideRenderer: @unchecked Sendable {
     private let overviewLights: MTLBuffer?, overviewLightCount: Int
     private let shapes: [LightRideMoment.Shape: (buffer: MTLBuffer, count: Int)]
     private let names: [Word]
-    private let go: LightRideLabel?
+    /// The large words in the gates.
+    private let words: [Word]
+    private let fountains: MTLBuffer?
+    private let fountainCount: Int
     private var targets: Targets?
 
-    /// `go` is the word at a start gate, in the player's language. Without a stream there is no city.
+    /// Without a stream there is no city.
     init(device: MTLDevice, timeline: LightRideTimeline, field: LightField, overview: LightRideOverview? = nil,
-         stream: LightRideStream? = nil, go: String = "GO") throws {
+         stream: LightRideStream? = nil) throws {
         guard let queue = device.makeCommandQueue() else { throw SetupError.unavailable }
         self.device = device
         self.queue = queue
@@ -100,7 +103,7 @@ final class LightRideRenderer: @unchecked Sendable {
         overviewLights = buffer(overview?.lights ?? [])
         overviewLightCount = overview?.lights.count ?? 0
 
-        let flowlines = timeline.moments.filter(\.isFlowline)
+        let highlights = timeline.moments.filter(\.isHighlight)
         // Coarser lines for greater heights: a wide ribbon folds over itself in every small bend.
         trails = try [(1, 0), (8, 8), (40, 40)].map { step, radius in
             var ribbon: [TrailVertex] = [], strips: [Range<Int>] = []
@@ -109,9 +112,9 @@ final class LightRideRenderer: @unchecked Sendable {
                 for index in line.indices {
                     let direction = simd_normalize(line[min(index + 1, line.count - 1)].place - line[max(index - 1, 0)].place + SIMD2(1e-5, 0))
                     let normal = SIMD2(-direction.y, direction.x), meters = line[index].meters
-                    let isFlowline: Float = flowlines.contains { meters >= $0.meters && meters <= $0.endMeters } ? 1 : 0
+                    let isHighlight: Float = highlights.contains { meters >= $0.meters && meters <= $0.endMeters } ? 1 : 0
                     for side in [Float(-1), 1] {
-                        ribbon.append(TrailVertex(place: SIMD4(lowHalf: line[index].place, highHalf: normal), look: SIMD4(side, meters, isFlowline, 0)))
+                        ribbon.append(TrailVertex(place: SIMD4(lowHalf: line[index].place, highHalf: normal), look: SIMD4(side, meters, isHighlight, 0)))
                     }
                 }
                 strips.append(first..<ribbon.count)
@@ -134,7 +137,13 @@ final class LightRideRenderer: @unchecked Sendable {
             named.append(index)
         }
         names = named.compactMap { index in LightRideLabel(timeline.moments[index].name, device: device, queue: queue).map { Word(label: $0, moment: index) } }
-        self.go = flowlines.isEmpty ? nil : LightRideLabel(go, device: device, queue: queue, heavy: true)
+        words = timeline.moments.indices.compactMap { index in
+            guard timeline.moments[index].isHighlight, timeline.times[index] != nil else { return nil }
+            return LightRideLabel(timeline.moments[index].word, device: device, queue: queue, heavy: true).map { Word(label: $0, moment: index) }
+        }
+        let fountains = Self.fountains(timeline)
+        self.fountains = buffer(fountains)
+        fountainCount = fountains.count
 
         // Fixed point: half floats would round to 64 m after 100 km, and 32-bit floats cannot be filtered on every iPhone.
         let texture = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba16Unorm, width: field.width, height: field.height, mipmapped: false)
@@ -203,6 +212,7 @@ final class LightRideRenderer: @unchecked Sendable {
         try make("lamp", "lampVertex", "spriteFragment", .add, format: hdr, scene: true)
         try make("shape", "shapeVertex", "shapeFragment", .add, format: hdr, scene: true)
         try make("gate", "gateVertex", "gateFragment", .add, format: hdr, scene: true)
+        try make("fountain", "fountainVertex", "spriteFragment", .add, format: hdr, scene: true)
         try make("word", "wordVertex", "wordFragment", .add, format: hdr, scene: true)
         try make("mark", "markVertex", "markFragment", .add, format: hdr, scene: true)
         try make("overviewRoad", "overviewRoadVertex", "overviewRoadFragment", .add, format: hdr, scene: true)
@@ -374,16 +384,24 @@ final class LightRideRenderer: @unchecked Sendable {
         let near = 1 - Float(LightRideTimeline.smootherstep(Double((frame.eye.z - 700) / 1_500)))
         if near > 0.002 {
             encoder.setRenderPipelineState(pipelines["gate"]!)
-            for (index, moment) in timeline.moments.enumerated() where moment.isFlowline {
+            for (index, moment) in timeline.moments.enumerated() where moment.isHighlight {
                 guard let since = since(index, time), since > -3, since < 1.4 else { continue }
                 let heading = timeline.route.heading(at: moment.meters), presence = Self.step(-2.7, -1.9, since) * near
-                var gate = Pair(place: SIMD4(moment.place.x, moment.place.y, 0, atan2(heading.y, heading.x)), look: SIMD4(since, presence, 21, 40))
+                var gate = Pair(place: SIMD4(moment.place.x, moment.place.y, 0, atan2(heading.y, heading.x)), look: SIMD4(since, presence, moment.isMain ? 28 : 21, moment.isMain ? 53 : 40))
                 encoder.setVertexBytes(&gate, length: MemoryLayout<Pair>.stride, index: 1)
                 encoder.setFragmentBytes(&gate, length: MemoryLayout<Pair>.stride, index: 1)
                 for state in [depthNone, depthRead] {
                     encoder.setDepthStencilState(state)
                     encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
                 }
+            }
+            if let fountains, let main = timeline.moments.firstIndex(where: \.isMain), let since = since(main, time), since > 0, since < 3.4 {
+                encoder.setRenderPipelineState(pipelines["fountain"]!)
+                encoder.setVertexBuffer(fountains, offset: 0, index: 1)
+                encoder.setDepthStencilState(depthRead)
+                var state = SIMD2(since, near)
+                encoder.setVertexBytes(&state, length: MemoryLayout<SIMD2<Float>>.stride, index: 2)
+                encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4, instanceCount: fountainCount * Self.sparks)
             }
             encoder.setRenderPipelineState(pipelines["shape"]!)
             for (index, moment) in timeline.moments.enumerated() {
@@ -412,7 +430,7 @@ final class LightRideRenderer: @unchecked Sendable {
         let marks = high < 0.002 ? [] : timeline.moments.enumerated().filter { $0.element.kind != .city }.map { index, moment -> Pair in
             let since = since(index, time) ?? .infinity, isReached = frame.ridden >= moment.meters
             let flare = since >= 0 ? 1 + 1.4 * exp(-since * 2.5) : 1
-            return Pair(place: SIMD4(moment.place.x, moment.place.y, 25, moment.isFlowline ? 0.036 : 0.030),
+            return Pair(place: SIMD4(moment.place.x, moment.place.y, 25, moment.isHighlight ? 0.036 : 0.030),
                         look: SIMD4(high * (isReached ? 1.5 * flare : 0.22), since >= 0 ? min(1, since / 0.9) : 1, 0, 0))
         }
         if !marks.isEmpty, let buffer = device.makeBuffer(bytes: marks, length: MemoryLayout<Pair>.stride * marks.count, options: .storageModeShared) {
@@ -448,18 +466,35 @@ final class LightRideRenderer: @unchecked Sendable {
         for word in names {
             let moment = timeline.moments[word.moment]
             guard let since = since(word.moment, time), since > -1.5, since < 1.6 else { continue }
-            let from: Float = moment.isFlowline ? -1.4 : -0.7, to: Float = moment.isFlowline ? 1.0 : 1.5
+            let from: Float = moment.isHighlight ? -1.4 : -0.7, to: Float = moment.isHighlight ? 1.0 : 1.5
             let strength = Self.step(from, from + 0.2, since) * (1 - Self.step(to - 0.45, to, since))
             guard strength > 0.002 else { continue }
-            draw(word.label, above: SIMD3(moment.place, isAbove ? 25 : moment.isFlowline ? 50 : 72), rest: SIMD2(0, moment.isFlowline ? 0.56 : 0.50),
+            draw(word.label, above: SIMD3(moment.place, isAbove ? 25 : moment.isMain ? 64 : moment.isHighlight ? 50 : 72), rest: SIMD2(0, moment.isHighlight ? 0.56 : 0.50),
                  settle: isAbove ? 0 : Self.step(-0.2, 0.5, since), height: 0.085, strength: strength, sweep: Self.step(from, from + 0.6, since), warmth: 0.75)
         }
-        guard let go, !isAbove else { return }
-        for (index, moment) in timeline.moments.enumerated() where moment.isFlowline {
-            guard let since = since(index, time), since > -0.3, since < 0.75 else { continue }
-            let strength = Self.step(-0.22, -0.02, since) * (1 - Self.step(0.30, 0.75, since))
-            draw(go, above: SIMD3(moment.place, 23), rest: SIMD2(0, 0.16), settle: Self.step(0, 0.4, since),
-                 height: 0.20 + 0.10 * Self.step(-0.2, 0.75, since), strength: strength * 1.2, sweep: 1, warmth: 0.55)
+        guard !isAbove else { return }
+        for word in words {
+            let moment = timeline.moments[word.moment]
+            guard let since = since(word.moment, time), since > -0.5, since < 1.1 else { continue }
+            let strength = Self.step(-0.42, -0.12, since) * (1 - Self.step(0.60, 1.1, since))
+            draw(word.label, above: SIMD3(moment.place, moment.isMain ? 30 : 23), rest: SIMD2(0, 0.16), settle: Self.step(0, 0.4, since),
+                 height: 0.19 + 0.10 * Self.step(-0.2, 1.1, since), strength: strength * 1.2, sweep: 1, warmth: 0.55)
+        }
+    }
+
+    /// Sparks per fountain; the shader counts the same.
+    private static let sparks = 56
+
+    /// Light shoots up on both sides of the road behind the main gate, one pair after the other.
+    private static func fountains(_ timeline: LightRideTimeline) -> [SIMD4<Float>] {
+        guard let main = timeline.moments.first(where: \.isMain) else { return [] }
+        let route = timeline.route, stretch = route.stretch(at: main.meters), end = Float(stretch.upperBound - 1) * LightRideRoute.spacing
+        return (0..<7).flatMap { pair -> [SIMD4<Float>] in
+            let meters = main.meters + 70 + Float(pair) * 65
+            guard meters <= end else { return [] }
+            let place = LightRideRoute.position(on: route.line, at: meters, within: stretch), heading = route.heading(at: meters)
+            let right = SIMD2(heading.y, -heading.x)
+            return [Float(-24), 24].map { SIMD4(place.x + right.x * $0, place.y + right.y * $0, Float(pair) * 0.13, Float(pair) * 7.3 + $0) }
         }
     }
 
@@ -473,7 +508,7 @@ final class LightRideRenderer: @unchecked Sendable {
         timeline.moments.enumerated().compactMap { index, moment -> (distance: Float, wave: Wave)? in
             guard moment.kind != .city, let since = since(index, time), since >= 0 else { return nil }
             let distance = simd_distance(moment.place, frame.rider)
-            if moment.isFlowline {
+            if moment.isHighlight {
                 let radius: Float = 1_350 * (1 - exp(-since * 1.5)), front: Float = 1.25 * exp(-since * 0.9)
                 return (distance * 0.5, Wave(place: SIMD4(moment.place.x, moment.place.y, radius, front), look: SIMD4(LightRideCity.gateReach, 1, 0, 0)))
             }

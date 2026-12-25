@@ -45,7 +45,7 @@ final class LightRideShare {
     var isMaking: Bool { if case .making = state { true } else { false } }
 
     /// `key` names the selected clip; `clip` prepares it.
-    func start(key: String, title: String, distance: String?, clip: @escaping @MainActor () async throws -> LightRideRenderer) {
+    func start(key: String, title: String, highlight: String? = nil, distance: String?, clip: @escaping @MainActor () async throws -> LightRideRenderer) {
         guard !isMaking else { return }
         if let url = finished[key], FileManager.default.fileExists(atPath: url.path) {
             video = Video(url: url)
@@ -66,7 +66,7 @@ final class LightRideShare {
                 let renderer = try await clip()
                 defer { renderer.stream?.stop() }
                 let url = try target(key: key, title: title)
-                try await LightRideExporter.export(renderer, title: title, distance: distance, to: url, format: format) { value in
+                try await LightRideExporter.export(renderer, title: title, highlight: highlight, distance: distance, to: url, format: format) { value in
                     Task { @MainActor in
                         guard number == self.run, case .making(let current) = self.state, value > current else { return }
                         self.state = .making(value)

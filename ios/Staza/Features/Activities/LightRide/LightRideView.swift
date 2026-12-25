@@ -2,7 +2,7 @@ import MetalKit
 import SwiftUI
 
 /// The light ride in full screen: the city lights up behind the rider, no map panels on top.
-/// Flowlines and collectibles are part of the scene.
+/// Personal highlights and collectibles are part of the scene.
 struct LightRideView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
@@ -89,6 +89,14 @@ struct LightRideView: View {
             Text(verbatim: detail.title)
                 .font(StazaFont.title)
                 .multilineTextAlignment(.center)
+                .lineLimit(1)
+                .minimumScaleFactor(0.65)
+            if let highlight {
+                Text(verbatim: highlight)
+                    .font(StazaFont.headline)
+                    .multilineTextAlignment(.center)
+                    .accessibilityIdentifier("lightRideHighlight")
+            }
             if let distance = detail.distanceMeters {
                 Text(verbatim: ReplayHUD.distanceLabel(distance, locale: locale))
                     .font(StazaFont.metricLarge)
@@ -98,11 +106,15 @@ struct LightRideView: View {
         .foregroundStyle(StazaColor.textPrimary)
         .shadow(color: .black.opacity(0.6), radius: 12)
         .padding(.horizontal, StazaSpacing.xl)
-        .padding(.top, 96)
+        // Below the buttons, which stay on top.
+        .padding(.top, 124)
         .frame(maxHeight: .infinity, alignment: .top)
         .opacity(clock.showsTitle ? 1 : 0)
         .animation(.easeOut(duration: 0.8), value: clock.showsTitle)
     }
+
+    /// The main highlight, also when it has no gate because it lies in the hidden area.
+    private var highlight: String? { detail.highlights?.items.first?.summary(locale: locale) }
 
     private var closeButton: some View {
         Button { dismiss() } label: { roundIcon("xmark") }
@@ -113,7 +125,7 @@ struct LightRideView: View {
     private var shareButton: some View {
         Button {
             guard let model else { return }
-            share.start(key: "\(model.mode.rawValue)-\(model.style.id)", title: detail.title,
+            share.start(key: "\(model.mode.rawValue)-\(model.style.id)", title: detail.title, highlight: highlight,
                         distance: detail.distanceMeters.map { ReplayHUD.distanceLabel($0, locale: locale) }) { try await model.sharedClip() }
         } label: { roundIcon("square.and.arrow.up") }
             .accessibilityLabel(Text("lightRide.share"))
