@@ -1,6 +1,10 @@
 import SwiftUI
 
 struct MoreView: View {
+    /// The list opens its activities by value. Pushed by a link that holds its view, it would be pushed
+    /// a second time on top of them.
+    private enum Destination: Hashable { case activities }
+
     @Environment(AuthState.self) private var authState
 
     var body: some View {
@@ -39,7 +43,7 @@ struct MoreView: View {
             .listRowBackground(StazaColor.surface)
 
             Section {
-                NavigationLink { ActivitiesView().navigationTitle("progress.allActivities") } label: {
+                NavigationLink(value: Destination.activities) {
                     MoreIconRow(title: "progress.allActivities", systemImage: "list.bullet.rectangle.fill")
                 }
                 .accessibilityIdentifier("allActivitiesLink")
@@ -55,5 +59,6 @@ struct MoreView: View {
         .listRowSeparatorTint(StazaColor.border)
         .scrollContentBackground(.hidden)
         .stazaScreen()
+        .navigationDestination(for: Destination.self) { _ in ActivitiesView().navigationTitle("progress.allActivities") }
     }
 }
