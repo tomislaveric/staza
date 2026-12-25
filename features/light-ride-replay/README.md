@@ -21,8 +21,9 @@ replay; the other two build on the same scene:
 - **Highlights**: a short ride (about 15 to 30 seconds) made only of the best Flowlines and collectibles.
 - Flowlines and collectibles are staged as light inside the scene, in every style.
 - Four light styles to choose from: Gold, Neon, Aurora, Ember.
+- Share it as a video, with the Staza brand in it.
 
-Not in scope yet: video export and sharing, unlocking styles, a permanently lit region, own video
+Not in scope yet: unlocking styles, a permanently lit region, own video
 at collection points, sound and haptics, Web and Android.
 
 ## Decisions
@@ -61,7 +62,8 @@ at collection points, sound and haptics, Web and Android.
 - **Many moments:** new Flowlines first, then new finds, then repeats. What does not fit into the minute
   still lights up in passing, without slowing down.
 - **Few or no moments:** the ride dives into the most built-up places it passes. Nothing is invented.
-- **Ending:** every moment shines on the whole ride.
+- **Ending:** every moment shines on the whole ride. North is up and the camera looks almost straight down, so
+  people recognise the shape from maps. The turn takes the short way round.
 - Moments inside the private zones are left out. Reduce Motion keeps the calm view from above.
 
 ### How it works
@@ -74,6 +76,28 @@ at collection points, sound and haptics, Web and Android.
 - `LightRideStream` loads the z14 tiles the camera is about to see and drops the ones behind. The
   clock waits when a tile is late, so a frame depends on its clip time only.
 - `LightRideOverview` is the coarse level for the final view: main roads, water and towns.
+
+### Sharing (agreed 2026-12-25)
+
+- **Flow:** a share button in the light ride makes a video of the selected clip (full ride or highlights) in the
+  selected style, shows progress with Cancel, and opens the iPhone share sheet.
+- **Format:** upright 1080 × 1920, 60 frames per second, no sound. HEVC, what the iPhone camera records by
+  default, at about 8 Mbit/s: a third of the size of the first test clips.
+- **Brand, only in the shared video:** a small logo top left during the ride, and a closing picture with the ride's
+  name, distance, large logo and "staza.world". Rejected: closing picture only (whoever stops early never sees
+  Staza), and a logo in the app itself.
+- **Map credits** stay in the picture from the first to the last frame, on a dark strip.
+- **Home address, only in the shared video:** with 500 m hidden around home, both visible ends lie on a circle with
+  the home in its middle. In a shared video the hidden circle is therefore centred on a fixed 500 m grid square instead
+  and has a radius of about 850 m, so at least 500 m stay hidden and the middle only tells the square. Every
+  ride from the same home gets the same circle; a random one could be averaged out over several videos. Decided by
+  the user: the app itself keeps today's 500 m, so a screen recording still shows them.
+- **Not for Strava imports** until the terms are cleared (see below): `GET /api/activities/:id` returns `source`, and
+  the button only shows for `fit`. A server that does not send it yet means no button.
+- **How:** `LightRideExporter` runs the same renderer frame by frame, waits for the map tiles of each frame, and
+  draws logo, texts and credits (`LightRideBranding`) over it. It builds its own scene, because route, light and
+  moments depend on the hidden area. The app has to stay open; when it goes to the background, the export stops and
+  can be started again.
 
 ## Sources of rides
 
@@ -97,7 +121,15 @@ own feature.
    5. [x] Choice "Full ride" / "Highlights" in `LightRideView`, English and German.
    6. [x] Clips of real rides in all styles; check in the simulator.
 3. [ ] Measure on a real iPhone; tune. Show it to people who do not ride.
-4. [ ] Video export: 1080 × 1920, 60 fps, with map credits in the picture.
+4. [ ] Sharing as a video:
+   1. [x] Final view with north up. Tests: rides ending in every direction, smooth turn, whole ride in the picture.
+   2. [ ] Hidden area for shared videos in `LightRideRoute`. Tests: never less than 500 m, same circle for every ride
+      from a place, middle not on the home.
+   3. [ ] `source` in the activity detail (server) and in `ActivityDetail` (iOS).
+   4. [ ] `LightRideBranding` and `LightRideExporter`. Tests: size, length and frame rate of the file, brand and credits
+      in the picture, cancelling leaves no file.
+   5. [ ] Share button, progress, share sheet, English and German.
+   6. [ ] Check in the simulator; measure export time and file size.
 5. [ ] Unlock and remember styles.
 6. [ ] Trees for woods.
 7. [ ] Fold and planet. All geometry already goes through `toClip` in the shaders.
@@ -110,7 +142,9 @@ own feature.
 - Works in a city, a village and open country.
 - A 107 km ride plays completely in 60 seconds or less; memory does not grow with its length.
 - Flowlines and collectibles are recognisable without sound, in all four styles.
-- No route within 500 m of start or finish.
+- No route within 500 m of start or finish; in a shared video the hidden circle is not centred on them.
+- The final view has north up in both modes.
+- A shared video shows brand and map credits, and cannot be made from a Strava import.
 - "OpenFreeMap © OpenMapTiles Data from OpenStreetMap" is readable whenever the scene is shown.
 - No fast full-screen flashes.
 
