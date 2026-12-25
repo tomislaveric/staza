@@ -18,8 +18,9 @@ Staza is a free, mobile-only app: iOS first, Android later. The plan, the decisi
 - [Lit world](features/lit-world/README.md) — a dark map on which every activity glows in its light style.
 - [Personal highlights](features/personal-highlights/README.md) — every activity gets its own high point (milestone,
   record or best stretch), celebrated in the video where it happened.
+- [Remove the old game](features/remove-old-game/README.md) — what was deleted, and why the database starts over.
 
-Plans of older features stay in [`features/`](features/).
+[`features/`](features/) also holds the plans of the parts underneath: accounts, imports, deployment and the landing page.
 
 ## Run locally
 
@@ -35,6 +36,9 @@ npm run dev
 
 The server listens on `http://localhost:3000`. It reads an optional `.env` in the project root; `.env.example` lists the
 settings, including those for the Strava import.
+
+A database from the former game has to be reset once: `npm run reset:database -- --delete-everything`. This deletes every
+account and activity in it; the imported places stay.
 
 The iOS app is in [`ios/`](ios/README.md): open `ios/Staza.xcodeproj` and run the scheme `Staza` in the simulator to use
 the local server. The Android app is in [`android/`](android/README.md).
@@ -69,6 +73,7 @@ The endpoints behind the video, the world and the import. All need a signed-in p
   in the style chosen last.
 - `GET /api/world/lit` — everything the player has lit: simplified tracks, light style and collected places, oldest first.
   Tracks include the area around home, so never show them to others.
+- `GET /api/player/profile` — name, distance, number of activities and of different places.
 - `GET /api/integrations/strava` — whether the Strava import is available and connected. `POST …/strava/authorize`
   connects, `DELETE …/strava` disconnects; activities already imported stay.
 - `GET /api/integrations/strava/activities` — recent activities with GPS; `POST …/strava/activities/:id/import` imports one.

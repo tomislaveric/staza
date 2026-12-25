@@ -15,9 +15,8 @@ The user's own words (2026-12-25; also at the top of `README.md`). Change the wo
 Staza is free and mobile-only: iOS first, Android later. Concept, decisions and what is not built yet (for example the
 flashlight and the collection): `features/light-up-your-world/README.md`.
 
-**Older code.** The repository still contains the former game (XP, levels, quests, Skill Atlas, Flowlines, route planning),
-the GoPro video rendering and the web app in `public/`. Do not extend it and do not build new features for the web.
-Hide it, but delete it only after the user has agreed.
+The former game (XP, quests, Skill Atlas, Flowlines, route planning), the GoPro video rendering and the web app are deleted;
+the git tag `before-old-game-removal` still has them. `public/` only holds the landing page.
 
 ## Commands
 
@@ -28,12 +27,12 @@ docker compose up -d postgres          # local DB; DATABASE_URL comes from .env
 npm run migrate                        # ledger-backed, idempotent
 npm run dev                            # tsx watch src/server.ts → http://localhost:3000
 npx tsc --noEmit                       # typecheck
-npx vitest run src public              # unit tests; src/video.test.ts needs FFmpeg
+npx vitest run src                     # unit tests
 npx vitest run src/highlights.test.ts  # single file; add -t "name" for a single test
 TEST_DATABASE_URL=postgresql://… npm run test:persistence  # DB-backed tests
 ```
 
-- Always pass `src public` (or a path) to vitest: there is no vitest config, so a bare `vitest run` / `npm test` also picks
+- Always pass `src` (or a path) to vitest: there is no vitest config, so a bare `vitest run` also picks
   up copies of the suite in other folders, such as `.claude/worktrees/*`.
 - DB-backed tests skip themselves unless `TEST_DATABASE_URL` is set; use a disposable database.
 - No CI workflow runs tests. A push to `main` deploys to DEV and migrates its database.
@@ -59,12 +58,12 @@ Imports of places (`import:osm-wikidata`, `import:quaeldich`) are manual, idempo
 
 ### Server (`src/`)
 
-- `src/server.ts` is the whole HTTP layer: one Express app with every route, auth middleware (`requireUser`,
-  `requirePlayer`, `requireCsrf`, rate limiters) and the wiring. Domain logic lives in pure modules beside it with
-  colocated `*.test.ts`: `activity.ts`, `highlights.ts` (personal highlights), `litWorld.ts` (light styles, simplified
-  tracks), `world.ts`, `worldQuery.ts`, `strava/`, `osm/`, `quaeldich/`.
+- `src/server.ts` is the whole HTTP layer: one Express app with every route, auth middleware (`requireUser`, rate
+  limiters) and the wiring. Domain logic lives in pure modules beside it with colocated `*.test.ts`: `activity.ts`, `highlights.ts` (personal highlights), `litWorld.ts` (light styles, simplified
+  tracks), `worldQuery.ts`, `strava/`, `osm/`, `quaeldich/`.
 - `src/persistence/` holds the repositories (raw `pg`, no ORM) and `migrations.ts`: an ordered array of
-  `{ id: "NNN_name", up }`. Append new migrations; never edit or rename applied ones.
+  `{ id: "NNN_name", up }`. Append new migrations; never edit or rename applied ones. A database of the former game has to be
+  reset once (`npm run reset:database`); only the imported places survive that.
 - From file to light: FIT or GPX file, or Strava import → track → places near the route (`worldQuery`) → precise passage detection →
   `collectible_collected` events → stored activity with personal highlights, light style and simplified track.
 - A place counts as visited only through a stored collection event, never through being near on the map.
@@ -84,7 +83,7 @@ Imports of places (`import:osm-wikidata`, `import:quaeldich`) are manual, idempo
   and tested in `StazaTests` with XCTest and a stub `HTTPTransport` (`TestSupport.swift`). No `ObservableObject`/Combine.
 - Data refresh: after a mutation call `container.playerDataChanged()`; screens reload with
   `.task(id: container.dataRevision)`.
-- Auth: native clients send `X-Staza-Client: native` + bearer token; a 401 refreshes once via `/api/auth/native/refresh`
+- Auth: every request sends a bearer token, there are no cookies; a 401 refreshes once via `/api/auth/native/refresh`
   and retries.
 - Design tokens: `DesignSystem/Tokens.swift` (`StazaColor`, `StazaSpacing`, `StazaRadius`, text styles mapped to Dynamic
   Type). Use them instead of literal values.

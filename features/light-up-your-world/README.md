@@ -122,7 +122,8 @@ The device draws the light ride, the world and the exported video.
 
 ## What goes
 
-Hide first, delete only after the new flow has been tested with real players and the user has agreed.
+Deleted on 2026-12-25 with the agreement of the user, without waiting for a test with real players, because the app is not in
+use yet. Details: [remove-old-game](../remove-old-game/README.md).
 
 | Goes | Stays |
 |---|---|
@@ -130,14 +131,11 @@ Hide first, delete only after the new flow has been tested with real players and
 | Route planning, Explorations, the routing service | Import and maintenance of the place catalogue |
 | Flowlines: map, catalogue, import, detection | Personal highlights |
 | GoPro video, HUD rendering, FFmpeg | The light ride and its export on the device |
-| Web app | Landing page, legal pages, account deletion on the web, sign-in and app links |
-| Explore map with the full catalogue | The World with flashlight and collection |
+| Web app | Landing page, passkey and app links |
+| Explore map with the full catalogue | The World; flashlight and collection follow |
 
-Roughly 8,000 of 23,000 lines of server code belong to the left column, plus about 10,000 lines of web app. This is counted by
-folder and file, not by dependency; before each deletion, check what the remaining parts still use.
-
-`lit-world` keeps the Explore map in its tab for now. It disappears only when the flashlight and the collection are there;
-until then the map gives away what the flashlight is meant to reveal.
+Account deletion is only in the app now. Google Play also asks for a way to do it on the web, so a small page has to exist
+before the Android app is published. The landing page still describes the former game and needs new content.
 
 ## Implementation plan
 
@@ -148,11 +146,11 @@ Steps 3 to 8 each become their own feature with their own plan.
 3. [x] Personal highlights: find them on the server, stage them in the light ride ([personal-highlights](../personal-highlights/README.md)).
 4. [ ] Collection: visited places as shapes in the world and as an overview.
 5. [ ] Flashlight: detected places, charges, beam, glimmer.
-6. [ ] New structure of the app with World, Activities and Collection; old areas hidden.
+6. [ ] New structure of the app with World, Activities and Collection. World, Activities and Profile exist.
 7. [ ] Automatic import and push. Apply for access to Garmin's interface early, because it needs approval.
 8. [ ] Earned and purchased styles.
 9. [ ] Test with real players, also with some who do not ride.
-10. [ ] Delete area by area: web app, GoPro rendering, route planning, quests, Skill Atlas, XP and Flowlines.
+10. [x] Delete area by area: web app, GoPro rendering, route planning, quests, Skill Atlas, XP and Flowlines.
 11. [ ] Android.
 
 ## Acceptance criteria
