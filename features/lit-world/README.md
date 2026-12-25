@@ -64,8 +64,9 @@ Proposed after the trial of the look and confirmed by the user, 2026-12-25:
   (`ImportedRideView`) and then opens the world. "See it in my world" is there from the first moment, also when a
   ride is too short for a video.
 - **All activities** moved from the hidden Progress tab to Profile.
-- **Same colour at every zoom:** from far away the light reaches further than close up. What it reaches close up
-  is laid on top, so an older ride keeps its colour.
+- **Same light at every zoom:** a ride lights 820 m around it, no matter how far away the map is. At first the light
+  was at least 64 points wide on the screen; zoomed out to Europe, one ride near Karlsruhe lit everything up to
+  Zürich (found on 2026-12-25, fixed). Very far out the light is only as wide as the line of the ride.
 
 ## Starting point in the code (before this feature)
 

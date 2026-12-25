@@ -55,14 +55,14 @@ struct LitWorldScene {
     struct BuildingVertex { var place: SIMD4<Float>, center: SIMD4<Float>, wall: SIMD4<Float> }
 
     static let layers: Set<String> = ["transportation", "water", "landuse", "building"]
-    /// How far a ride lights the land: as in the video, but from far above always wide enough to see.
+    /// How far a ride lights the land: as in the video, and the same on the ground at every zoom.
     static let reachMeters = 820.0
-    static let reachPoints = 64.0
+    /// From very far away 820 metres are less than a pixel. The light is then as wide as the line of the ride, never wider.
+    static let leastReachPoints = trailPoints(zoom: 0)
 
     let frame: LitWorldFrame
+    /// In pixels of this picture.
     let reach: Float
-    /// Reach close up, in pixels of this picture.
-    let nearReach: Float
     /// Pieces of the rides, grouped so that neighbours in time with the same style are drawn at once.
     private(set) var pieces: [SIMD4<Float>] = []
     private(set) var groups: [(style: Int, pieces: Range<Int>)] = []
@@ -74,6 +74,9 @@ struct LitWorldScene {
     private(set) var lamps: [SIMD4<Float>] = []
     private(set) var buildings: [BuildingVertex] = []
 
+    /// Half the width of a ride's line with its glow.
+    static func trailPoints(zoom: Int) -> Float { zoom < 9 ? 4.5 : zoom < 12 ? 6 : zoom < 15 ? 8 : 12 }
+
     private let size: SIMD2<Float>
     private let scale: Float, perMeter: Float
 
@@ -83,8 +86,7 @@ struct LitWorldScene {
         scale = Float(frame.scale)
         perMeter = Float(frame.pixelsPerMeter)
         size = SIMD2<Float>(frame.pixels)
-        nearReach = Float(Self.reachMeters) * perMeter
-        reach = max(Float(Self.reachMeters) * perMeter, Float(Self.reachPoints) * scale)
+        reach = max(Float(Self.reachMeters) * perMeter, Self.leastReachPoints * scale)
         let margin = Double(reach) / frame.world, low = frame.low - margin, high = frame.high + margin
         for ride in rides.rides where ride.low.x < high.x && ride.low.y < high.y && ride.high.x > low.x && ride.high.y > low.y {
             add(ride)

@@ -73,8 +73,42 @@ final class LitWorldTests: XCTestCase {
         return Data(field(3, layer))
     }
 
-    /// The light reaches further when seen from far away. Close to an older ride its own colour must
-    /// still win over a newer one that only gets there because of that.
+    /// Zooming out must not light places nobody has been near: the light reaches equally far on the ground.
+    func testTheLightReachesEquallyFarAtEveryZoom() throws {
+        let rides = LitWorldRides(rides: [try ride(latitude: 49, .sodium)], places: [])
+        for zoom in LitWorldTiles.zooms {
+            let scene = try XCTUnwrap(LitWorldScene(frame: frame(latitude: 49, longitude: 8.41, zoom: zoom), rides: rides))
+            let meters = Double(scene.reach) / scene.frame.pixelsPerMeter
+            if zoom >= 9 {
+                XCTAssertEqual(meters, 820, accuracy: 1, "zoom \(zoom)")
+            } else {
+                // So far out 820 metres are thinner than the line of the ride itself.
+                XCTAssertLessThanOrEqual(Double(scene.reach) / scene.frame.scale, 4.5, "zoom \(zoom)")
+            }
+        }
+    }
+
+    func testATownFiveKilometresAwayStaysDarkFromFarAway() throws {
+        let renderer = try LitWorldRenderer(device: XCTUnwrap(MTLCreateSystemDefaultDevice()))
+        let rides = LitWorldRides(rides: [try ride(latitude: 49, kilometres: 6, .sodium)], places: [])
+        let tile = try VectorTile(data: town, layers: LitWorldScene.layers)
+        let corner = LitWorldRides.mercator(.init(latitude: 49.052, longitude: 8.40))
+        for zoom in [9, 10, 11] {
+            let frame = LitWorldFrame(origin: corner, zoom: zoom, points: SIMD2(repeating: 256), scale: 2)
+            var scene = try XCTUnwrap(LitWorldScene(frame: frame, rides: rides))
+            for id in frame.sources { scene.add(tile, id: id) }
+            let picture = try XCTUnwrap(renderer.draw(scene))
+            func brightest(_ meters: Double) -> UInt8 {
+                let at = (LitWorldRides.mercator(.init(latitude: 49 + meters / 111_195, longitude: 8.44)) - corner) * frame.world
+                let x = Int(at.x), y = Int(at.y)
+                return (max(0, y - 6)...y + 6).flatMap { row in (x - 6...x + 6).map { picture.pixels[(row * picture.width + $0) * 4] } }.max() ?? 0
+            }
+            XCTAssertGreaterThan(brightest(0), 150, "The ride itself is bright, zoom \(zoom)")
+            XCTAssertLessThan(brightest(5_000), 12, "Five kilometres away it is dark, zoom \(zoom)")
+        }
+    }
+
+    /// Close to an older ride its own colour must win over that of a newer one nearby, at every zoom.
     func testAQuarterKeepsItsColourWhileZooming() throws {
         let device = try XCTUnwrap(MTLCreateSystemDefaultDevice()), renderer = try LitWorldRenderer(device: device)
         let older = 49.0, newer = 49.0 + 1_100 / 111_195, tile = try VectorTile(data: town, layers: LitWorldScene.layers)
@@ -102,7 +136,7 @@ final class LitWorldTests: XCTestCase {
             }
             return sum
         }
-        // Some mixing at the border is wanted; without the near reach on top it drops below a quarter.
+        // Some mixing at the border is wanted.
         for zoom in [9, 10, 11] {
             let own = try green(alone, older, -650 ... -250, zoom: zoom), beside = try green(both, older, -650 ... -250, zoom: zoom)
             XCTAssertGreaterThan(Double(beside), Double(own) * 0.4, "The older ride keeps its colour, zoom \(zoom)")
