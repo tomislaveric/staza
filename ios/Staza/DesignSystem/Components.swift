@@ -42,6 +42,8 @@ struct StazaButtonStyle: ButtonStyle {
     enum Kind { case primary, secondary, plain, destructive }
     var kind: Kind = .primary
     var fullWidth = false
+    /// The one main button of a screen shines. Off where another button is the next step.
+    var glows = true
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
@@ -52,7 +54,11 @@ struct StazaButtonStyle: ButtonStyle {
             .padding(.horizontal, kind == .plain ? StazaSpacing.sm : StazaSpacing.lg)
             .frame(minHeight: 50)
             .frame(maxWidth: fullWidth ? .infinity : nil)
-            .background(background(pressed: configuration.isPressed), in: Capsule())
+            .background {
+                Capsule()
+                    .fill(background(pressed: configuration.isPressed))
+                    .shadow(color: isGlowing ? StazaColor.glow.opacity(0.5) : .clear, radius: 14)
+            }
             .overlay {
                 if kind == .secondary { Capsule().strokeBorder(StazaColor.border, lineWidth: 1) }
             }
@@ -61,6 +67,8 @@ struct StazaButtonStyle: ButtonStyle {
             .scaleEffect(configuration.isPressed ? 0.98 : 1)
             .animation(.snappy(duration: 0.15), value: configuration.isPressed)
     }
+
+    private var isGlowing: Bool { kind == .primary && glows && isEnabled }
 
     private var foreground: Color {
         switch kind {
@@ -289,10 +297,9 @@ struct StazaStateView<Actions: View>: View {
     var body: some View {
         VStack(spacing: StazaSpacing.md) {
             Image(systemName: systemImage)
-                .font(.system(size: 32, weight: .semibold))
+                .font(.system(size: 40, weight: .medium))
                 .foregroundStyle(tint)
-                .frame(width: 72, height: 72)
-                .background(tint.opacity(0.12), in: Circle())
+                .frame(minHeight: 56)
                 .accessibilityHidden(true)
             VStack(spacing: StazaSpacing.xs) {
                 title.font(StazaFont.headline).foregroundStyle(StazaColor.textPrimary)

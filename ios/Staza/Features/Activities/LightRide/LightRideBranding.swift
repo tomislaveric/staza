@@ -1,4 +1,5 @@
 import Metal
+import SwiftUI
 import UIKit
 
 /// What a shared video carries on top of the ride: the map credits all the time, a small logo during
@@ -94,7 +95,7 @@ final class LightRideBranding: @unchecked Sendable {
 
     private static func drawCorner(_ logo: UIImage) {
         shadow()
-        draw(logo, in: CGRect(x: 40, y: 84, width: 266, height: 112), alpha: 0.9)
+        draw(logo, in: CGRect(x: 31, y: 75, width: 285, height: 131), alpha: 0.9)
     }
 
     private static func drawClosing(_ logo: UIImage, title: String, highlight: String?, distance: String?) {
@@ -102,12 +103,12 @@ final class LightRideBranding: @unchecked Sendable {
         var bottom: CGFloat = 400
         if let distance {
             let font = UIFont.systemFont(ofSize: 84, weight: .semibold, width: .condensed)
-            bottom -= text(distance, font: font, color: UIColor(red: 0xF5 / 255, green: 0xC8 / 255, blue: 0x23 / 255, alpha: 1), bottom: bottom) + 4
+            bottom -= text(distance, font: font, color: UIColor(StazaColor.accent), bottom: bottom) + 4
         }
-        let light = UIColor(red: 0xED / 255, green: 0xE9 / 255, blue: 0xE2 / 255, alpha: 1)
+        let light = UIColor(StazaColor.textPrimary)
         if let highlight { bottom -= text(highlight, font: .systemFont(ofSize: 44, weight: .semibold), color: light, bottom: bottom) + 10 }
         text(title, font: .systemFont(ofSize: 58, weight: .bold), color: light, bottom: bottom)
-        draw(logo, in: CGRect(x: 320, y: 1_478, width: 440, height: 185), alpha: 1)
+        draw(logo, in: CGRect(x: 305, y: 1_463, width: 471, height: 216), alpha: 1)
         text(address, font: .systemFont(ofSize: 40, weight: .medium), color: .white.withAlphaComponent(0.85), bottom: 1_724)
     }
 
