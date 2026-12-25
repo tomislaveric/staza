@@ -214,11 +214,14 @@ compose_file="$remote_path/docker-compose.yml"
 env_temp=""
 compose_temp=""
 
+# This script itself arrives on stdin (`bash -s`). A command that reads stdin,
+# such as `compose run`, would swallow the rest of it and end the deployment
+# early with a success status. Compose therefore never gets this stdin.
 compose() {
   docker compose \
     --env-file "$env_file" \
     -f "$compose_file" \
-    "$@"
+    "$@" </dev/null
 }
 
 cleanup() {
@@ -378,9 +381,37 @@ echo "Migration: completed."
 echo "Recreating app with deployed image."
 compose up -d --force-recreate --no-deps app
 
+echo "Waiting for app container health."
+health_status="unknown"
+
+for ((attempt = 1; attempt <= 30; attempt++)); do
+  # For an unknown container, docker inspect prints an empty line and fails.
+  if ! health_status="$(
+    docker inspect \
+      --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}missing{{end}}' \
+      "$app_container" \
+      2>/dev/null
+  )"; then
+    health_status="missing"
+  fi
+
+  echo "App health attempt $attempt/30: $health_status"
+
+  if [[ "$health_status" == "healthy" ]]; then
+    break
+  fi
+
+  if [[ "$health_status" == "unhealthy" || "$health_status" == "missing" ]]; then
+    break
+  fi
+
+  sleep 10
+done
+
 if [[ "$health_status" != "healthy" ]]; then
-  echo "App container did not become healthy." >&2
-  exit 1
+  echo "App container $app_container did not become healthy (last status: $health_status)." >&2
+  # `false` instead of `exit 1`: it triggers on_error, which prints status and logs.
+  false
 fi
 
 echo "Compose status:"
