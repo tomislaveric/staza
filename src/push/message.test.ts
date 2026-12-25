@@ -38,6 +38,12 @@ describe("activityMessage", () => {
     expect(activityMessage({ distanceMeters: 12_600 }, "en").body).toBe("13 km");
   });
 
+  it("never shows one decimal for what rounds to 10 km", () => {
+    expect(activityMessage({ distanceMeters: 9_949 }, "de").body).toBe("9,9 km");
+    expect(activityMessage({ distanceMeters: 9_950 }, "de").body).toBe("10 km");
+    expect(activityMessage({ distanceMeters: 9_999 }, "en").body).toBe("10 km");
+  });
+
   it("starts with a capital letter when there is only the highlight", () => {
     expect(activityMessage({ highlight: climb }, "de").body).toBe("Dein längster Anstieg");
     expect(activityMessage({ highlight: climb }, "en").body).toBe("Your longest climb");

@@ -57,8 +57,9 @@ export const activityMessage = (
   activity: { distanceMeters?: number; highlight?: ActivityHighlight }, locale: PushLocale
 ): PushMessage => {
   const { distanceMeters, highlight } = activity;
+  // One decimal below 10 km, judged after rounding: 9,960 m is "10 km", not "10,0 km".
   const distance = distanceMeters
-    ? `${number(distanceMeters / 1_000, locale, distanceMeters < 10_000 ? 1 : 0)} km`
+    ? `${number(distanceMeters / 1_000, locale, Math.round(distanceMeters / 100) < 100 ? 1 : 0)} km`
     : undefined;
   const words = highlight ? phrase(highlight, locale) : undefined;
   const body = distance && words

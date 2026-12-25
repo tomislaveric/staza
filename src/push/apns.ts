@@ -1,5 +1,5 @@
 import { sign } from "node:crypto";
-import { connect } from "node:http2";
+import { connect, type ClientHttp2Stream } from "node:http2";
 import type { PushMessage } from "./message.js";
 
 /** Delivery of one notification through Apple Push Notification service, signed with a token (`.p8`) key. */
@@ -30,7 +30,13 @@ const postOverHttp2: ApnsPost = (host, path, headers, body) => new Promise((reso
   const fail = (error: Error): void => { close(); reject(error); };
   const timer = setTimeout(() => fail(new Error("Apple did not answer in time.")), TIMEOUT_MS);
   session.on("error", fail);
-  const stream = session.request({ ":method": "POST", ":path": path, ...headers });
+  let stream: ClientHttp2Stream;
+  try {
+    stream = session.request({ ":method": "POST", ":path": path, ...headers });
+  } catch (error) {
+    fail(error as Error);
+    return;
+  }
   let status = 0, answer = "";
   stream.setEncoding("utf8");
   stream.on("response", (received) => { status = Number(received[":status"]); });
@@ -68,8 +74,12 @@ export class ApnsClient {
       if (status === 200) return "sent";
       if (status === 410 || reason === "Unregistered") return "unknown_device";
       if (status === 400 && reason === "BadDeviceToken") return "wrong_environment";
+      console.error(`APNs delivery failed: status ${status}, reason ${reason ?? "none"}`);
       return "failed";
-    } catch {
+    } catch (error) {
+      // Not the message: it can repeat the path with the device token, or a header with the signature.
+      const { code, name } = error as { code?: string; name?: string };
+      console.error(`APNs delivery failed: ${code ?? name}`);
       return "failed";
     }
   }

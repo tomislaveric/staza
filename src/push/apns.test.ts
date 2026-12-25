@@ -1,14 +1,23 @@
 import { generateKeyPairSync, verify } from "node:crypto";
 import type { AddressInfo } from "node:net";
 import { createServer, type IncomingHttpHeaders, type Http2Server } from "node:http2";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 import { ApnsClient, type ApnsPost, type ApnsRequest } from "./apns.js";
 
 /** Where the default transport is sent instead of Apple: a local server without TLS. */
-const local = vi.hoisted(() => ({ url: "", askedFor: [] as string[] }));
+const local = vi.hoisted(() => ({
+  url: "", askedFor: [] as string[], sessions: [] as import("node:http2").ClientHttp2Session[], requestError: undefined as Error | undefined
+}));
 vi.mock("node:http2", async (importOriginal) => {
   const original = await importOriginal<typeof import("node:http2")>();
-  return { ...original, connect: (authority: string) => { local.askedFor.push(authority); return original.connect(local.url); } };
+  const connect = (authority: string) => {
+    local.askedFor.push(authority);
+    const session = original.connect(local.url), error = local.requestError;
+    if (error) session.request = () => { throw error; };
+    local.sessions.push(session);
+    return session;
+  };
+  return { ...original, connect };
 });
 
 const { privateKey, publicKey } = generateKeyPairSync("ec", { namedCurve: "P-256" });
@@ -21,6 +30,12 @@ const START = Date.UTC(2026, 11, 25, 12);
 const answering = (status: number, reason?: string) => vi.fn<ApnsPost>(async () => ({ status, ...(reason ? { reason } : {}) }));
 const decode = (part: string): unknown => JSON.parse(Buffer.from(part, "base64url").toString("utf8"));
 const bearer = (headers: Record<string, string>): string => headers.authorization!.replace(/^bearer /, "");
+
+/** The log is captured, so that it can be read and the test output stays quiet. */
+let log: MockInstance<typeof console.error>;
+beforeEach(() => { log = vi.spyOn(console, "error").mockImplementation(() => {}); });
+afterEach(() => { log.mockRestore(); });
+const logged = (): string => log.mock.calls.map((call) => call.join(" ")).join("\n");
 
 describe("ApnsClient", () => {
   it.each([["sandbox", "api.sandbox.push.apple.com"], ["production", "api.push.apple.com"]] as const)(
@@ -85,11 +100,48 @@ describe("ApnsClient", () => {
     const post: ApnsPost = async () => { throw new Error("getaddrinfo ENOTFOUND"); };
     expect(await new ApnsClient(config, post).send(request)).toBe("failed");
   });
+
+  it("logs status and reason of a failed delivery, nothing that was sent", async () => {
+    const post = answering(403, "InvalidProviderToken");
+    await new ApnsClient(config, post).send(request);
+    expect(log).toHaveBeenCalledTimes(1);
+    expect(logged()).toContain("403");
+    expect(logged()).toContain("InvalidProviderToken");
+    expect(logged()).not.toContain(request.token);
+    expect(logged()).not.toContain(bearer(post.mock.calls[0]![2]));
+  });
+
+  it.each([
+    ["code", Object.assign(new Error(), { code: "ENOTFOUND" }), "ENOTFOUND"],
+    ["name", new TypeError(), "TypeError"]
+  ])("logs the %s of an error, not its message", async (_, error, shown) => {
+    let jwt = "";
+    const post: ApnsPost = async (_host, path, headers) => {
+      jwt = bearer(headers);
+      error.message = `${path} ${headers.authorization}`;
+      throw error;
+    };
+    await new ApnsClient(config, post).send(request);
+    expect(log).toHaveBeenCalledTimes(1);
+    expect(logged()).toContain(shown);
+    expect(logged()).not.toContain(request.token);
+    expect(logged()).not.toContain(jwt);
+  });
+
+  it.each([[200, undefined], [410, "Unregistered"], [400, "BadDeviceToken"]] as const)(
+    "logs nothing for an answer %s %s", async (status, reason) => {
+      await new ApnsClient(config, answering(status, reason)).send(request);
+      expect(log).not.toHaveBeenCalled();
+    });
 });
 
 describe("ApnsClient over HTTP/2", () => {
   let server: Http2Server | undefined;
-  afterEach(() => { server?.close(); server = undefined; local.askedFor.length = 0; });
+  afterEach(() => {
+    vi.useRealTimers();
+    server?.close(); server = undefined;
+    local.askedFor.length = 0; local.sessions.length = 0; local.requestError = undefined;
+  });
 
   const listen = async (status: number, answer: string) => {
     const received: { headers: IncomingHttpHeaders; body: string }[] = [];
@@ -125,5 +177,15 @@ describe("ApnsClient over HTTP/2", () => {
   it("reports a refused connection as failed", async () => {
     local.url = "http://127.0.0.1:1";
     expect(await new ApnsClient(config).send(request)).toBe("failed");
+  });
+
+  it("leaves nothing open when the request cannot be made", async () => {
+    await listen(200, "");
+    local.requestError = Object.assign(new Error(), { code: "ERR_HTTP2_INVALID_SESSION" });
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    expect(await new ApnsClient(config).send(request)).toBe("failed");
+    expect(vi.getTimerCount()).toBe(0);
+    expect(local.sessions[0]!.destroyed).toBe(true);
+    expect(logged()).toContain("ERR_HTTP2_INVALID_SESSION");
   });
 });
