@@ -1025,18 +1025,34 @@
         }
       }
     },
-    "lightRide.share" : {
+    "lightRide.replay" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Als Video teilen"
+            "value" : "Noch einmal"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Share as video"
+            "value" : "Play again"
+          }
+        }
+      }
+    },
+    "lightRide.share" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Video teilen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Share video"
           }
         }
       }
@@ -1149,6 +1165,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "See it in my world"
+          }
+        }
+      }
+    },
+    "lightRide.skip" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zum Ende"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skip to end"
           }
         }
       }

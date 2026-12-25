@@ -117,20 +117,13 @@ private struct ActivityImportView: View {
     }
 }
 
-/// ✕ in the look of the one on the video.
+/// ✕ of the overlay before its video is there.
 struct OverlayCloseButton: View {
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) {
-            Image(systemName: "xmark")
-                .font(.headline)
-                .foregroundStyle(StazaColor.textPrimary)
-                .frame(width: 44, height: 44)
-                .background(StazaColor.surfaceRaised, in: Circle())
-        }
-        .accessibilityLabel(Text("action.close"))
-        .accessibilityIdentifier("overlayClose")
-        .padding(StazaSpacing.md)
+        StazaRoundButton(systemImage: "xmark", label: "action.close", action: action)
+            .accessibilityIdentifier("overlayClose")
+            .padding(StazaSpacing.md)
     }
 }

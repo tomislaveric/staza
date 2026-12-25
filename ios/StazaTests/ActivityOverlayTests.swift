@@ -73,6 +73,32 @@ final class ActivityOverlayTests: XCTestCase {
         XCTAssertTrue(overlay.waiting.isEmpty)
     }
 
+    func testAVideoBeingSharedIsNotReplaced() {
+        let overlay = ActivityOverlay()
+        overlay.open(.activity("a1"))
+        overlay.setBusy(true, for: .activity("a1"))
+        overlay.open(.activity("a2"))
+        XCTAssertEqual(overlay.current, .activity("a1"))
+        overlay.setBusy(false, for: .activity("a1"))
+        XCTAssertFalse(overlay.isBusy)
+        overlay.close()
+        XCTAssertEqual(overlay.current, .activity("a2"))
+    }
+
+    func testAScreenThatLeavesDoesNotTouchTheNextRoute() throws {
+        let overlay = ActivityOverlay()
+        overlay.open(.activity("a1"))
+        overlay.setBusy(true, for: .activity("a1"))
+        let file = try stagedFile("ride.fit")
+        overlay.open(.file(file))
+        overlay.close()
+        overlay.setBusy(false, for: .activity("a1"))
+        XCTAssertTrue(overlay.isBusy, "The file uploads")
+        overlay.close()
+        overlay.setBusy(true, for: .activity("a1"))
+        XCTAssertFalse(overlay.isBusy)
+    }
+
     func testFinishImportTurnsTheUploadIntoTheVideo() throws {
         let overlay = ActivityOverlay()
         let file = try stagedFile("ride.fit")

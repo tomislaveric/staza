@@ -87,6 +87,26 @@ extension ButtonStyle where Self == StazaButtonStyle {
     static var stazaDestructive: StazaButtonStyle { StazaButtonStyle(kind: .destructive, fullWidth: true) }
 }
 
+/// Round button on a full-screen picture, such as ✕.
+struct StazaRoundButton: View {
+    let systemImage: String
+    let label: LocalizedStringKey
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: systemImage)
+                .font(StazaFont.headline)
+                // The circle does not grow with the text size.
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                .foregroundStyle(StazaColor.textPrimary)
+                .frame(width: 44, height: 44)
+                .background(StazaColor.surfaceRaised, in: Circle())
+        }
+        .accessibilityLabel(Text(label))
+    }
+}
+
 // MARK: - Text and data
 
 /// Sentence-case section title with an optional trailing link (Figma `Section Header`).

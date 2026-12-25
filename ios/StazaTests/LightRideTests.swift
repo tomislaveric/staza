@@ -638,6 +638,95 @@ final class LightRideTests: XCTestCase {
         }
     }
 
+    // MARK: Controls
+
+    func testChromeForEachMoment() {
+        func shown(isFinished: Bool, isTapped: Bool = false, isVoiceOver: Bool = false) -> [Bool] {
+            let chrome = LightRideChrome(isFinished: isFinished, isTapped: isTapped, isVoiceOver: isVoiceOver)
+            return [chrome.showsStyles, chrome.showsSkip, chrome.showsMode, chrome.showsReplay, chrome.showsActions]
+        }
+        XCTAssertEqual(shown(isFinished: false), [false, false, false, false, false])
+        XCTAssertEqual(shown(isFinished: false, isTapped: true), [true, true, false, false, false])
+        XCTAssertEqual(shown(isFinished: false, isVoiceOver: true), [true, true, false, false, false])
+        for isTapped in [false, true] {
+            for isVoiceOver in [false, true] {
+                XCTAssertEqual(shown(isFinished: true, isTapped: isTapped, isVoiceOver: isVoiceOver), [true, false, true, true, true])
+            }
+        }
+    }
+
+    @MainActor
+    func testATapShowsTheControlsForAWhile() async throws {
+        let tap = LightRideTap(duration: .milliseconds(400))
+        tap.extend()
+        XCTAssertFalse(tap.isActive, "Only a tap on the picture shows them")
+        tap.toggle()
+        XCTAssertTrue(tap.isActive)
+        tap.toggle()
+        XCTAssertFalse(tap.isActive, "A second tap hides them")
+
+        tap.toggle()
+        let start = ContinuousClock.now
+        try await Task.sleep(for: .milliseconds(200))
+        tap.extend()
+        while tap.isActive, start.duration(to: .now) < .seconds(5) { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertFalse(tap.isActive)
+        XCTAssertGreaterThanOrEqual(start.duration(to: .now), .milliseconds(600), "A style choice starts the time again")
+    }
+
+    /// Answers every map request: a style that names the tiles, and tiles without content.
+    private final class EmptyMap: URLProtocol {
+        override class func canInit(with request: URLRequest) -> Bool { true }
+        override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+        override func startLoading() {
+            guard let url = request.url, let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil) else { return }
+            let style = #"{"sources":{"map":{"type":"vector","tiles":["https://map.test/{z}/{x}/{y}"]}}}"#
+            client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+            client?.urlProtocol(self, didLoad: Data(url.path == "/style" ? style.utf8 : "".utf8))
+            client?.urlProtocolDidFinishLoading(self)
+        }
+        override func stopLoading() {}
+    }
+
+    @MainActor
+    func testTheLastModeChosenPlaysFromTheStart() async throws {
+        let points = ride(meters: 3_000).enumerated().map {
+            ActivityTrackPoint(latitude: $1.latitude, longitude: $1.longitude, timestampMs: Double($0) * 2_000)
+        }
+        let detail = ActivityDetail(id: "a1", type: "ride", title: "", startedAt: "", distanceMeters: nil, durationSeconds: nil,
+                                    replay: .init(activity: .init(route: points), activityResult: nil))
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [EmptyMap.self]
+        let api = APIClient(baseURL: baseURL, transport: StubTransport([.init(status: 200, body: #"{"styleUrl":"https://map.test/style"}"#)]))
+        let model = LightRideModel(api: api, detail: detail, session: URLSession(configuration: configuration))
+        func shown() throws -> LightRideRenderer {
+            guard case .loaded(let renderer) = model.state else { throw LightRideModel.Failure.map }
+            return renderer
+        }
+        await model.load()
+        let full = try shown()
+        var replays = 0
+
+        // Changed their mind while the highlights still load: the finished clip on screen starts over.
+        let given = try XCTUnwrap(model.select(.highlights) { replays += 1 })
+        XCTAssertEqual(replays, 0)
+        XCTAssertNil(model.select(.full) { replays += 1 })
+        XCTAssertEqual(replays, 1)
+        XCTAssertTrue(given.isCancelled)
+        await given.value
+        XCTAssertEqual(model.mode, .full)
+        XCTAssertTrue(try shown() === full)
+
+        // Another clip gets a new view, which starts at the beginning by itself.
+        await model.select(.highlights) { replays += 1 }?.value
+        XCTAssertEqual(model.mode, .highlights)
+        XCTAssertFalse(try shown() === full)
+        await model.select(.full) { replays += 1 }?.value
+        XCTAssertTrue(try shown() === full)
+        XCTAssertEqual(replays, 1)
+        model.stop()
+    }
+
     // MARK: Sharing
 
     private func renderer(kilometres: Double = 3) throws -> LightRideRenderer {
@@ -716,12 +805,15 @@ final class LightRideTests: XCTestCase {
         share.cancel()
         XCTAssertEqual(share.state, .idle)
         start()
+        XCTAssertTrue(share.isBusy)
         try await finish()
         let url = try XCTUnwrap(share.video?.url)
+        XCTAssertTrue(share.isBusy, "The share sheet is up")
         XCTAssertEqual(url.lastPathComponent, "Staza - Tour AB.mp4")
         XCTAssertTrue(FileManager.default.fileExists(atPath: url.path))
         let made = clips
         share.video = nil
+        XCTAssertFalse(share.isBusy)
         start()
         XCTAssertEqual(share.video?.url, url, "No second wait")
         XCTAssertEqual(clips, made)
@@ -737,10 +829,12 @@ final class LightRideTests: XCTestCase {
         share.start(key: "a", title: "", distance: nil) { try self.renderer() }
         share.interrupt()
         XCTAssertEqual(share.state, .failed(.interrupted))
+        XCTAssertFalse(share.isBusy)
         share.dismissFailure()
         share.start(key: "b", title: "", distance: nil) { throw LightRideModel.Failure.tooShort }
         for _ in 0..<500 where share.isMaking { try await Task.sleep(for: .milliseconds(10)) }
         XCTAssertEqual(share.state, .failed(.tooShort))
+        XCTAssertFalse(share.isBusy)
         share.close()
     }
 }

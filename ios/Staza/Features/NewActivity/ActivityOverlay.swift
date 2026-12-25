@@ -30,6 +30,11 @@ final class ActivityOverlay {
         }
     }
 
+    /// For a screen that may already be on its way out: what follows it is not its business.
+    func setBusy(_ value: Bool, for route: Route) {
+        if route == current { isBusy = value }
+    }
+
     /// The upload becomes the video, in place.
     func finishImport(activityId: String) {
         guard case .file = current else { return }

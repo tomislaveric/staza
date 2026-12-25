@@ -45,6 +45,7 @@ final class LightRideModel {
     private var scene: Scene?
     private var sharedScene: Scene?
     private var clips: [LightRideTimeline.Mode: LightRideRenderer] = [:]
+    @ObservationIgnored private var selection: Task<Void, Never>?
 
     init(api: APIClient, detail: ActivityDetail, style: LightStyle = .sodium, mode: LightRideTimeline.Mode = .full,
          reduceMotion: Bool = false, locale: Locale = .current, session: URLSession = .shared) {
@@ -72,15 +73,30 @@ final class LightRideModel {
         }
     }
 
-    /// Full ride or highlights. The clip that is showing stays until the other one is ready.
-    func select(_ mode: LightRideTimeline.Mode) async {
-        guard mode != self.mode, let scene else { return }
+    /// Full ride or highlights, from the start. The clip that is showing stays until the other one is ready;
+    /// if it is the chosen one itself, `replay` has to start it over.
+    @discardableResult
+    func select(_ mode: LightRideTimeline.Mode, replay: () -> Void) -> Task<Void, Never>? {
+        guard mode != self.mode, let scene else { return nil }
+        // Two choices must not wait for the same clip.
+        selection?.cancel()
         self.mode = mode
-        do { try await show(mode, scene) } catch let failure as Failure { state = .failed(failure) } catch {}
+        if case .loaded(let shown) = state, shown === clips[mode] {
+            replay()
+            return nil
+        }
+        let task = Task {
+            do { try await show(mode, scene) } catch let failure as Failure {
+                if !Task.isCancelled { state = .failed(failure) }
+            } catch {}
+        }
+        selection = task
+        return task
     }
 
     /// Ends all loading; call when the screen closes.
     func stop() {
+        selection?.cancel()
         clips.values.forEach { $0.stream?.stop() }
         clips = [:]
     }

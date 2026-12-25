@@ -43,6 +43,8 @@ final class LightRideShare {
     }
 
     var isMaking: Bool { if case .making = state { true } else { false } }
+    /// A video is being made or handed over.
+    var isBusy: Bool { isMaking || video != nil }
 
     /// `key` names the selected clip; `clip` prepares it.
     func start(key: String, title: String, highlight: String? = nil, distance: String?, clip: @escaping @MainActor () async throws -> LightRideRenderer) {
