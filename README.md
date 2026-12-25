@@ -168,6 +168,7 @@ Single-container POC for turning a FIT ride into collectible game events and an 
 - [Persistent activities player state v1](features/persistent-activities-player-state-v1/README.md)
   — persist compact activity/event history and single-player XP in PostgreSQL
   with transaction-safe exactly-once progression.
+- [Personal highlights](features/personal-highlights/README.md) — every activity gets its own high point (milestone, record or best stretch), found on the server and celebrated with a gate of light in the iOS light ride instead of Flowlines.
 - [Prepare for mobile apps](features/prepare-for-mobile-apps/README.md) — plan and
   scope native iOS (SwiftUI) and Android (Compose) clients over the server API,
   reflected as epics and small issues on the GitHub board.
