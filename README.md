@@ -81,6 +81,7 @@ Single-container POC for turning a FIT ride into collectible game events and an 
 - [Job lifecycle operational robustness](features/job-lifecycle-operational-robustness/README.md)
   — make local processing jobs lifecycle-safe, isolated, recoverable, and
   retention-aware.
+- [Light ride replay](features/light-ride-replay/README.md) — iOS prototype: a full-screen Metal scene where the real city lights up behind the rider, with selectable light styles.
 - [Localize public app UI and routes](features/localize-public-app-ui-and-routes/README.md)
   — localize the app interface in English and German and use locale-aware URLs
   for app screens.
