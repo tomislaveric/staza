@@ -579,6 +579,10 @@ The iOS app shows the same DEVELOPMENT section in Profile when
   newest first, with compact summary fields.
 - `GET /api/activities/:id` returns one persisted activity and its ordered
   event-time collectible snapshots.
+- `POST /api/activities/:id/light-style` (CSRF) sets `lightStyle` (`sodium`, `neon`, `aurora` or `ember`); new
+  activities start in the style chosen last.
+- `GET /api/world/lit` returns everything the signed-in player has lit: whole simplified tracks, light style
+  and collected places, oldest first. Tracks include the area around home, so never show them to others.
 - `POST /api/activities/:id/video` multipart field: required `video`; attaches
   one canonical source video to an existing activity without changing activity
   or player progression.

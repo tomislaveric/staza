@@ -2,8 +2,8 @@
 
 Your own world: every ride lights up the map in the colour the player chose for it (iOS first).
 
-**Status:** vision agreed 2026-12-25. The look is tried out (step 1) on branch `lit-world`, which
-starts from `light-ride-replay`; waiting for the user's opinion before the rest is built.
+**Status:** built for iOS and checked in the simulator, 2026-12-25, on branch `lit-world`, which starts from
+`light-ride-replay`. Not tried on a real iPhone yet.
 
 ## Goal
 
@@ -40,21 +40,34 @@ Decided by the user, 2026-12-25:
 - **Progress is hidden, not deleted.**
 - **Strava's terms are not a limit** (see light-ride-replay, "Sources of rides").
 
-## Proposals, not confirmed by the user yet
+Proposed after the trial of the look and confirmed by the user, 2026-12-25:
 
-- **Technique:** the light comes from the same Metal look as the video, so both match. The world stands still, so it
-  need not be redrawn all the time. (a) Draw light tiles once with Metal, store them and lay them on a dark
-  MapLibre map, which already pans, zooms and loads; (b) everything in an own scene with own gestures.
-  Try (a) first: less work and easier on the battery.
+- **Technique:** light tiles drawn with Metal, in the look of the video, on a dark MapLibre map.
 - **Overlaps:** the newest ride decides the colour, with a soft transition. That way players repaint their world.
 - **Old rides** glow in Gold from the start, so the world is not empty when it opens for the first time.
-- **New rides** start with the style chosen last. The colour can be changed in the video at any time.
-- **First view:** the map opens where the player rode last. After a video the new area is simply lit already.
+- **New rides** start with the style chosen last. The colour can be changed in the video at any time, also of old
+  rides, and the world follows. "Chosen last" is the last choice made, also when it was made for an old ride.
+- **First view:** the map opens where the player rode last. After a video it opens at that ride.
 - **Dark means dark:** unexplored land is only hinted at, enough to find one's way.
 - **No ride yet:** a dark world with a clear call to upload the first file.
-- **Name of the tab:** "My World" / "Meine Welt". The Explore map stays on the existing World tab.
+- **Name of the tab:** "My World" / "Meine Welt". The Explore map stays on its own tab.
 
-## Starting point in the code
+## How it works
+
+- **Server:** migration `044_activity_light_style` adds `light_style`, `light_style_chosen_at` and `lit_lines` (the simplified
+  track as encoded polylines, one per stretch without a hole of more than 1.5 km) and fills them for old rides.
+  `src/litWorld.ts` simplifies. `GET /api/world/lit` returns all of the player's own tracks with style and collected
+  places, oldest first; `POST /api/activities/:id/light-style` changes the colour.
+- **iOS:** `LitWorldModel` loads, `LitWorldTiles` answers MapLibre's tile requests inside the app, `LitWorldRenderer` draws.
+  `LightStyleStore` saves the colour; the last of several fast choices wins, a failure is shown in the video.
+- **Flow:** the import sets `AppContainer.importedRide`; `AppShellView` closes the sheet, shows the light ride
+  (`ImportedRideView`) and then opens the world. "See it in my world" is there from the first moment, also when a
+  ride is too short for a video.
+- **All activities** moved from the hidden Progress tab to Profile.
+- **Same colour at every zoom:** from far away the light reaches further than close up. What it reaches close up
+  is laid on top, so an older ride keeps its colour.
+
+## Starting point in the code (before this feature)
 
 Paths are in `ios/Staza/Features/`.
 
@@ -74,11 +87,13 @@ hidden, otherwise there is no way back to older videos.
 
 1. Try the look:
    1. [x] Several real rides in different styles as one glowing map to pan and zoom, technique (a).
-   2. [ ] The user has seen pictures and settled the proposals.
-2. [ ] Server: style per ride and endpoint for the tracks, with tests.
-3. [ ] World instead of the Progress tab.
-4. [ ] Flow after an upload: video → world.
-5. [ ] Check: simulator, many rides, real iPhone.
+   2. [x] The user has seen pictures and settled the proposals.
+2. [x] Server: style per ride and endpoint for the tracks, with tests.
+3. [x] World instead of the Progress tab.
+4. [x] Flow after an upload: video → world.
+5. Check:
+   1. [x] Simulator, from upload to world, with 300 made-up rides.
+   2. [ ] Real iPhone.
 
 ## Acceptance criteria
 
@@ -105,9 +120,21 @@ Trial of the look, 2026-12-25 (three real rides, 38 to 137 km, that meet in one 
 - **Many rides:** 300 rides melted into white; a local exposure now keeps their colours. Made-up rides cross
   fields at random, so this has to be looked at again with rides that follow roads.
 
-Known gaps of the trial:
+Check of the whole feature, 2026-12-25, iPhone 18 Pro simulator, own server and throwaway database:
 
-- From far away the light reaches further than close in, so a ride stays visible. Where two colours meet, the same quarter can
-  therefore change its colour while zooming.
-- While a new zoom loads, the coarser tile is shown enlarged with a visible edge for a moment.
-- No tests yet.
+- Empty account → dark world → upload a `.fit` → video in Gold → Aurora chosen → the ride glows in Aurora in the world.
+- Second ride started in Aurora, changed to Ember: both told apart, unchanged after a restart of the app.
+- Old ride opened through Profile → All activities, changed to Neon: the world follows.
+- 300 made-up rides: while panning and zooming 16.7 ms between frames (median), 21.7 ms (95 %), two frames
+  over 50 ms. Memory 187 MB, 259 MB at most. The simulator runs on a Mac, so this says little about an iPhone.
+- One tile with 300 rides takes 25 to 43 ms on a Mac (M1 Pro), in the background.
+- Migration on a database with 45 old rides: all Gold, all with their track (one without a snapshot stays dark).
+- German texts seen. With Reduce Motion the light tiles do not fade in (set in code, not visible in a picture).
+
+Tests: `src/litWorld.test.ts`, `activityRepository.test.ts`, `LitWorldTests.swift`. The persistence test "builds a read-only
+Progress dashboard…" fails, and fails the same way on `light-ride-replay` without this feature.
+
+Not checked: a real iPhone (frame rate, memory, heat), the way from a Strava import into the video (same code as
+the upload, but no Strava account in the test), sharing a file into the app during a video.
+
+Known gap: while a new zoom loads, the coarser tile is shown enlarged with a visible edge for a moment.
