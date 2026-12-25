@@ -16,6 +16,7 @@ Staza is a free, mobile-only app: iOS first, Android later. The plan, the decisi
 - [Light up your world](features/light-up-your-world/README.md) — the overall concept, including the collection and the
   flashlight, which are not built yet.
 - [Lit world](features/lit-world/README.md) — a dark map on which every activity glows in its light style.
+- [Neon look](features/neon-look/README.md) — one look for the whole app, from the icon to the shared video: light in the dark.
 - [New activity flow](features/new-activity-flow/README.md) — from a new activity to its video, to sharing it and to the
   world. Automatic import and notifications are not built yet.
 - [Personal highlights](features/personal-highlights/README.md) — every activity gets its own high point (milestone,

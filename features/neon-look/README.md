@@ -2,7 +2,7 @@
 
 Brand and screens get the look of the video: light in the dark.
 
-**Status:** design written on 2026-12-25, waits for approval by the user. Nothing is built.
+**Status:** design approved by the user on 2026-12-25, being built on the branch `neon-look`.
 Concept: [light-up-your-world](../light-up-your-world/README.md).
 
 ## Goal
@@ -33,7 +33,7 @@ Decided by the user, 2026-12-25:
 - Strava stays for testing only, automatic import is put off, because Garmin is the goal. So the Strava screen gets the new
   colours and shapes and nothing more.
 
-Proposed to the user in the conversation without objection, to be confirmed with this document:
+Confirmed by the user with this document, 2026-12-25:
 
 - **Restraint:** only a trail glows, and the one main button of a screen. Text, lists, settings and destructive actions never do.
 - Signing in and registering share one background: a dark city through which a trail of light runs once.
@@ -169,6 +169,88 @@ app never shows two styles for long, and Trails, Profile and signing in are then
 3. Trails. 4. Signing in. 5. Profile. 6. The rest.
 
 The user sees pictures of the icon and of every changed main screen before the feature is finished.
+
+## Implementation plan
+
+**Architecture:** a card shows two layers seen from the same camera: a line drawn by SwiftUI from the simplified track of
+`GET /api/world/lit`, and behind it a picture that `LightRideRenderer` draws offscreen from the activity itself. One store in
+`AppContainer` owns tracks, queue and cache for Trails, Profile and the card for new activities. All other changes sit in tokens and
+components.
+
+**Rules for every task:** iOS 17, no new dependency, no server change, strings in English and German, tokens instead of literal
+values. The picture of the video stays as it is, except logo and distance in the shared one. Tests first; the whole suite passes
+before each commit. Private rides and pictures of them never get into the repository.
+
+```bash
+cd ios && xcodebuild test -project Staza.xcodeproj -scheme Staza -destination 'platform=iOS Simulator,name=iPhone 18 Pro'
+```
+
+### What can go wrong
+
+1. The player signs out while a picture is being made: it must not be written afterwards (task 1).
+2. The style changes while the picture of the old style is being made: the old one must not appear (task 1).
+3. A track that is tiny, only north-south, or lies completely in the hidden area (task 1).
+4. The largest text size: the text grows, the trail must not end up under it (task 4).
+5. `GET /api/world/lit` fails but the list loads: cards without line, no error, next load tries again (task 1).
+
+### Task 1: the picture of a trail
+
+Files in `ios/Staza/Features/Activities/TrailPicture/`, tests in `ios/StazaTests/TrailPictureTests.swift`.
+
+- [ ] `TrailView.swift`: `TrailFraming` (aspect of the picture, box the trail has to fit into, both for the card) and `TrailCamera`, the
+  camera of the final view for a route and a framing, which maps places to the picture. Tests: a long, a tiny and a north-south track lie
+  inside the box and touch it on one axis; north is up.
+- [ ] `LightRideRenderer.encode(... framing:)`: draws the end of a clip through that camera. Without a framing nothing changes. The compiled
+  shaders are shared by all renderers, because compiling them for each picture is the largest cost. `LightRideTilePlan` for the end only.
+- [ ] `TrailTrack.swift`: id, style, fingerprint and line of one activity from `LitWorldResponse.Activity`, with the hidden stretch cut off by
+  `LightRideRoute`. Tests: nothing within 500 m of start and finish; nil for a missing or too short track; key changes with style and track.
+- [ ] `TrailPictureMaker.swift`: activity and style to a picture, off the main thread, stops when cancelled.
+- [ ] `TrailPictureCache.swift`: files in the caches folder, named by a hash of the key, not backed up, limited by size, oldest use first out.
+  Tests: kept, found, limited, cleared; a write that started before clearing leaves nothing.
+- [ ] `TrailPictures.swift` (`@MainActor @Observable`, in `AppContainer`): `load()` for the tracks, `picture(for:)` one at a time, waits while a
+  video is open, `forget()` from `AuthState.onSignedOut`. Tests: one at a time, cancelled ones are skipped, forget.
+- [ ] A finished video hands its closing picture over, so its card needs no work of its own.
+- [ ] Measure time per picture, memory and size of the files with the sample rides and look at the pictures. Results go below.
+- [ ] Scrolling with 100 activities on a real iPhone. **If it stutters, stop and let the user decide.**
+
+### Task 2: tokens, glow and button
+
+- [ ] `Tokens.swift`: `core`, `accent` (gold), `glow`; darker, more neutral canvas and surfaces. `AccentColor`. Test: every text colour has 4.5:1 on
+  every surface, dark text on gold as well.
+- [ ] `DesignSystem/GlowLine.swift`: `GlowLine(path, style, width)` draws halo, colour and core once in a `Canvas`. Used by logo, cards, Profile.
+- [ ] Main button: amber shine around it, none when disabled or `glows: false`.
+
+### Task 3: icon and logo
+
+- [ ] A script draws `AppIcon` (normal, dark, tinted) and `StazaLogo` from the same S. Checked at 180, 120, 87, 60 and 40 pixels.
+- [ ] `StazaTrailMark` as neon tube for the sign-in screen; new logo and gold distance in `LightRideBranding`.
+
+### Task 4: Trails
+
+- [ ] `TrailCard`: date with dot, room for the trail, title, distance and time. The picture belongs to the room, so larger text makes the card
+  taller and never covers the trail. The picture fades in, at once with Reduce Motion.
+- [ ] Map credits once at the end of the list. Totals, order, tap and dot stay.
+
+### Task 5: signing in
+
+- [ ] A short film (about three seconds, HEVC, plus its last picture), made with the light ride and an invented route along public roads. The test
+  target holds the tool that makes it, so it can be made again.
+- [ ] `AuthBackdrop`: plays once per appearance of the screen, last picture with Reduce Motion, makes room for keyboard and large text, credits.
+- [ ] Only the button of the current step glows.
+
+### Task 6: Profile
+
+- [ ] `TrailWall`: up to 24 newest trails as lines, each fitted into an equal cell. Total distance large, activities and places small, then name and
+  email. Grey icons, only danger is red. Empty state with one line that leads to adding an activity.
+
+### Task 7: the rest
+
+- [ ] Empty and error states without the circle; card for new activities with the line of the newest; "+" in My World no longer grows over its
+  circle; upload, add activity, Strava, passkey and confirmation sheets use the tokens only.
+
+### Task 8: validation and finish
+
+- [ ] The list under Validation; pictures of every changed screen and the icon for the user; one independent review of the branch; documents.
 
 ## Left to the builder
 
