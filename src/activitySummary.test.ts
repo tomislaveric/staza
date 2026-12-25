@@ -3,7 +3,8 @@ import { summarizeActivities } from "./activitySummary.js";
 import type { ActivityHistoryItem } from "./domain.js";
 
 const activity = (overrides: Partial<ActivityHistoryItem>): ActivityHistoryItem => ({
-  id: "a", type: "cycling", title: "Ride", startedAt: "2026-01-01T00:00:00.000Z", collectedCount: 0, lightStyle: "sodium", ...overrides
+  id: "a", type: "cycling", title: "Ride", startedAt: "2026-01-01T00:00:00.000Z", collectedCount: 0, lightStyle: "sodium",
+  isNoticed: false, isOpened: false, ...overrides
 });
 
 describe("activity summary", () => {

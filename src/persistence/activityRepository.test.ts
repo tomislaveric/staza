@@ -3,6 +3,7 @@ import type { Activity, ActivityResult } from "../domain.js";
 import { createDatabasePool } from "./database.js";
 import { ActivityRepository } from "./activityRepository.js";
 import { migrate } from "./migrate.js";
+import { migrations } from "./migrations.js";
 
 const databaseUrl = process.env.TEST_DATABASE_URL;
 const describePersistence = databaseUrl ? describe : describe.skip;
@@ -140,6 +141,66 @@ describePersistence("ActivityRepository", () => {
     expect(second.activity).toMatchObject({ collectedCount: 0, replay: { activityResult: { events: [{ repeat: true }] } } });
     // Newest by activity date first, not by import order.
     expect((await repository!.listActivities(playerId)).map((item) => item.id)).toEqual(["claim-first", "claim-second"]);
+  });
+
+  const openedAt = async (id: string): Promise<Date | null> =>
+    (await pool!.query<{ opened_at: Date | null }>("SELECT opened_at FROM activities WHERE id = $1", [id])).rows[0]!.opened_at;
+
+  it("a new activity is neither noticed nor opened", async () => {
+    const imported = await repository!.persistCompletedActivity(playerId, activity("a".repeat(48)), result());
+    expect(imported.activity).toMatchObject({ isNoticed: false, isOpened: false });
+    expect((await repository!.listActivities(playerId))[0]).toMatchObject({ isNoticed: false, isOpened: false });
+  });
+
+  it("opening also counts as noticed, and a second time changes nothing", async () => {
+    const id = "a".repeat(48);
+    await repository!.persistCompletedActivity(playerId, activity(id), result());
+    expect(await repository!.markOpened(playerId, id)).toBe(true);
+    const first = await openedAt(id);
+    expect(await repository!.getActivity(playerId, id)).toMatchObject({ isNoticed: true, isOpened: true });
+    expect(await repository!.markOpened(playerId, id)).toBe(true);
+    expect(first).not.toBeNull();
+    expect(await openedAt(id)).toEqual(first);
+  });
+
+  it("notices only the given activities", async () => {
+    const given = "a".repeat(48), left = "b".repeat(48);
+    await repository!.persistCompletedActivity(playerId, activity(given), result());
+    await repository!.persistCompletedActivity(playerId, activity(left), result());
+    await repository!.markNoticed(playerId, [given, "unknown"]);
+    const listed = new Map((await repository!.listActivities(playerId)).map((item) => [item.id, item]));
+    expect(listed.get(given)).toMatchObject({ isNoticed: true, isOpened: false });
+    expect(listed.get(left)).toMatchObject({ isNoticed: false, isOpened: false });
+  });
+
+  it("another player can neither open nor notice an activity", async () => {
+    const other = "00000000-0000-4000-8000-000000000098";
+    await pool!.query("INSERT INTO players (id, display_name, created_at) VALUES ($1, 'Other', '2020-01-01')", [other]);
+    const id = "a".repeat(48);
+    await repository!.persistCompletedActivity(playerId, activity(id), result());
+    expect(await repository!.markOpened(other, id)).toBe(false);
+    await repository!.markNoticed(other, [id]);
+    expect((await pool!.query("SELECT noticed_at, opened_at FROM activities WHERE id = $1", [id])).rows)
+      .toEqual([{ noticed_at: null, opened_at: null }]);
+  });
+
+  it("activities from before the update are not new", async () => {
+    const id = "a".repeat(48);
+    await repository!.persistCompletedActivity(playerId, activity(id), result());
+    // Back to the table as it was before; one transaction, so a failure leaves the schema whole.
+    const client = await pool!.connect();
+    try {
+      await client.query("BEGIN");
+      await client.query("ALTER TABLE activities DROP COLUMN noticed_at, DROP COLUMN opened_at");
+      await migrations.find((migration) => migration.id === "101_new_activities")!.up(client);
+      await client.query("COMMIT");
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally {
+      client.release();
+    }
+    expect(await repository!.getActivity(playerId, id)).toMatchObject({ isNoticed: true, isOpened: true });
   });
 
   it("sums up the profile from the player's own activities, each place once", async () => {

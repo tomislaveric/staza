@@ -351,6 +351,33 @@ app.get("/api/activities/:id", requireUser, async (request: AppRequest, response
   }
 });
 
+// Before the routes with an :id, so that "noticed" is never taken for one.
+app.post("/api/activities/noticed", requireUser, async (request: AppRequest, response, next) => {
+  try {
+    const ids: unknown = request.body?.ids;
+    if (!Array.isArray(ids) || ids.length < 1 || ids.length > 100 || !ids.every((id) => typeof id === "string")) {
+      response.status(400).json({ error: "Between 1 and 100 activity ids are required." });
+      return;
+    }
+    await activityRepository.markNoticed(request.user!.playerId, ids);
+    response.json({ noticed: true });
+  } catch (error) {
+    next(error);
+  }
+});
+
+app.post("/api/activities/:id/opened", requireUser, async (request: AppRequest, response, next) => {
+  try {
+    if (!await activityRepository.markOpened(request.user!.playerId, String(request.params.id))) {
+      response.status(404).json({ error: "Activity not found." });
+      return;
+    }
+    response.json({ opened: true });
+  } catch (error) {
+    next(error);
+  }
+});
+
 app.post("/api/activities/:id/light-style", requireUser, async (request: AppRequest, response, next) => {
   try {
     const style: unknown = request.body?.lightStyle;

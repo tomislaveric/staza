@@ -34,6 +34,8 @@ interface ActivityRow {
   collected_count: number;
   title: string | null;
   light_style: LightStyle;
+  noticed_at: Date | null;
+  opened_at: Date | null;
 }
 
 interface ActivityDetailRow extends ActivityRow {
@@ -44,7 +46,7 @@ interface ActivityDetailRow extends ActivityRow {
 /** Everything but the heavy replay snapshot. */
 const ACTIVITY_COLUMNS = `
   id, activity_type, started_at, distance_meters, duration_seconds, collected_count, light_style,
-  replay_snapshot->'activity'->>'title' AS title`;
+  noticed_at, opened_at, replay_snapshot->'activity'->>'title' AS title`;
 
 const mapActivity = (row: ActivityRow): ActivityHistoryItem => ({
   id: row.id,
@@ -54,7 +56,9 @@ const mapActivity = (row: ActivityRow): ActivityHistoryItem => ({
   ...(row.distance_meters === null ? {} : { distanceMeters: row.distance_meters }),
   ...(row.duration_seconds === null ? {} : { durationSeconds: row.duration_seconds }),
   collectedCount: row.collected_count,
-  lightStyle: row.light_style
+  lightStyle: row.light_style,
+  isNoticed: row.noticed_at !== null,
+  isOpened: row.opened_at !== null
 });
 
 /** Marks places the player had already visited in an earlier import. */
@@ -325,6 +329,24 @@ export class ActivityRepository {
       [id, playerId, style]
     );
     return result.rowCount === 1;
+  }
+
+  /** Opening also settles the card. The first times stay. False when the player has no such activity. */
+  async markOpened(playerId: string, id: string): Promise<boolean> {
+    const result = await this.pool.query(
+      `UPDATE activities SET opened_at = COALESCE(opened_at, now()), noticed_at = COALESCE(noticed_at, now())
+       WHERE id = $1 AND player_id = $2`,
+      [id, playerId]
+    );
+    return result.rowCount === 1;
+  }
+
+  /** Only the given activities, so one that arrived meanwhile stays new. Unknown and foreign ids are ignored. */
+  async markNoticed(playerId: string, ids: string[]): Promise<void> {
+    await this.pool.query(
+      "UPDATE activities SET noticed_at = now() WHERE player_id = $1 AND id = ANY($2::text[]) AND noticed_at IS NULL",
+      [playerId, ids]
+    );
   }
 
   private async findActivityIdByImportKeyWithClient(

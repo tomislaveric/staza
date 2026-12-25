@@ -99,6 +99,9 @@ export interface ActivityHistoryItem {
   collectedCount: number;
   /** The light this activity has in the light ride and in the lit world. */
   lightStyle: LightStyle;
+  /** The player has dealt with the news of it (card), or opened it (dot). */
+  isNoticed: boolean;
+  isOpened: boolean;
 }
 
 export interface PersistedActivity extends ActivityHistoryItem {

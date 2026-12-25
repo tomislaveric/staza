@@ -193,4 +193,13 @@ export const migrations: Migration[] = [{
       );
     `);
   }
+}, {
+  id: "101_new_activities",
+  async up(client) {
+    // What was there before the update was seen already and must not show up as new.
+    await client.query(`
+      ALTER TABLE activities ADD COLUMN noticed_at TIMESTAMPTZ, ADD COLUMN opened_at TIMESTAMPTZ;
+      UPDATE activities SET noticed_at = created_at, opened_at = created_at;
+    `);
+  }
 }];

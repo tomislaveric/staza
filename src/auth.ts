@@ -437,7 +437,8 @@ export class AuthService {
     const [player, activities, events] = await Promise.all([
       this.pool.query("SELECT id, display_name, created_at FROM players WHERE id = $1", [user.playerId]),
       this.pool.query(
-        `SELECT id, source_type, activity_type, started_at, distance_meters, duration_seconds, collected_count, light_style, created_at
+        `SELECT id, source_type, activity_type, started_at, distance_meters, duration_seconds, collected_count, light_style,
+                noticed_at, opened_at, created_at
          FROM activities WHERE player_id = $1 ORDER BY created_at`, [user.playerId]
       ),
       this.pool.query(
