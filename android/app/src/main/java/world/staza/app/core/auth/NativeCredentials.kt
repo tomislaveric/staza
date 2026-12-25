@@ -14,7 +14,7 @@ object InstantSerializer : KSerializer<Instant> {
     override fun serialize(encoder: Encoder, value: Instant) = encoder.encodeString(value.toString())
 }
 
-/** Credentials returned by the backend for native clients (`X-Staza-Client: native`). */
+/** Credentials returned by the backend at sign-in. */
 @Serializable
 data class NativeCredentials(
     val tokenType: String = "Bearer",

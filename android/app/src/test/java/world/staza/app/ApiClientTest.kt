@@ -50,7 +50,6 @@ class ApiClientTest {
         assertTrue(result.ok)
         val request = server.takeRequest()
         assertEquals("Bearer abc", request.getHeader("Authorization"))
-        assertEquals("native", request.getHeader("X-Staza-Client"))
         assertEquals("/api/ping?a=b", request.path)
     }
 

@@ -33,13 +33,12 @@ interface StazaService {
     ): Response<ResponseBody>
 }
 
-/** Adds the native-client header and the bearer credential for the request. */
+/** Adds the bearer credential for the request. */
 class BearerInterceptor : Interceptor {
     override fun intercept(chain: Interceptor.Chain): okhttp3.Response {
         val original = chain.request()
         val builder = original.newBuilder()
             .header("Accept", "application/json")
-            .header("X-Staza-Client", "native")
         original.tag(BearerToken::class.java)?.value?.let {
             builder.header("Authorization", "Bearer $it")
         }
