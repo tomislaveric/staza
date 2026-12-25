@@ -202,4 +202,35 @@ export const migrations: Migration[] = [{
       UPDATE activities SET noticed_at = created_at, opened_at = created_at;
     `);
   }
+}, {
+  id: "102_incoming_activities_and_push",
+  async up(client) {
+    await client.query(`
+      ALTER TABLE activities DROP CONSTRAINT activities_source_type_check;
+      ALTER TABLE activities ADD CONSTRAINT activities_source_type_check CHECK (source_type IN ('fit', 'strava', 'garmin'));
+      CREATE TABLE push_devices (
+        token TEXT PRIMARY KEY,
+        player_id UUID NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+        session_id UUID NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+        bundle_id TEXT NOT NULL,
+        locale TEXT NOT NULL CHECK (locale IN ('de', 'en')),
+        environment TEXT CHECK (environment IN ('sandbox', 'production')),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+      );
+      CREATE INDEX push_devices_player_index ON push_devices (player_id);
+      CREATE TABLE incoming_activities (
+        player_id UUID NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+        source_type TEXT NOT NULL CHECK (source_type IN ('garmin')),
+        external_id TEXT NOT NULL,
+        status TEXT NOT NULL CHECK (status IN ('waiting', 'imported', 'skipped', 'failed')),
+        details JSONB NOT NULL DEFAULT '{}',
+        attempts INTEGER NOT NULL DEFAULT 0,
+        next_attempt_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+        activity_id TEXT REFERENCES activities(id) ON DELETE SET NULL,
+        announced_at TIMESTAMPTZ,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+        PRIMARY KEY (player_id, source_type, external_id)
+      );
+    `);
+  }
 }];

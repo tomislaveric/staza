@@ -21,8 +21,10 @@ import { ActivityRepository } from "./persistence/activityRepository.js";
 import { CollectibleRepository } from "./persistence/collectibleRepository.js";
 import { createDatabasePool } from "./persistence/database.js";
 import { migrate } from "./persistence/migrate.js";
+import { PushDeviceRepository } from "./persistence/pushDeviceRepository.js";
 import { resetPlayerData } from "./persistence/resetPlayerData.js";
 import { StravaConnectionRepository } from "./persistence/stravaConnectionRepository.js";
+import { parseDeviceRegistration } from "./push/deviceRegistration.js";
 import { StravaClient } from "./strava/client.js";
 import { StravaError } from "./strava/errors.js";
 import { StravaService } from "./strava/service.js";
@@ -38,6 +40,7 @@ if (!config.databaseUrl) throw new Error("DATABASE_URL is required.");
 const databasePool = createDatabasePool(config.databaseUrl);
 await migrate(databasePool);
 const activityRepository = new ActivityRepository(databasePool, config.devTools);
+const pushDeviceRepository = new PushDeviceRepository(databasePool);
 const smtpConfig = config.smtpHost && config.smtpUser && config.smtpPassword && config.mailFrom
   ? {
       host: config.smtpHost,
@@ -173,7 +176,8 @@ app.get("/api/auth/session", (request: AppRequest, response) => {
   response.json(request.user ? {
     authenticated: true,
     user: { email: request.user.email, emailVerified: request.user.emailVerified },
-    devTools: config.devTools
+    devTools: config.devTools,
+    push: config.apns !== undefined
   } : { authenticated: false });
 });
 if (config.devTools) {
@@ -183,6 +187,18 @@ if (config.devTools) {
     } catch (error) { next(error); }
   });
 }
+// Also without a push key: the device is known as soon as there is one.
+app.put("/api/push/device", requireUser, async (request: AppRequest, response, next) => {
+  try {
+    const device = parseDeviceRegistration(request.body);
+    if (!device) {
+      response.status(400).json({ error: "Unknown device." });
+      return;
+    }
+    await pushDeviceRepository.register(request.user!, device);
+    response.status(204).end();
+  } catch (error) { next(error); }
+});
 app.post("/api/auth/logout", requireUser, async (request: AppRequest, response, next) => {
   try { await authService.logout(request.sessionToken); response.status(204).end(); } catch (error) { next(error); }
 });
