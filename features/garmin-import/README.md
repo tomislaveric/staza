@@ -376,6 +376,7 @@ Gets its own detailed tasks once the documentation in Garmin's portal can be rea
 - 100 activities listed; the newest outdoor one was imported, the other 99 only noted. Its video plays. No second import.
 - In the simulator the notification arrived through Apple's sandbox. A tap opened the video from a closed app, from the
   background and over an open sheet. In the foreground there is no banner.
+- Taps while signed out and during an upload were not tried in the simulator; only unit tests cover them.
 
-Open: a real iPhone with `Staza Dev` from TestFlight, a freshly recorded activity, signing out, and a ride uploaded as a file
-before.
+Open: a real iPhone with `Staza Dev` from TestFlight, a freshly recorded activity, signing out, a tap while signed out and during
+an upload, and a ride uploaded as a file before.
