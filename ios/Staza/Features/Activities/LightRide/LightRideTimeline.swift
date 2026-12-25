@@ -28,6 +28,10 @@ struct LightRideTimeline {
     private static let riseSeconds = 3.6
     private static let rate = 60.0
     private static let dip = 0.3
+    /// Tangent of half the vertical field of view.
+    private static let slope = tan(Float(62) * .pi / 360)
+    /// How far the final view leans from straight down. Little, so the ride keeps its shape.
+    private static let finalTilt = Float(18) * .pi / 180
 
     struct Frame {
         var ridden: Float
@@ -84,8 +88,10 @@ struct LightRideTimeline {
     let rideEnd: Double
     var riseStart: Double { rideEnd - Self.riseLead }
 
-    /// The whole ride from above, turned so that it fills an upright picture.
-    private let overview: (axis: SIMD2<Float>, extent: SIMD2<Float>, center: SIMD2<Float>)
+    /// The whole ride from above. North is up, so its shape is the one people know from maps.
+    private let overview: (extent: SIMD2<Float>, center: SIMD2<Float>)
+    /// How far the rider's heading turns to the left on the way to north, the short way round.
+    private let turnToNorth: Float
 
     init(route: LightRideRoute, moments: [LightRideMoment] = [], mode: Mode = .full) {
         self.route = route
@@ -114,8 +120,17 @@ struct LightRideTimeline {
             }
             return nil
         }
-        overview = Self.overview(route.line)
+        var low = route.line[0], high = low
+        for place in route.line {
+            low = simd_min(low, place)
+            high = simd_max(high, place)
+        }
+        overview = (high - low, (low + high) / 2)
+        // Decided once, or a ride that ends towards the south could change its mind halfway.
+        turnToNorth = remainder(.pi / 2 - Self.angle(shots[shots.count - 1].samples.last!.forward), 2 * .pi)
     }
+
+    private static func angle(_ direction: SIMD2<Float>) -> Float { atan2(direction.y, direction.x) }
 
     static func smootherstep(_ t: Double) -> Double {
         let x = min(1, max(0, t))
@@ -350,6 +365,20 @@ struct LightRideTimeline {
         return ridden + (route.length - ridden) * Float(Self.smootherstep((time - rideEnd) / 2.6))
     }
 
+    /// The rider's heading against the one at the end of the ride, without a jump at a full turn.
+    private func headingBeforeTheEnd(at time: Double) -> Float {
+        guard time < rideEnd else { return 0 }
+        var angle: Float = 0, last = sample(at: rideEnd).forward
+        // Before the camera rises, a full turn makes no difference.
+        guard time > riseStart else { return Self.angle(sample(at: time).forward) - Self.angle(last) }
+        for back in Array(stride(from: rideEnd - 0.05, to: time, by: -0.05)) + [time] {
+            let forward = sample(at: back).forward
+            angle += remainder(Self.angle(forward) - Self.angle(last), 2 * .pi)
+            last = forward
+        }
+        return angle
+    }
+
     func frame(at time: Double, aspect: Float = 9.0 / 16, reduceMotion: Bool = false) -> Frame {
         var sample = sample(at: time)
         let ridden = ridden(at: time), shot = shot(at: time)
@@ -369,20 +398,29 @@ struct LightRideTimeline {
         let chaseEye = SIMD3(sample.position - forward * back + side * sway - sample.aside * 0.55, height)
         let chaseTarget = SIMD3(sample.position + forward * 95 * pow(lift, 0.8) + sample.aside, 14 + 10 * close)
 
-        let distance = max(overview.extent.y * 1.16, overview.extent.x / aspect * 1.16, 500)
-        let turn = Float(time - duration) * 0.02
-        let axis = overview.axis, across = SIMD2(axis.y, -axis.x)
-        let away = -axis * cos(turn) + across * sin(turn)
-        let highEye = SIMD3(overview.center + away * distance * 0.62, distance * 0.92)
-        let highTarget = SIMD3(overview.center - away * distance * 0.03, 0)
+        // Behind the ride means south of it: that puts north up. Near enough to fill the picture
+        // between title and controls, for the corners of the ride's box.
+        let tilt = SIMD2(sin(Self.finalTilt), cos(Self.finalTilt)), narrow = Self.slope
+        let distance = [Float(-0.5), 0.5].reduce(Float(500)) { most, half in
+            let north = overview.extent.y * half, deeper = north * tilt.x
+            return max(most, overview.extent.x / 2 / (0.86 * aspect * narrow) - deeper, abs(north) * tilt.y / (0.68 * narrow) - deeper)
+        }
+        let highBack = distance * tilt.x, highEye = SIMD3(overview.center - SIMD2(0, highBack), distance * tilt.y)
+        let highTarget = SIMD3(overview.center, 0)
 
-        // Up first, then across: heights grow evenly to the eye when their logarithm does.
-        var eye = simd_mix(chaseEye, highEye, SIMD3(repeating: rise))
-        eye.z = exp(log(chaseEye.z) + (log(highEye.z) - log(chaseEye.z)) * rise)
-        let across2 = max(0, (eye.z - chaseEye.z) / max(1, highEye.z - chaseEye.z))
-        let ground = simd_mix(SIMD2(chaseEye.x, chaseEye.y), SIMD2(highEye.x, highEye.y), SIMD2(repeating: across2))
-        eye = SIMD3(ground, eye.z)
-        let target = simd_mix(chaseTarget, highTarget, SIMD3(repeating: min(1, across2 * (2 - across2))))
+        // Heights grow evenly to the eye when their logarithm does. Moving across a little later
+        // than up keeps the rider in the picture all the way.
+        let altitude = exp(log(chaseEye.z) + (log(highEye.z) - log(chaseEye.z)) * rise)
+        let across = max(0, (altitude - chaseEye.z) / max(1, highEye.z - chaseEye.z))
+        let target = simd_mix(chaseTarget, highTarget, SIMD3(repeating: pow(across, 1.3)))
+        // The camera swings around what it looks at. Mixing the two places instead would lead it
+        // right over the target on a ride that ends towards the south, and flip the picture.
+        let ahead = SIMD2(chaseTarget.x - chaseEye.x, chaseTarget.y - chaseEye.y)
+        let aside = remainder(Self.angle(ahead) - Self.angle(sample.forward), 2 * .pi)
+        let left = headingBeforeTheEnd(at: time) + aside - turnToNorth
+        let angle = .pi / 2 + left * (1 - rise)
+        let reach = simd_length(ahead) + (highBack - simd_length(ahead)) * across
+        let eye = SIMD3(target.x - cos(angle) * reach, target.y - sin(angle) * reach, altitude)
 
         var fade = 1.0
         if !reduceMotion {
@@ -391,26 +429,6 @@ struct LightRideTimeline {
         }
         let wide = 1 + 0.16 * min(1, max(0, (sample.pace - 1) / 2)) * (1 - rise)
         return Frame(ridden: ridden, rider: rider, eye: reduceMotion ? highEye : eye, target: reduceMotion ? highTarget : target, rise: rise,
-                     pace: min(14, sample.pace) * (1 - rise) + rise, fade: Float(fade), slope: tan(Float(62) * .pi / 360) * wide)
-    }
-
-    private static func overview(_ line: [SIMD2<Float>]) -> (axis: SIMD2<Float>, extent: SIMD2<Float>, center: SIMD2<Float>) {
-        var best: (distance: Float, axis: SIMD2<Float>, extent: SIMD2<Float>, center: SIMD2<Float>)?
-        let heading = line[line.count - 1] - line[0]
-        for step in 0..<18 {
-            let angle = Float(step) * .pi / 18
-            var axis = SIMD2(cos(angle), sin(angle))
-            if simd_dot(axis, heading) < 0 { axis = -axis }
-            let across = SIMD2(axis.y, -axis.x)
-            var low = SIMD2<Float>(repeating: .infinity), high = -low
-            for index in stride(from: 0, to: line.count, by: 8) {
-                let place = SIMD2(simd_dot(line[index], across), simd_dot(line[index], axis))
-                low = simd_min(low, place)
-                high = simd_max(high, place)
-            }
-            let extent = high - low, middle = (low + high) / 2, distance = max(extent.y, extent.x * 16 / 9)
-            if distance < best?.distance ?? .infinity { best = (distance, axis, extent, across * middle.x + axis * middle.y) }
-        }
-        return (best!.axis, best!.extent, best!.center)
+                     pace: min(14, sample.pace) * (1 - rise) + rise, fade: Float(fade), slope: Self.slope * wide)
     }
 }

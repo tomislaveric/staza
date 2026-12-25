@@ -172,6 +172,78 @@ final class LightRideTests: XCTestCase {
         XCTAssertEqual(timeline.frame(at: 0, reduceMotion: true).eye.z, timeline.frame(at: timeline.duration).eye.z, accuracy: 1)
     }
 
+    /// The same number of kilometres along each heading, in degrees from north.
+    private func ride(headings: [Double], kilometres: Double) -> [LightRideRoute.Coordinate] {
+        var east = 0.0, north = 0.0, result: [LightRideRoute.Coordinate] = []
+        for heading in headings {
+            for _ in 0..<Int(kilometres * 100) {
+                east += 10 * sin(heading * .pi / 180)
+                north += 10 * cos(heading * .pi / 180)
+                result.append(.init(latitude: origin.latitude + north / 111_195, longitude: origin.longitude + east / (111_195 * cos(origin.latitude * .pi / 180))))
+            }
+        }
+        return result
+    }
+
+    /// Where a place on the ground is in the picture: -1 to 1 from left to right and from bottom to top.
+    private func spot(_ place: SIMD2<Float>, _ frame: LightRideTimeline.Frame, aspect: Float) -> SIMD2<Float> {
+        let forward = simd_normalize(frame.target - frame.eye), right = simd_normalize(simd_cross(forward, SIMD3(0, 0, 1)))
+        let offset = SIMD3(place, 0) - frame.eye, depth = simd_dot(offset, forward)
+        return SIMD2(simd_dot(offset, right) / aspect, simd_dot(offset, simd_cross(right, forward))) / (depth * frame.slope)
+    }
+
+    private let endings: [[Double]] = [[0], [90], [180], [270], [135, 180], [0, 90, 179], [0, 90, 181], [90, 0, 270, 185], [30, 300, 200]]
+
+    func testTheFinalViewHasNorthUpAndShowsTheWholeRide() throws {
+        for headings in endings {
+            let route = try XCTUnwrap(LightRideRoute(coordinates: ride(headings: headings, kilometres: 6)))
+            for mode in LightRideTimeline.Mode.allCases {
+                let timeline = LightRideTimeline(route: route, mode: mode)
+                for (time, still) in [(timeline.duration - 1, false), (timeline.duration, false), (0, true), (timeline.duration / 2, true)] {
+                    for aspect in [Float(9.0 / 16), 0.46] {
+                        let frame = timeline.frame(at: time, aspect: aspect, reduceMotion: still)
+                        let middle = SIMD2(frame.target.x, frame.target.y)
+                        let up = spot(middle + SIMD2(0, 500), frame, aspect: aspect) - spot(middle, frame, aspect: aspect)
+                        XCTAssertEqual(up.x, 0, accuracy: 0.0005, "\(headings) \(mode) at \(time)")
+                        XCTAssertGreaterThan(up.y, 0, "\(headings) \(mode) at \(time)")
+                        for place in route.line {
+                            let spot = spot(place, frame, aspect: aspect)
+                            guard abs(spot.x) < 0.98, abs(spot.y) < 0.90 else { return XCTFail("\(headings) \(mode): \(place) is at \(spot)") }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    func testTheTurnToNorthIsSmooth() throws {
+        for headings in endings {
+            let route = try XCTUnwrap(LightRideRoute(coordinates: ride(headings: headings, kilometres: 6)))
+            for mode in LightRideTimeline.Mode.allCases {
+                let timeline = LightRideTimeline(route: route, mode: mode)
+                var last: Float?, lastTurn: Float?, total: Float = 0
+                for time in stride(from: timeline.riseStart, through: timeline.duration, by: 1.0 / 60) {
+                    let frame = timeline.frame(at: time)
+                    // After highlights the light runs ahead through the rest of the ride.
+                    if mode == .full {
+                        let rider = spot(frame.rider, frame, aspect: 9.0 / 16)
+                        XCTAssertLessThan(max(abs(rider.x), abs(rider.y)), 1, "The rider stays in the picture, \(headings) at \(time) s")
+                    }
+                    let heading = atan2(frame.target.x - frame.eye.x, frame.target.y - frame.eye.y)
+                    if let last {
+                        let turn = remainder(heading - last, 2 * .pi)
+                        XCTAssertLessThan(abs(turn), 2 * .pi / 180, "\(headings) \(mode) at \(time) s")
+                        if let lastTurn { XCTAssertLessThan(abs(turn - lastTurn), 0.15 * .pi / 180, "\(headings) \(mode) at \(time) s") }
+                        lastTurn = turn
+                        total += abs(turn)
+                    }
+                    last = heading
+                }
+                XCTAssertLessThan(total, 200 * .pi / 180, "The short way round, \(headings) \(mode)")
+            }
+        }
+    }
+
     func testTheRideSlowsDownAtMomentsAndFliesBetweenThem() throws {
         let route = try XCTUnwrap(LightRideRoute(coordinates: ride(meters: 60_000)))
         let timeline = LightRideTimeline(route: route, moments: [find(15_000, on: route), flowline(40_000, on: route)])
