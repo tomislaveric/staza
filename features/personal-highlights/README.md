@@ -2,7 +2,7 @@
 
 Every animation gets a high point that belongs to this player and this activity, at the spot where it happened.
 
-**Status:** in progress on branch `personal-highlights`. Step 3 of [light-up-your-world](../light-up-your-world/README.md).
+**Status:** built for server and iOS on branch `personal-highlights`. Step 3 of [light-up-your-world](../light-up-your-world/README.md).
 
 ## Goal
 
@@ -45,15 +45,17 @@ sport, the country or the place, and without a catalogue of good roads.
 - **Texts are written by the app** in its language; the server sends kind, value and time.
 - **Privacy:** a highlight in the hidden area gets no gate, only its name in the final picture. A stretch that starts there gets
   its gate where the visible part begins, if at least half of it is visible.
+- **The main gate is larger** and light shoots up behind it. Of a long stretch only the first 1,200 m are told slowly; the ribbon
+  glows over all of it.
 - **Older servers** send no highlights; the light ride then shows places and towns as before.
 
 ## Implementation plan
 
-1. [ ] `src/highlights.ts`: finds highlights, with tests.
-2. [ ] Column `highlights`, stored at import, once for existing activities, part of `GET /api/activities/:id`.
-3. [ ] Check the rules with real recordings and tune them.
-4. [ ] iOS: gate with its own words, main highlight larger, final picture, shared video, English and German.
-5. [ ] Check in the simulator with real activities.
+1. [x] `src/highlights.ts`: finds highlights, with tests.
+2. [x] Column `highlights`, stored at import, once for existing activities, part of `GET /api/activities/:id`.
+3. [x] Check the rules with real recordings and tune them.
+4. [x] iOS: gate with its own words, main highlight larger, final picture, shared video, English and German.
+5. [x] Check in the simulator with real activities.
 
 ## Acceptance criteria
 
@@ -68,3 +70,12 @@ sport, the country or the place, and without a catalogue of good roads.
 
 - `npx vitest run src/highlights.test.ts`, the DB-backed activity tests, `StazaTests`.
 - A list of what is celebrated in each real recording at hand.
+
+Results on 2026-12-25:
+
+- All iOS tests pass (243). The server and web unit tests pass (558 and 346), also the DB-backed tests in `src/persistence` except
+  "builds a read-only Progress dashboard", which fails on `main` as well.
+- Six recordings and three imported rides get plausible highlights. Two of the rides have no heights, so no climbs.
+- Simulator, 137 km ride, both clips: gates "25 km" and "100 km" with their names, final picture with the main highlight. Gold and
+  Aurora were looked at; Neon and Ember with the new gate were not.
+- Not checked: a run or hike in the scene, and the speed on a real iPhone.

@@ -145,7 +145,7 @@ Steps 3 to 8 each become their own feature with their own plan.
 
 1. [ ] Light ride: finish `light-ride-replay`, including the measurement on a real iPhone.
 2. [ ] World: finish `lit-world`.
-3. [ ] Personal highlights: find them on the server, stage them in the light ride.
+3. [x] Personal highlights: find them on the server, stage them in the light ride ([personal-highlights](../personal-highlights/README.md)).
 4. [ ] Collection: visited places as shapes in the world and as an overview.
 5. [ ] Flashlight: detected places, charges, beam, glimmer.
 6. [ ] New structure of the app with World, Activities and Collection; old areas hidden.

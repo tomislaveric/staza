@@ -5,6 +5,8 @@ Light ride: a full-screen ride through the real city that lights up behind the r
 **Status:** full ride, highlights and sharing as a video work on branch `light-ride-replay`. Not merged, not
 measured on an iPhone yet.
 
+> Since 2026-12-25 the gates belong to [personal highlights](../personal-highlights/README.md) instead of Flowlines.
+
 ## Goal
 
 A replay people want to share. The first picture has to stop someone who does not ride a bike,
