@@ -60,10 +60,10 @@ stated by Garmin.
 Personal API, base `https://personal.connectapi.garmin.com`:
 
 - `POST /personalapitoken-service/personal-api/personal-api-key/token` with `Authorization: ApiKey <key>` → access token, valid 24 hours, no
-  refresh token. **The shape of the answer is not documented**; the plan expects OAuth's `access_token` and checks it with the real key in
-  task 5.
+  refresh token. Garmin does not document the answer; checked with the real key on 2026-12-25: `text/plain`, the body is the token itself (a JWT).
 - `GET /activitylist-service/activities/search/activities?start=0&limit=20` → newest first. Fields used: `activityId`, `activityName`,
-  `activityType.typeKey`, `hasPolyline`.
+  `activityType.typeKey`, and whether `startLatitude` and `startLongitude` are there: only activities with a route have them. The position is not
+  kept. The first contact asks for 100.
 - `GET /download-service/files/activity/{activityId}` → the original file inside a ZIP.
 - The key expires after 30 days to one year, chosen when it is created. Garmin sends a mail a week before.
 
@@ -318,7 +318,7 @@ export const pollGarmin: (dependencies: PollDependencies) => Promise<number>; //
 - [ ] Failing tests for `firstTrackFile`: a stored and a deflated entry; a ZIP with sizes only in the central directory; no track file; a truncated file; an entry that claims or unpacks to more than
   `config.maxUploadBytes` is refused.
 - [ ] Failing tests for the client: the token is fetched once and reused for 23 hours; a 401 on a request fetches one new token and tries once more; 401 or 403 for the token →
-  `key_rejected`; 429 → `rate_limited` with `Retry-After`; an answer without `access_token` → `unexpected`, naming only the field names it had; timeout 15 s; the key
+  `key_rejected`; 429 → `rate_limited` with `Retry-After`; an answer that is not a JWT → `unexpected`, without repeating it; timeout 15 s; the key
   never appears in an error.
 - [ ] Failing tests for `garminActivityType`: `road_biking`, `cycling`, `gravel_cycling` → cycling; `trail_running` → running; `hiking` → hiking; `walking` → walking;
   anything else → unknown.
