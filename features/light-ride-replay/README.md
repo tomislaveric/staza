@@ -17,7 +17,9 @@ replay; the other two build on the same scene:
 ## Scope
 
 - iOS, opened from Activity Detail → Replay with "Light up the ride". Today's replay stays as it is.
-- One stretch of up to 2.8 km, 14 seconds, then a view of the whole stretch with title and distance.
+- **Full ride**: the whole ride in at most 60 seconds, ending with the whole ride in view.
+- **Highlights**: a short ride (about 10 to 25 seconds) made only of the best Flowlines and collectibles.
+- Flowlines and collectibles are staged as light inside the scene, in every style.
 - Four light styles to choose from: Gold, Neon, Aurora, Ember.
 
 Not in scope yet: video export and sharing, unlocking styles, a permanently lit region, own video
@@ -42,6 +44,37 @@ at collection points, sound and haptics, Web and Android.
 - **Shaders are compiled at run time** from a Swift string because the Metal Toolchain is a separate
   Xcode download. Before release: move them to a `.metal` file.
 
+- **Length and pacing** (agreed 2026-12-25): the full ride lasts 60 seconds at most. The camera flies high
+  and fast between moments and dives down for each one. A camera that stays low would show 107 km in
+  about 9 minutes, or as a blur in one. Rejected: 3 to 4 minutes, mostly low over the streets.
+- **Highlights replace the old 14-second stretch.** Up to four moments, each its own shot, joined by a
+  short dip into the dark instead of a flight.
+
+### How the moments look
+
+- **Flowline** (about 5 s): dive to a gate of light with "GO" ("LOS" in German) and the Flowline's name,
+  a very short standstill, then a wave of light runs through the whole quarter and the rider shoots
+  through. The Flowline stays brighter than the rest of the route.
+- **Collectible** (about 3 s): its shape (peak, pass, castle, viewpoint, waterfall, or a star for other
+  places) stands ahead as dim points of light. It ignites as the rider passes, part of its light flows
+  into the rider, and its name glows briefly. Text is part of the scene, not a card.
+- **Many moments:** new Flowlines first, then new finds, then repeats. What does not fit into the minute
+  still lights up in passing, without slowing down.
+- **Few or no moments:** the ride dives into the most built-up places it passes. Nothing is invented.
+- **Ending:** every moment shines on the whole ride.
+- Moments inside the private zones are left out. Reduce Motion keeps the calm view from above.
+
+### How it works
+
+- `LightRideRoute` holds every stretch outside the private zones on one distance axis, with the time
+  of each point, so a moment is found by its time and not by its place (a ride can pass twice).
+- `LightField` covers the whole ride as `rg`/`rgba16Unorm`, scaled to the ride's length. Half floats
+  were too coarse (64 m at 100 km). It stores the first and the closest pass of each place.
+- Vertices are drawn relative to the camera, so Float metres stay exact far from the origin.
+- `LightRideStream` loads the z14 tiles the camera is about to see and drops the ones behind. The
+  clock waits when a tile is late, so a frame depends on its clip time only.
+- `LightRideOverview` is the coarse level for the final view: main roads, water and towns.
+
 ## Sources of rides
 
 Strava import stays in the app. Strava's API policy (sections 5.7, 6.2; read 2026-12-25) limits storing
@@ -53,18 +86,30 @@ own feature.
 ## Implementation plan
 
 1. [x] Scene, wave, four styles, entry in Activity Detail.
-2. [ ] Measure on a real iPhone; tune. Show it to people who do not ride.
-3. [ ] Video export: 1080 × 1920, 60 fps, with map credits in the picture.
-4. [ ] Unlock and remember styles.
-5. [ ] Pick a better stretch (built-up area, not only finds and Flowlines); trees for woods.
-6. [ ] Fold and planet. All geometry already goes through `toClip` in the shaders.
-7. [ ] Earlier selves (needs an endpoint for past tracks per Flowline).
+2. [ ] Full ride and highlights:
+   1. [ ] `LightRideRoute` (all stretches, times), `LightField` (whole ride). Tests: private zones on a ride
+      with a pass near home, second pass, 100 km precision.
+   2. [ ] `LightRideMoment` and `LightRideTimeline` (shots, speeds, camera). Tests: never over 60 s, never
+      backwards, slow at staged moments, highlights only contain moments, no moments still works.
+   3. [ ] `LightRideStream` and `LightRideOverview`. Tests: every tile near the camera is planned, few tiles at
+      a time on 100 km, a failed tile does not stop the ride.
+   4. [ ] Gate, wave, light shapes and names (`LightRideShapes`, `LightRideLabels`, shaders).
+   5. [ ] Choice "Full ride" / "Highlights" in `LightRideView`, English and German.
+   6. [ ] Clips of real rides in all styles; check in the simulator.
+3. [ ] Measure on a real iPhone; tune. Show it to people who do not ride.
+4. [ ] Video export: 1080 × 1920, 60 fps, with map credits in the picture.
+5. [ ] Unlock and remember styles.
+6. [ ] Trees for woods.
+7. [ ] Fold and planet. All geometry already goes through `toClip` in the shaders.
+8. [ ] Earlier selves (needs an endpoint for past tracks per Flowline).
 
 ## Acceptance criteria
 
 - The first frame already shows light.
 - 60 fps on the oldest supported iPhone in normal use; scene ready within 3 s on Wi-Fi.
 - Works in a city, a village and open country.
+- A 107 km ride plays completely in 60 seconds or less; memory does not grow with its length.
+- Flowlines and collectibles are recognisable without sound, in all four styles.
 - No route within 500 m of start or finish.
 - "OpenFreeMap © OpenMapTiles Data from OpenStreetMap" is readable whenever the scene is shown.
 - No fast full-screen flashes.
