@@ -2,7 +2,8 @@
 
 Light ride: a full-screen ride through the real city that lights up behind the rider (iOS first).
 
-**Status:** full ride and highlights work on branch `light-ride-replay`. Not merged, not measured on an iPhone yet.
+**Status:** full ride, highlights and sharing as a video work on branch `light-ride-replay`. Not merged, not
+measured on an iPhone yet.
 
 ## Goal
 
@@ -92,20 +93,19 @@ at collection points, sound and haptics, Web and Android.
   and has a radius of about 850 m, so at least 500 m stay hidden and the middle only tells the square. Every
   ride from the same home gets the same circle; a random one could be averaged out over several videos. Decided by
   the user: the app itself keeps today's 500 m, so a screen recording still shows them.
-- **Not for Strava imports** until the terms are cleared (see below): `GET /api/activities/:id` returns `source`, and
-  the button only shows for `fit`. A server that does not send it yet means no button.
+- **For all rides, Strava imports included** (decided by the user, 2026-12-25; replaces "FIT/GPX files only"). No check of
+  where a ride came from.
 - **How:** `LightRideExporter` runs the same renderer frame by frame, waits for the map tiles of each frame, and
   draws logo, texts and credits (`LightRideBranding`) over it. It builds its own scene, because route, light and
   moments depend on the hidden area. The app has to stay open; when it goes to the background, the export stops and
-  can be started again.
+  can be started again. Finished videos are kept until the light ride closes (`LightRideShare`), so sending one to a
+  second app takes no second wait.
 
 ## Sources of rides
 
-Strava import stays in the app. Strava's API policy (sections 5.7, 6.2; read 2026-12-25) limits storing
-its data to 7 days and restricts passing it on. Until that is cleared with Strava, everything that
-stores or shares (video export, earlier selves, permanently lit region) uses rides from FIT/GPX
-files only. The Garmin Connect Developer Program delivers FIT files by push and is planned as its
-own feature.
+Decision by the user, 2026-12-25: Strava's terms no longer limit this feature. Everything, including the video
+export, works with rides from any source. Strava is used for now because it is simple; the plan is to move to Garmin,
+Polar, Coros and others, each as its own feature.
 
 ## Implementation plan
 
@@ -121,15 +121,14 @@ own feature.
    5. [x] Choice "Full ride" / "Highlights" in `LightRideView`, English and German.
    6. [x] Clips of real rides in all styles; check in the simulator.
 3. [ ] Measure on a real iPhone; tune. Show it to people who do not ride.
-4. [ ] Sharing as a video:
+4. [x] Sharing as a video:
    1. [x] Final view with north up. Tests: rides ending in every direction, smooth turn, whole ride in the picture.
-   2. [ ] Hidden area for shared videos in `LightRideRoute`. Tests: never less than 500 m, same circle for every ride
+   2. [x] Hidden area for shared videos in `LightRideRoute`. Tests: never less than 500 m, same circle for every ride
       from a place, middle not on the home.
-   3. [ ] `source` in the activity detail (server) and in `ActivityDetail` (iOS).
-   4. [ ] `LightRideBranding` and `LightRideExporter`. Tests: size, length and frame rate of the file, brand and credits
+   3. [x] `LightRideBranding` and `LightRideExporter`. Tests: size, length and frame rate of the file, brand and credits
       in the picture, cancelling leaves no file.
-   5. [ ] Share button, progress, share sheet, English and German.
-   6. [ ] Check in the simulator; measure export time and file size.
+   4. [x] Share button, progress, share sheet, English and German.
+   5. [x] Check in the simulator; measure export time and file size.
 5. [ ] Unlock and remember styles.
 6. [ ] Trees for woods.
 7. [ ] Fold and planet. All geometry already goes through `toClip` in the shaders.
@@ -144,12 +143,19 @@ own feature.
 - Flowlines and collectibles are recognisable without sound, in all four styles.
 - No route within 500 m of start or finish; in a shared video the hidden circle is not centred on them.
 - The final view has north up in both modes.
-- A shared video shows brand and map credits, and cannot be made from a Strava import.
+- A shared video shows brand and map credits.
 - "OpenFreeMap © OpenMapTiles Data from OpenStreetMap" is readable whenever the scene is shown.
 - No fast full-screen flashes.
 
 ## Validation
 
+- Sharing, measured on a Mac with the exporter of the app and a hardware encoder, tiles already downloaded: 67 km
+  full ride (60 s) in 20 s and 60 MB; highlights (23 s) in 8 s and 22 MB. In the simulator the same takes minutes,
+  because it only has a software encoder; that says nothing about an iPhone.
+- Sharing, checked in the iPhone 18 Pro simulator with a real 107 km FIT import: share button, progress, Cancel (leaves
+  no file), 60 s video at 1080 × 1920 and 60 fps (63 MB), share sheet, permission request of "Save Video". WhatsApp,
+  Instagram and YouTube are not installed there, so handing the video to them is not checked.
+- **Not measured on a real iPhone:** export time, memory and heat while exporting (the simulator app used about 1 GB).
 - `LightRideTests`: private zones, moments found by time, light still precise after 100 km, never over 60 seconds
   (2 to 300 km), never backwards, no camera jolts, slow at moments, highlights with and without moments,
   few tiles at a time, a missing tile, triangulation, damaged tiles, every style with gate and find, same
