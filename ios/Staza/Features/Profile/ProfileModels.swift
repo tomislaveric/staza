@@ -1,30 +1,11 @@
 import Foundation
 
 struct PlayerProfile: Decodable, Equatable, Sendable {
-    struct Progress: Decodable, Equatable, Sendable {
-        let totalXp: Int
-        let level: Int
-        let progressPercent: Double
-    }
-    struct CollectibleStats: Decodable, Equatable, Sendable {
-        let totalCollectibles: Int
-        let discoveredCount: Int
-    }
     let displayName: String
-    let progress: Progress
     let distanceMeters: Double
     let activityCount: Int
-    let flowlineCount: Int
-    let collectibles: CollectibleStats?
-}
-
-struct PlayerCapabilities: Decodable, Equatable, Sendable {
-    struct Entry: Decodable, Equatable, Identifiable, Sendable {
-        let id: String
-        let label: String
-    }
-    let titles: [Entry]
-    let badges: [Entry]
+    /// Different places visited.
+    let collectedCount: Int
 }
 
 struct DeletionIntent: Decodable, Equatable, Sendable {

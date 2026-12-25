@@ -163,14 +163,13 @@ final class LightRideModel {
 /// The recorded ride as the light ride needs it.
 struct LightRideSource: Sendable {
     private let points: [(coordinate: LightRideRoute.Coordinate, time: Double)]
-    private let finds: [CollectibleMoment]
+    private let finds: [ActivityFind]
     private let highlights: [(highlight: ActivityHighlight, name: String, word: String)]
 
     init(detail: ActivityDetail, locale: Locale = .current) {
         points = (detail.replay?.activity?.route ?? []).sorted { $0.timestampMs < $1.timestampMs }
             .map { (.init(latitude: $0.latitude, longitude: $0.longitude), $0.timestampMs) }
-        let result = detail.replay?.activityResult
-        finds = ReplayMoments.moments(events: result?.events ?? [], collectibles: result?.collectibles ?? [])
+        finds = detail.finds
         highlights = (detail.highlights?.items ?? []).filter(\.hasGate).map { ($0, $0.title(locale: locale), $0.word(locale: locale)) }
     }
 
@@ -181,7 +180,7 @@ struct LightRideSource: Sendable {
     /// Finds and highlights by the time they happened. What lies in a private zone is left out.
     func moments(on route: LightRideRoute) -> [LightRideMoment] {
         let places = finds.compactMap { find -> LightRideMoment? in
-            let place = route.project(.init(latitude: find.coordinate.latitude, longitude: find.coordinate.longitude))
+            let place = route.project(.init(latitude: find.latitude, longitude: find.longitude))
             guard let meters = route.meters(atTime: find.timestampMs), !route.isPrivate(place) else { return nil }
             return LightRideMoment(kind: .find(.init(category: find.category)), meters: meters,
                                    place: route.roadside(place, at: meters), name: find.name, isNew: !find.isRepeat)

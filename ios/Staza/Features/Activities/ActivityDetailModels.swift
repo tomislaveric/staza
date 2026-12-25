@@ -1,41 +1,6 @@
 import Foundation
 
-struct ActivityDetailEvent: Decodable, Equatable, Identifiable, Sendable {
-    let id: String
-    let collectible: Collectible
-    let value: Double
-    let latitude: Double?
-    let longitude: Double?
-    let activityTimestamp: Double?
-    let repeatClaim: Bool?
-    var collectibleCategory: String? = nil
-
-    struct Collectible: Decodable, Equatable, Sendable {
-        let name: String
-        let type: String
-    }
-
-    private enum CodingKeys: String, CodingKey {
-        case id, collectible, value, latitude, longitude, activityTimestamp, collectibleCategory
-        case repeatClaim = "repeat"
-    }
-
-    var isRepeat: Bool { repeatClaim ?? false }
-    /// Map category: the stored collectible category, else the collectible type (e.g. `mountain_pass`).
-    var category: String { collectibleCategory ?? collectible.type }
-}
-
-struct ActivityNearMiss: Decodable, Equatable, Identifiable, Sendable {
-    let collectibleId: String
-    let name: String
-    let value: Double
-    let minimumDistanceMeters: Double
-
-    var id: String { collectibleId }
-}
-
-/// `GET /api/activities/:id`. Replay internals are decoded only as far as the
-/// near-miss list; the Replay tab is built in its own feature.
+/// `GET /api/activities/:id`: everything the light ride shows.
 struct ActivityDetail: Decodable, Equatable, Identifiable, Sendable {
     let id: String
     let type: String
@@ -43,90 +8,114 @@ struct ActivityDetail: Decodable, Equatable, Identifiable, Sendable {
     let startedAt: String
     let distanceMeters: Double?
     let durationSeconds: Double?
-    let xpEarned: Double
-    let collectedCount: Int
-    let revisitCount: Int?
-    let flowlineCount: Int
-    var hasVideo: Bool? = nil
-    /// Id of its `LightStyle`; missing from older servers.
+    /// Id of its `LightStyle`.
     var lightStyle: String? = nil
-    /// The main one first; missing from older servers.
+    /// The main one first.
     var highlights: ActivityHighlights? = nil
-    let events: [ActivityDetailEvent]
     let replay: Replay?
 
     struct Replay: Decodable, Equatable, Sendable {
         let activity: Route?
         let activityResult: Result?
-        /// The frozen "what changed" of the import; missing on older rides.
-        var outcome: ReplayOutcome? = nil
-
-        init(activity: Route?, activityResult: Result?, outcome: ReplayOutcome? = nil) {
-            self.activity = activity
-            self.activityResult = activityResult
-            self.outcome = outcome
-        }
-
-        init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            activity = try container.decodeIfPresent(Route.self, forKey: .activity)
-            activityResult = try container.decodeIfPresent(Result.self, forKey: .activityResult)
-            // Presentation only: a malformed outcome falls back to the activity's own totals.
-            outcome = try? container.decodeIfPresent(ReplayOutcome.self, forKey: .outcome)
-        }
-
-        private enum CodingKeys: String, CodingKey { case activity, activityResult, outcome }
 
         struct Route: Decodable, Equatable, Sendable {
-            let route: [ReplayTrackPoint]
-            var startedAt: Double? = nil
-            var endedAt: Double? = nil
+            let route: [ActivityTrackPoint]
         }
 
         struct Result: Decodable, Equatable, Sendable {
-            let nearMisses: [ActivityNearMiss]?
-            let fartlekCompletions: [ReplayFlowline]?
-            var duration: Double? = nil
-            var distance: Double? = nil
-            var totalPoints: Double? = nil
-            var baseXp: Double? = nil
-            var distanceXp: Double? = nil
-            var distanceXpRewards: [ReplayDistanceReward]? = nil
-            var events: [ReplayEvent]? = nil
-            var collectibles: [ReplayCollectible]? = nil
-
-            init(nearMisses: [ActivityNearMiss]?, fartlekCompletions: [ReplayFlowline]?) {
-                self.nearMisses = nearMisses
-                self.fartlekCompletions = fartlekCompletions
-            }
-
-            init(from decoder: Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                nearMisses = try container.decodeIfPresent([ActivityNearMiss].self, forKey: .nearMisses)
-                fartlekCompletions = try container.decodeIfPresent([ReplayFlowline].self, forKey: .fartlekCompletions)
-                // The replay-only fields never fail the whole detail: an odd entry drops out.
-                duration = try? container.decodeIfPresent(Double.self, forKey: .duration)
-                distance = try? container.decodeIfPresent(Double.self, forKey: .distance)
-                totalPoints = try? container.decodeIfPresent(Double.self, forKey: .totalPoints)
-                baseXp = try? container.decodeIfPresent(Double.self, forKey: .baseXp)
-                distanceXp = try? container.decodeIfPresent(Double.self, forKey: .distanceXp)
-                distanceXpRewards = try? container.decodeIfPresent(Lenient<ReplayDistanceReward>.self, forKey: .distanceXpRewards)?.values
-                events = try? container.decodeIfPresent(Lenient<ReplayEvent>.self, forKey: .events)?.values
-                collectibles = try? container.decodeIfPresent(Lenient<ReplayCollectible>.self, forKey: .collectibles)?.values
-            }
-
-            private enum CodingKeys: String, CodingKey {
-                case nearMisses, fartlekCompletions, duration, distance, totalPoints, baseXp, distanceXp
-                case distanceXpRewards, events, collectibles
-            }
+            /// An odd entry drops out instead of failing the whole activity.
+            var events: Lenient<ActivityEvent>? = nil
+            var collectibles: Lenient<ActivityCollectible>? = nil
         }
     }
 
-    var nearMisses: [ActivityNearMiss] { replay?.activityResult?.nearMisses ?? [] }
-
-    var startedDate: Date? {
-        let fractional = ISO8601DateFormatter()
-        fractional.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        return fractional.date(from: startedAt) ?? ISO8601DateFormatter().date(from: startedAt)
+    /// Every place the activity visited, by joining its events with the places they belong to.
+    /// The place's own position is better than the one of the event.
+    var finds: [ActivityFind] {
+        let places = Dictionary((replay?.activityResult?.collectibles?.values ?? []).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        return (replay?.activityResult?.events?.values ?? []).compactMap { event in
+            let place = places[event.sourceId]
+            guard let timestamp = event.activityTimestamp, timestamp.isFinite,
+                  let latitude = place?.latitude ?? event.latitude, latitude.isFinite,
+                  let longitude = place?.longitude ?? event.longitude, longitude.isFinite else { return nil }
+            return ActivityFind(timestampMs: timestamp, latitude: latitude, longitude: longitude,
+                                name: place?.name ?? event.collectible?.name ?? event.sourceId,
+                                category: place?.primaryCategory ?? event.collectible?.type, isRepeat: event.isRepeat)
+        }
     }
 }
+
+struct ActivityTrackPoint: Decodable, Equatable, Sendable {
+    let latitude: Double
+    let longitude: Double
+    let timestampMs: Double
+}
+
+/// A collection event in `replay.activityResult.events`.
+struct ActivityEvent: Decodable, Equatable, Sendable {
+    struct Collectible: Decodable, Equatable, Sendable {
+        var name: String? = nil
+        var type: String? = nil
+    }
+
+    let sourceId: String
+    var activityTimestamp: Double? = nil
+    var latitude: Double? = nil
+    var longitude: Double? = nil
+    var collectible: Collectible? = nil
+    var repeatClaim: Bool? = nil
+
+    var isRepeat: Bool { repeatClaim ?? false }
+
+    private enum CodingKeys: String, CodingKey {
+        case sourceId, activityTimestamp, latitude, longitude, collectible
+        case repeatClaim = "repeat"
+    }
+}
+
+/// A place in `replay.activityResult.collectibles`.
+struct ActivityCollectible: Decodable, Equatable, Sendable {
+    let id: String
+    let name: String
+    var primaryCategory: String? = nil
+    var latitude: Double? = nil
+    var longitude: Double? = nil
+}
+
+/// A place an activity visited, at the moment it did.
+struct ActivityFind: Equatable, Sendable {
+    let timestampMs: Double
+    let latitude: Double
+    let longitude: Double
+    let name: String
+    let category: String?
+    let isRepeat: Bool
+}
+
+/// Decodes an array, dropping elements that fail instead of failing the whole array.
+struct Lenient<Element: Decodable>: Decodable {
+    let values: [Element]
+
+    init(_ values: [Element]) { self.values = values }
+
+    init(from decoder: Decoder) throws {
+        var container = try decoder.unkeyedContainer()
+        var values: [Element] = []
+        while !container.isAtEnd {
+            if let value = try? container.decode(Element.self) {
+                values.append(value)
+            } else {
+                _ = try? container.decode(Skip.self)
+            }
+        }
+        self.values = values
+    }
+
+    /// Accepts any value, so the container always moves past a bad element.
+    private struct Skip: Decodable {
+        init(from decoder: Decoder) throws {}
+    }
+}
+
+extension Lenient: Equatable where Element: Equatable {}
+extension Lenient: Sendable where Element: Sendable {}

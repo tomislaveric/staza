@@ -24,7 +24,7 @@ final class AppContainer {
     /// The ride the lit world should show; nil for the newest.
     var litWorldFocus: String?
     let lightStyles: LightStyleStore
-    /// Bumped whenever player data changes (import, unlock, exploration confirm) so tabs can reload.
+    /// Bumped whenever player data changes (import, light style, reset) so tabs can reload.
     private(set) var dataRevision = 0
 
     init(

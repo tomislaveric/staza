@@ -1,6 +1,6 @@
 import Foundation
 
-/// Credentials returned by the backend for native clients (`X-Staza-Client: native`).
+/// Credentials returned by the backend at sign-in.
 struct NativeCredentials: Codable, Equatable, Sendable {
     let tokenType: String
     let accessToken: String

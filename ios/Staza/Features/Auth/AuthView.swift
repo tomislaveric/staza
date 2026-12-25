@@ -186,7 +186,7 @@ private struct AuthForm: View {
     }
 }
 
-/// The Staza S-trail mark and wordmark, as on the web sign-in page (`public/assets/logo-full.svg`).
+/// The Staza S-trail mark and wordmark (`public/assets/logo-full.svg`).
 private struct AuthLogoMark: View {
     @ScaledMetric(relativeTo: .largeTitle) private var height: CGFloat = 44
 

@@ -3,7 +3,7 @@ import XCTest
 
 @MainActor
 final class AddActivityModelTests: XCTestCase {
-    private let item = #"{"id":"a1","type":"running","title":"Run","startedAt":"2026-01-02T08:00:00.000Z","xpEarned":10,"collectedCount":0,"flowlineCount":0}"#
+    private let item = #"{"id":"a1","type":"running","title":"Run","startedAt":"2026-01-02T08:00:00.000Z","collectedCount":0}"#
     private let imported = #"{"activity":{"id":"a1"},"inserted":true}"#
 
     func testImportStreamsMultipartAndLoadsActivityById() async throws {

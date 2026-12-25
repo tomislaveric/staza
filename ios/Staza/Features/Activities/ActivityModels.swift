@@ -7,11 +7,7 @@ struct ActivityHistoryItem: Decodable, Hashable, Identifiable, Sendable {
     let startedAt: String
     let distanceMeters: Double?
     let durationSeconds: Double?
-    let xpEarned: Double
     let collectedCount: Int
-    let flowlineCount: Int
-    var revisitCount: Int? = nil
-    var hasVideo: Bool? = nil
 
     var startedDate: Date? {
         let fractional = ISO8601DateFormatter()
@@ -23,9 +19,7 @@ struct ActivityHistoryItem: Decodable, Hashable, Identifiable, Sendable {
 struct ActivityHistorySummary: Decodable, Equatable, Sendable {
     let count: Int
     let distanceMeters: Double
-    let xp: Double
     let collected: Int
-    let flowlines: Int
 }
 
 struct ActivitiesContent: Equatable {

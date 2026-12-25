@@ -1,20 +1,7 @@
 import SwiftUI
 
-/// Presentation helpers shared by the Rides list, activity detail and replay.
+/// Presentation helpers for activities.
 enum ActivityStyle {
-    static func icon(collectibleType type: String) -> String {
-        switch type {
-        case "viewpoint": "binoculars.fill"
-        case "peak", "mountain": "mountain.2.fill"
-        case "castle": "building.columns.fill"
-        case "waterfall": "drop.fill"
-        case "mountain_pass": "road.lanes"
-        default: "mappin.circle.fill"
-        }
-    }
-
-    static let flowlineIcon = "point.topleft.down.to.point.bottomright.curvepath"
-
     static func duration(seconds: Double, locale: Locale) -> String {
         let units: Set<Duration.UnitsFormatStyle.Unit> = seconds >= 3600 ? [.hours, .minutes] : [.minutes]
         return Duration.seconds(seconds).formatted(.units(allowed: units, width: .narrow).locale(locale))
@@ -29,7 +16,7 @@ enum ActivityStyle {
     }
 }
 
-/// Big condensed distance with optional duration, as on the web "Last ride" card.
+/// Big condensed distance with optional duration.
 struct ActivityDistanceLine: View {
     @Environment(\.locale) private var locale
     let meters: Double?
@@ -51,19 +38,5 @@ struct ActivityDistanceLine: View {
                     .lineLimit(1)
             }
         }
-    }
-}
-
-/// Accent "+N XP" value used on ride cards and rows.
-struct XPValue: View {
-    @Environment(\.locale) private var locale
-    let xp: Double
-    var font: Font = StazaFont.metricMedium
-
-    var body: some View {
-        Text("activities.row.xp \(StazaFormat.number(xp, locale: locale))")
-            .font(font)
-            .foregroundStyle(StazaColor.accent)
-            .lineLimit(1)
     }
 }

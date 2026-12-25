@@ -4,17 +4,14 @@ Native SwiftUI app shell. Open `Staza.xcodeproj` in Xcode 16+.
 
 - **Minimum iOS:** 17.0 (Observation framework, `.xcstrings` catalogs)
 - **Bundle identifier:** `world.staza.app` (tests: `world.staza.app.tests`)
-- **Dependencies:** MapLibre Native (SPM, `maplibre-gl-native-distribution` 6.31.0) for the activity replay map
+- **Dependencies:** MapLibre Native (SPM, `maplibre-gl-native-distribution` 6.31.0) for the dark map of the lit world
 
 ## Layout
 
 - `Staza/App` – entry point and composition root (`AppContainer`)
-- `Staza/Features` – feature screens: `Shell` (`TabView`), `Auth`, `Home`, `World` (Explore route planner), `Quests`,
-  `SkillAtlas`, `LitWorld` (My World), `Progress` (hidden for now), `Activities` (detail, replay), `AddActivity` (`.fit` import), `StravaImport`,
-  `Profile`, and `More`
-- `Staza/Features/SkillAtlas` – the atlas is drawn as portrait branch lanes per sport.
-  `SkillAtlasLaneLayout` places the nodes (Android has a matching port), the lane tree draws
-  the connectors, and a node opens a detail sheet.
+- `Staza/Features` – feature screens: `Shell` (`TabView` with world, activities and profile), `LitWorld` (the dark world
+  with everything the player has lit), `Activities` (list and `LightRide`, the video), `AddActivity` (FIT and GPX files),
+  `StravaImport`, `Auth` and `Profile`
 - `Staza/Core/Networking` – async/await `APIClient`, `TokenProvider` boundary
 - `Staza/Core/Auth` – Keychain credentials, `SessionManager`, observable `AuthState`
 - `Staza/Core/Formatting` – locale-aware number/date/distance formatting
@@ -53,7 +50,7 @@ launches the app; archived builds never see it.
 
 ## Auth notes
 
-Requests send `X-Staza-Client: native` and `Authorization: Bearer`. On a 401 the
+Requests send `Authorization: Bearer`. On a 401 the
 client refreshes via `POST /api/auth/native/refresh` (rotating stored credentials)
 and retries once. A failed refresh, or a still-unauthorized retry, clears the Keychain and
 publishes signed-out state.

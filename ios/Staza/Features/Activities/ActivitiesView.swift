@@ -1,9 +1,13 @@
 import SwiftUI
 
+/// All activities; each opens its light ride.
 struct ActivitiesView: View {
     @Environment(\.locale) private var locale
     @Environment(AppContainer.self) private var container
     @State private var model: ActivitiesModel?
+    @State private var openRide: ActivityHistoryItem?
+    var onAddActivity: () -> Void = {}
+    var onShowWorld: (ActivityHistoryItem) -> Void = { _ in }
 
     var body: some View {
         ScrollView {
@@ -17,8 +21,11 @@ struct ActivitiesView: View {
                     }
                 case .loaded(let content):
                     if content.activities.isEmpty {
-                        StazaStateView(systemImage: "figure.outdoor.cycle", tint: StazaColor.accent, title: Text("activities.empty"))
-                            .accessibilityIdentifier("activitiesEmpty")
+                        StazaStateView(systemImage: "figure.outdoor.cycle", tint: StazaColor.accent, title: Text("activities.empty")) {
+                            Button { onAddActivity() } label: { Label("action.addActivity", systemImage: "plus") }
+                                .buttonStyle(.stazaPrimaryWide)
+                        }
+                        .accessibilityIdentifier("activitiesEmpty")
                     } else {
                         summaryRow(content.summary)
                         ForEach(content.activities) { activity in row(activity) }
@@ -29,7 +36,15 @@ struct ActivitiesView: View {
             .padding(.vertical, StazaSpacing.sm)
         }
         .stazaScreen()
-        .navigationDestination(for: ActivityHistoryItem.self) { ActivityDetailView(activity: $0) }
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button { onAddActivity() } label: { Label("action.addActivity", systemImage: "plus") }
+                    .accessibilityIdentifier("addActivityButton")
+            }
+        }
+        .fullScreenCover(item: $openRide) { activity in
+            ActivityRideView(activity: activity) { onShowWorld(activity) }
+        }
         .task(id: container.dataRevision) {
             let model = self.model ?? ActivitiesModel(api: container.apiClient)
             self.model = model
@@ -43,15 +58,16 @@ struct ActivitiesView: View {
             HStack(alignment: .top, spacing: StazaSpacing.md) {
                 StatTile(label: "profile.activities", value: StazaFormat.number(Double(summary.count), locale: locale))
                 StatTile(label: "profile.distance", value: StazaFormat.distance(meters: summary.distanceMeters, locale: locale))
-                StatTile(label: "profile.xp", value: StazaFormat.number(summary.xp, locale: locale), tint: StazaColor.accent)
+                StatTile(label: "profile.collectibles", value: StazaFormat.number(Double(summary.collected), locale: locale), tint: StazaColor.accent)
             }
         }
         .accessibilityElement(children: .combine)
     }
 
     private func row(_ activity: ActivityHistoryItem) -> some View {
-        NavigationLink(value: activity) { rowCard(activity) }
+        Button { openRide = activity } label: { rowCard(activity) }
             .buttonStyle(.plain)
+            .accessibilityIdentifier("activityRow")
     }
 
     private func rowCard(_ activity: ActivityHistoryItem) -> some View {
@@ -68,8 +84,7 @@ struct ActivitiesView: View {
                     ActivityDistanceLine(meters: activity.distanceMeters, seconds: activity.durationSeconds)
                 }
                 Spacer(minLength: StazaSpacing.sm)
-                XPValue(xp: activity.xpEarned)
-                Image(systemName: "chevron.right")
+                Image(systemName: "play.fill")
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(StazaColor.textSubtle)
                     .accessibilityHidden(true)
@@ -82,7 +97,7 @@ struct ActivitiesView: View {
 
 #Preview {
     NavigationStack {
-        ActivitiesView().navigationTitle("progress.allActivities")
+        ActivitiesView().navigationTitle("tab.activities")
     }
     .environment(AppContainer())
     .preferredColorScheme(.dark)

@@ -28,7 +28,6 @@ struct StravaRecentActivitiesResponse: Decodable, Equatable, Sendable {
     let activities: [StravaRecentActivity]
 }
 
-private struct AuthorizeRequest: Encodable { let locale: String; let client = "native" }
 private struct AuthorizeResponse: Decodable { let authorizationUrl: String }
 private struct NativeCompleteRequest: Encodable { let code: String; let state: String; let scope: String? }
 private struct NativeCompleteResponse: Decodable { let outcome: String }
@@ -93,12 +92,10 @@ final class StravaImportModel {
     private(set) var imported: ActivityHistoryItem?
     private let api: APIClient
     private let authenticator: StravaWebAuthenticating
-    private let locale: String
 
-    init(api: APIClient, authenticator: StravaWebAuthenticating, locale: String = Locale.current.language.languageCode?.identifier == "de" ? "de" : "en") {
+    init(api: APIClient, authenticator: StravaWebAuthenticating) {
         self.api = api
         self.authenticator = authenticator
-        self.locale = locale
     }
 
     var isBusy: Bool { state == .connecting || importingID != nil }
@@ -122,10 +119,7 @@ final class StravaImportModel {
         guard !isBusy else { return }
         state = .connecting
         do {
-            let authorize: AuthorizeResponse = try await api.post(
-                "/api/integrations/strava/authorize",
-                body: AuthorizeRequest(locale: locale)
-            )
+            let authorize: AuthorizeResponse = try await api.post("/api/integrations/strava/authorize")
             guard let url = URL(string: authorize.authorizationUrl) else { throw APIError.invalidResponse }
             let callback = try await authenticator.authenticate(url: url, callbackScheme: Self.callbackScheme)
             let items = URLComponents(url: callback, resolvingAgainstBaseURL: false)?.queryItems ?? []

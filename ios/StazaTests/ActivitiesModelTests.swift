@@ -11,8 +11,8 @@ final class ActivitiesModelTests: XCTestCase {
         }
     }
 
-    private let summary = #"{"count":1,"distanceMeters":5000,"xp":120,"collected":2,"flowlines":1}"#
-    private let item = #"{"id":"a1","type":"run","title":"Morning run","startedAt":"2026-01-02T08:00:00.000Z","distanceMeters":5000,"xpEarned":120,"collectedCount":2,"revisitCount":0,"flowlineCount":1,"hasVideo":false}"#
+    private let summary = #"{"count":1,"distanceMeters":5000,"collected":2}"#
+    private let item = #"{"id":"a1","type":"run","title":"Morning run","startedAt":"2026-01-02T08:00:00.000Z","distanceMeters":5000,"collectedCount":2}"#
 
     private func model(list: (Int, String), summary: (Int, String)) -> ActivitiesModel {
         ActivitiesModel(api: APIClient(baseURL: baseURL, transport: PathTransport(responses: [

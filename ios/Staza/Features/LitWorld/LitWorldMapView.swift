@@ -48,7 +48,7 @@ enum LitWorldStyle {
         roads.sourceLayerIdentifier = "transportation"
         roads.predicate = NSPredicate(format: "class IN {'motorway', 'trunk', 'primary', 'secondary'}")
         roads.lineColor = NSExpression(forConstantValue: color(0.085, 0.092, 0.118))
-        roads.lineWidth = CollectibleMapIcons.zoomStops([6: 0.5, 12: 1, 16: 3])
+        roads.lineWidth = LitWorldStyle.zoomStops([6: 0.5, 12: 1, 16: 3])
         style.addLayer(roads)
 
         for (kinds, size, zoom, strength) in [(["city"], 13.0, 4.0, 0.62), (["town"], 11.5, 9, 0.5), (["village", "suburb"], 10.5, 11.5, 0.42)] {
@@ -66,6 +66,13 @@ enum LitWorldStyle {
             style.addLayer(names)
         }
         light(style, tiles: tiles)
+    }
+
+    private static func zoomStops(_ stops: [Double: Double]) -> NSExpression {
+        NSExpression(
+            format: "mgl_interpolate:withCurveType:parameters:stops:($zoomLevel, 'linear', nil, %@)",
+            stops.reduce(into: [NSNumber: NSNumber]()) { $0[NSNumber(value: $1.key)] = NSNumber(value: $1.value) }
+        )
     }
 
     /// Puts the light between the dark map and its names, in place of an earlier one.

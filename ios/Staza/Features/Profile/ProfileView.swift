@@ -15,8 +15,6 @@ struct ProfileView: View {
         Group {
             if let model { content(model) } else { Color.clear }
         }
-        .navigationTitle("profile.title")
-        .navigationBarTitleDisplayMode(.inline)
         .stazaScreen()
         .task {
             if model == nil { model = ProfileModel(api: container.apiClient, auth: container.authService) }
@@ -82,24 +80,12 @@ struct ProfileView: View {
                     VStack(alignment: .leading, spacing: StazaSpacing.md) {
                         headerCard(profile)
                         statsCard(profile)
-                        if let capabilities = model.capabilities, !(capabilities.titles + capabilities.badges).isEmpty {
-                            StazaCard {
-                                MoreFlowLayout {
-                                    ForEach(capabilities.titles) { entry in
-                                        StazaChip(verbatim: entry.label, systemImage: "crown.fill", tint: StazaColor.accent)
-                                    }
-                                    ForEach(capabilities.badges) { entry in
-                                        StazaChip(verbatim: entry.label, systemImage: "rosette", tint: StazaColor.rarityEpic)
-                                    }
-                                }
-                            }
-                        }
                     }
                 } else if model.isLoading {
                     StazaLoadingView(title: "more.profile.loading")
                 } else if model.failed {
                     StazaStateView(systemImage: "exclamationmark.triangle.fill", tint: StazaColor.danger, title: Text("profile.error")) {
-                        Button("quests.retry") { Task { await model.load() } }.buttonStyle(.stazaSecondary)
+                        Button("action.retry") { Task { await model.load() } }.buttonStyle(.stazaSecondary)
                     }
                 }
             }
@@ -112,7 +98,7 @@ struct ProfileView: View {
     private func headerCard(_ profile: PlayerProfile) -> some View {
         StazaCard {
             HStack(spacing: StazaSpacing.md) {
-                MoreAvatar(name: profile.displayName, size: 64)
+                ProfileAvatar(name: profile.displayName, size: 64)
                 VStack(alignment: .leading, spacing: StazaSpacing.xs) {
                     Text(verbatim: profile.displayName)
                         .font(StazaFont.title)
@@ -126,12 +112,6 @@ struct ProfileView: View {
                             .lineLimit(1)
                             .truncationMode(.middle)
                     }
-                    StazaChip(
-                        verbatim: "\(String(localized: "profile.level")) \(StazaFormat.number(Double(profile.progress.level), locale: locale))",
-                        systemImage: "star.fill",
-                        tint: StazaColor.accent
-                    )
-                    .padding(.top, StazaSpacing.xxs)
                 }
             }
         }
@@ -142,22 +122,11 @@ struct ProfileView: View {
         StazaCard {
             Grid(alignment: .leading, horizontalSpacing: StazaSpacing.md, verticalSpacing: StazaSpacing.md) {
                 GridRow {
-                    StatTile(label: "profile.xp", value: StazaFormat.number(Double(profile.progress.totalXp), locale: locale), tint: StazaColor.accent)
+                    StatTile(label: "profile.activities", value: StazaFormat.number(Double(profile.activityCount), locale: locale))
                     StatTile(label: "profile.distance", value: StazaFormat.distance(meters: profile.distanceMeters, locale: locale))
                 }
                 GridRow {
-                    StatTile(label: "profile.activities", value: StazaFormat.number(Double(profile.activityCount), locale: locale))
-                    StatTile(label: "profile.flowlines", value: StazaFormat.number(Double(profile.flowlineCount), locale: locale))
-                }
-                if let stats = profile.collectibles {
-                    GridRow {
-                        StatTile(
-                            label: "profile.collectibles",
-                            value: "\(StazaFormat.number(Double(stats.discoveredCount), locale: locale))/\(StazaFormat.number(Double(stats.totalCollectibles), locale: locale))",
-                            tint: StazaColor.rarityRare
-                        )
-                        .gridCellColumns(2)
-                    }
+                    StatTile(label: "profile.collectibles", value: StazaFormat.number(Double(profile.collectedCount), locale: locale), tint: StazaColor.accent)
                 }
             }
         }
@@ -183,7 +152,7 @@ struct ProfileView: View {
                 Text("profile.passkeys.empty").font(StazaFont.subheadline).foregroundStyle(StazaColor.textMuted)
             }
             Button { Task { await model.addPasskey() } } label: {
-                MoreIconRow(title: "profile.passkeys.add", systemImage: "plus", titleColor: StazaColor.accent)
+                ProfileRow(title: "profile.passkeys.add", systemImage: "plus", titleColor: StazaColor.accent)
             }
         } header: { OverlineText("profile.passkeys.header") }
         .listRowBackground(StazaColor.surface)
@@ -192,11 +161,11 @@ struct ProfileView: View {
     private func dataSection(_ model: ProfileModel) -> some View {
         Section {
             Button { stepUpAction = .export } label: {
-                MoreIconRow(title: "profile.export", systemImage: "square.and.arrow.up", tint: StazaColor.rarityRare)
+                ProfileRow(title: "profile.export", systemImage: "square.and.arrow.up", tint: StazaColor.accent)
             }
             .accessibilityIdentifier("exportDataButton")
             Button(role: .destructive) { stepUpAction = .delete } label: {
-                MoreIconRow(title: "profile.delete", systemImage: "trash", tint: StazaColor.danger, titleColor: StazaColor.danger)
+                ProfileRow(title: "profile.delete", systemImage: "trash", tint: StazaColor.danger, titleColor: StazaColor.danger)
             }
             .accessibilityIdentifier("deleteAccountButton")
         } header: { OverlineText("profile.data.header") } footer: {
@@ -208,11 +177,11 @@ struct ProfileView: View {
     private func sessionSection(_ model: ProfileModel) -> some View {
         Section {
             Button { Task { await model.logout(everywhere: false) } } label: {
-                MoreIconRow(title: "profile.logout", systemImage: "rectangle.portrait.and.arrow.right", tint: StazaColor.textMuted)
+                ProfileRow(title: "profile.logout", systemImage: "rectangle.portrait.and.arrow.right", tint: StazaColor.textMuted)
             }
             .accessibilityIdentifier("logoutButton")
             Button(role: .destructive) { confirmingLogoutAll = true } label: {
-                MoreIconRow(title: "profile.logoutAll", systemImage: "iphone.slash", tint: StazaColor.danger, titleColor: StazaColor.danger)
+                ProfileRow(title: "profile.logoutAll", systemImage: "iphone.slash", tint: StazaColor.danger, titleColor: StazaColor.danger)
             }
         }
         .listRowBackground(StazaColor.surface)
@@ -221,7 +190,7 @@ struct ProfileView: View {
     private var developmentSection: some View {
         Section {
             Button(role: .destructive) { confirmingReset = true } label: {
-                MoreIconRow(title: "profile.dev.reset", systemImage: "arrow.counterclockwise", tint: StazaColor.danger, titleColor: StazaColor.danger)
+                ProfileRow(title: "profile.dev.reset", systemImage: "arrow.counterclockwise", tint: StazaColor.danger, titleColor: StazaColor.danger)
             }
             .accessibilityIdentifier("resetGameDataButton")
         } header: { OverlineText("profile.dev.header") } footer: {

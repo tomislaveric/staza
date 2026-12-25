@@ -9,11 +9,11 @@ final class StravaImportModelTests: XCTestCase {
     }
 
     private let activity = #"{"id":"1001","name":"Ride","activityType":"cycling","beforeJourneyStart":false}"#
-    private let history = #"{"id":"a1","type":"cycling","title":"Ride","startedAt":"2026-01-02T08:00:00.000Z","xpEarned":10,"collectedCount":0,"flowlineCount":0}"#
+    private let history = #"{"id":"a1","type":"cycling","title":"Ride","startedAt":"2026-01-02T08:00:00.000Z","collectedCount":0}"#
 
     private func model(_ stubs: [StubTransport.Stub], auth: Result<URL, StravaAuthError> = .failure(.cancelled)) -> (StravaImportModel, StubTransport) {
         let transport = StubTransport(stubs)
-        return (StravaImportModel(api: APIClient(baseURL: baseURL, transport: transport), authenticator: StubAuthenticator(result: auth), locale: "en"), transport)
+        return (StravaImportModel(api: APIClient(baseURL: baseURL, transport: transport), authenticator: StubAuthenticator(result: auth)), transport)
     }
 
     func testConnectedStatusListsActivities() async {
@@ -34,7 +34,6 @@ final class StravaImportModelTests: XCTestCase {
         await model.connect()
         XCTAssertEqual(model.state, .connected([]))
         XCTAssertEqual(transport.requests[0].url?.path, "/api/integrations/strava/authorize")
-        XCTAssertTrue(String(decoding: transport.requests[0].httpBody ?? Data(), as: UTF8.self).contains(#""client":"native""#))
         XCTAssertEqual(transport.requests[1].url?.path, "/api/integrations/strava/native/complete")
         let body = try JSONSerialization.jsonObject(with: transport.requests[1].httpBody ?? Data()) as? [String: String]
         XCTAssertEqual(body, ["code": "c1", "state": "s/1", "scope": "read,activity:read_all"])

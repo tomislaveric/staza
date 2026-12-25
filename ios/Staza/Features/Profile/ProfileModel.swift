@@ -11,7 +11,6 @@ final class ProfileModel {
     }
 
     private(set) var profile: PlayerProfile?
-    private(set) var capabilities: PlayerCapabilities?
     private(set) var passkeys: [PasskeyInfo] = []
     private(set) var isLoading = false
     private(set) var failed = false
@@ -40,8 +39,7 @@ final class ProfileModel {
         } catch {
             failed = true
         }
-        // Capabilities and passkeys are supplementary; the screen works without them.
-        capabilities = try? await api.get("/api/player/capabilities")
+        // Passkeys are supplementary; the screen works without them.
         await reloadPasskeys()
         let session: SessionResponse? = try? await api.get("/api/auth/session")
         devTools = session?.devTools ?? false
@@ -88,7 +86,7 @@ final class ProfileModel {
         }
     }
 
-    /// Development only: deletes the player's activities, XP, quests and media but keeps the login.
+    /// Development only: deletes the player's activities but keeps the login.
     /// Returns true on success so the caller can refresh other screens.
     func resetGameData() async -> Bool {
         var succeeded = false

@@ -13,7 +13,7 @@ struct LightRideView: View {
     @State private var share = LightRideShare()
     @Environment(\.scenePhase) private var scenePhase
     let detail: ActivityDetail
-    /// Set right after an import: the way on into the lit world.
+    /// The way on into the lit world.
     var onShowWorld: (() -> Void)?
 
     var body: some View {
@@ -98,7 +98,7 @@ struct LightRideView: View {
                     .accessibilityIdentifier("lightRideHighlight")
             }
             if let distance = detail.distanceMeters {
-                Text(verbatim: ReplayHUD.distanceLabel(distance, locale: locale))
+                Text(verbatim: StazaFormat.kilometres(distance, locale: locale))
                     .font(StazaFont.metricLarge)
                     .foregroundStyle(StazaColor.accent)
             }
@@ -126,7 +126,7 @@ struct LightRideView: View {
         Button {
             guard let model else { return }
             share.start(key: "\(model.mode.rawValue)-\(model.style.id)", title: detail.title, highlight: highlight,
-                        distance: detail.distanceMeters.map { ReplayHUD.distanceLabel($0, locale: locale) }) { try await model.sharedClip() }
+                        distance: detail.distanceMeters.map { StazaFormat.kilometres($0, locale: locale) }) { try await model.sharedClip() }
         } label: { roundIcon("square.and.arrow.up") }
             .accessibilityLabel(Text("lightRide.share"))
             .accessibilityIdentifier("lightRideShare")

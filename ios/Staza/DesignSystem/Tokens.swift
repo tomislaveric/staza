@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Design tokens mirroring the Figma `Staza iOS / Color` and `Staza iOS / Layout`
-/// variable collections. The app is dark only, matching the web canvas.
+/// variable collections. The app is dark only.
 enum StazaColor {
     static let canvas = hex(0x0D0E10)
     static let surface = hex(0x15171C)
@@ -15,22 +15,13 @@ enum StazaColor {
     static let textSubtle = hex(0x888D96)
     static let onAccent = hex(0x0D0E10)
 
-    /// Staza yellow. Reserved for XP, rewards, the player's position and primary actions.
+    /// Staza yellow. For primary actions and what the player has reached.
     static let accent = hex(0xF5C823)
     static let accentPressed = hex(0xE8B80A)
     static let success = hex(0x34C76F)
     static let danger = hex(0xFF5C5C)
 
     static let border = hex(0x2C3039)
-    static let borderStrong = hex(0x3C3F48)
-
-    static let rarityCommon = hex(0x8C919A)
-    static let rarityRare = hex(0x5B9BD5)
-    static let rarityEpic = hex(0x9B6BFF)
-    /// Ember orange, kept apart from the accent so legendary finds don't read as buttons.
-    static let rarityLegendary = hex(0xFF9A3D)
-
-    static let markerRing = hex(0x7FBAD0)
 
     private static func hex(_ value: UInt32) -> Color {
         Color(
@@ -74,13 +65,9 @@ enum StazaFont {
     static let section = Font.title3.weight(.bold)
 
     // Numbers: one voice, SF Pro Condensed with tabular digits, on text styles so every size
-    // scales with Dynamic Type. The level hero is `HeroNumber` (72 pt, scaled relative to
-    // largeTitle). Matches the web's condensed display face (Barlow Condensed) in spirit.
+    // scales with Dynamic Type.
     static let metricLarge = Font.largeTitle.weight(.semibold).width(.condensed).monospacedDigit()
-    /// Stat tiles, XP rewards and the level XP count.
+    /// Stat tiles.
     static let metricMedium = Font.title3.weight(.semibold).width(.condensed).monospacedDigit()
     static let metric = Font.subheadline.weight(.medium).width(.condensed).monospacedDigit()
-    static let metricSmall = Font.caption.weight(.medium).width(.condensed).monospacedDigit()
-    /// Smallest readouts, such as badge counts and HUD labels.
-    static let metricTiny = Font.caption2.weight(.medium).width(.condensed).monospacedDigit()
 }

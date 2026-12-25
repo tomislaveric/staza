@@ -90,7 +90,7 @@ struct StravaImportView: View {
             }
         }
         if activities.isEmpty {
-            StazaStateView(systemImage: "point.topleft.down.to.point.bottomright.curvepath", title: Text("strava.empty"))
+            StazaStateView(systemImage: "figure.outdoor.cycle", title: Text("strava.empty"))
         } else {
             SectionHeader("strava.title")
             ForEach(activities) { activity in row(activity) }

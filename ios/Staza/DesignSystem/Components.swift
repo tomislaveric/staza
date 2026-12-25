@@ -3,7 +3,7 @@ import SwiftUI
 // MARK: - Surfaces
 
 /// Reusable card surface. A `tint` adds a coloured leading edge and border, used for
-/// highlighted cards such as quest targets and rarity-coded items.
+/// highlighted cards.
 struct StazaCard<Content: View>: View {
     var tint: Color? = nil
     var padding: CGFloat = StazaSpacing.md
@@ -33,25 +33,13 @@ extension View {
     func stazaScreen() -> some View {
         background(StazaColor.canvas.ignoresSafeArea())
     }
-
-    /// Floating panel over maps: Liquid Glass on iOS 26, material before that.
-    @ViewBuilder
-    func stazaGlass(cornerRadius: CGFloat = StazaRadius.panel) -> some View {
-        if #available(iOS 26.0, *) {
-            glassEffect(.regular, in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
-        } else {
-            background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous).strokeBorder(StazaColor.border, lineWidth: 1))
-        }
-    }
 }
 
 // MARK: - Buttons
 
-/// Capsule buttons matching the Figma `Button` component (Primary / Secondary / Plain); `accentOutline` is a
-/// transparent button with a staza-yellow border and text.
+/// Capsule buttons matching the Figma `Button` component (Primary / Secondary / Plain).
 struct StazaButtonStyle: ButtonStyle {
-    enum Kind { case primary, secondary, plain, destructive, accentOutline }
+    enum Kind { case primary, secondary, plain, destructive }
     var kind: Kind = .primary
     var fullWidth = false
     @Environment(\.isEnabled) private var isEnabled
@@ -67,7 +55,6 @@ struct StazaButtonStyle: ButtonStyle {
             .background(background(pressed: configuration.isPressed), in: Capsule())
             .overlay {
                 if kind == .secondary { Capsule().strokeBorder(StazaColor.border, lineWidth: 1) }
-                if kind == .accentOutline { Capsule().strokeBorder(StazaColor.accent, lineWidth: 1.5) }
             }
             .contentShape(Capsule())
             .opacity(isEnabled ? 1 : 0.4)
@@ -79,7 +66,7 @@ struct StazaButtonStyle: ButtonStyle {
         switch kind {
         case .primary: StazaColor.onAccent
         case .secondary: StazaColor.textPrimary
-        case .plain, .accentOutline: StazaColor.accent
+        case .plain: StazaColor.accent
         case .destructive: StazaColor.danger
         }
     }
@@ -89,17 +76,13 @@ struct StazaButtonStyle: ButtonStyle {
         case .primary: pressed ? StazaColor.accentPressed : StazaColor.accent
         case .secondary, .destructive: pressed ? StazaColor.track : StazaColor.surfaceRaised
         case .plain: .clear
-        case .accentOutline: pressed ? StazaColor.accent.opacity(0.15) : .clear
         }
     }
 }
 
 extension ButtonStyle where Self == StazaButtonStyle {
-    static var stazaPrimary: StazaButtonStyle { StazaButtonStyle(kind: .primary) }
     static var stazaPrimaryWide: StazaButtonStyle { StazaButtonStyle(kind: .primary, fullWidth: true) }
     static var stazaSecondary: StazaButtonStyle { StazaButtonStyle(kind: .secondary) }
-    static var stazaSecondaryWide: StazaButtonStyle { StazaButtonStyle(kind: .secondary, fullWidth: true) }
-    static var stazaAccentOutlineWide: StazaButtonStyle { StazaButtonStyle(kind: .accentOutline, fullWidth: true) }
     static var stazaPlain: StazaButtonStyle { StazaButtonStyle(kind: .plain) }
     static var stazaDestructive: StazaButtonStyle { StazaButtonStyle(kind: .destructive, fullWidth: true) }
 }
@@ -154,20 +137,6 @@ struct OverlineText: View {
     }
 }
 
-/// Large condensed number that still scales with Dynamic Type.
-struct HeroNumber: View {
-    let text: String
-    @ScaledMetric(relativeTo: .largeTitle) private var size: CGFloat = 72
-
-    var body: some View {
-        Text(verbatim: text)
-            .font(.system(size: size, weight: .bold).width(.condensed).monospacedDigit())
-            .foregroundStyle(StazaColor.textPrimary)
-            .lineLimit(1)
-            .minimumScaleFactor(0.5)
-    }
-}
-
 /// Label above a metric value, used in stat grids.
 struct StatTile: View {
     let label: LocalizedStringKey
@@ -209,56 +178,11 @@ struct StazaProgressBar: View {
     }
 }
 
-/// Level progress drawn as a stretch of trail: the covered part is solid, the rest is dashed
-/// toward a waypoint, and a marker in the map's position style shows where the player is.
-struct TrailProgress: View {
-    var value: Double
-    var tint: Color = StazaColor.accent
-    /// Fill behind the waypoint, so the dashes stop cleanly at it.
-    var background: Color = StazaColor.canvas
-    @ScaledMetric(relativeTo: .body) private var marker: CGFloat = 18
-
-    private var fraction: Double { min(max(value, 0), 1) }
-
-    var body: some View {
-        GeometryReader { proxy in
-            let inset = marker / 2
-            let midY = proxy.size.height / 2
-            let start = CGPoint(x: inset, y: midY)
-            let end = CGPoint(x: proxy.size.width - inset, y: midY)
-            let here = CGPoint(x: start.x + (end.x - start.x) * fraction, y: midY)
-            ZStack {
-                Path { $0.move(to: here); $0.addLine(to: end) }
-                    .stroke(StazaColor.borderStrong, style: StrokeStyle(lineWidth: 2, lineCap: .round, dash: [3, 6]))
-                Path { $0.move(to: start); $0.addLine(to: here) }
-                    .stroke(tint, style: StrokeStyle(lineWidth: 4, lineCap: .round))
-                Circle()
-                    .fill(background)
-                    .overlay(Circle().strokeBorder(StazaColor.textSubtle, lineWidth: 2))
-                    .frame(width: marker * 0.6, height: marker * 0.6)
-                    .position(end)
-                Circle()
-                    .fill(tint)
-                    .overlay(Circle().fill(StazaColor.textPrimary).padding(marker * 0.3))
-                    .overlay(Circle().strokeBorder(background, lineWidth: 2))
-                    .frame(width: marker, height: marker)
-                    .position(here)
-            }
-        }
-        .frame(height: marker)
-        .accessibilityElement()
-        .accessibilityValue(Text(fraction, format: .percent.precision(.fractionLength(0))))
-    }
-}
-
-/// Small capsule tag (Figma `Chip`). Used for rarity, status and categories.
-/// Tinted fill only (no border). A rarity chip adds pips, so it doesn't rely on colour alone.
+/// Small capsule tag (Figma `Chip`), for status. Tinted fill only, no border.
 struct StazaChip: View {
     let text: Text
     var systemImage: String? = nil
     var tint: Color = StazaColor.textMuted
-    var rarity: StazaRarity? = nil
-    private var speaksRarity = false
 
     init(_ key: LocalizedStringKey, systemImage: String? = nil, tint: Color = StazaColor.textMuted) {
         text = Text(key); self.systemImage = systemImage; self.tint = tint
@@ -268,22 +192,8 @@ struct StazaChip: View {
         text = Text(verbatim: verbatim); self.systemImage = systemImage; self.tint = tint
     }
 
-    /// Rarity chip: the rarity's colour, pips and name.
-    init(rarity: StazaRarity) {
-        text = Text(rarity.name); tint = rarity.color; self.rarity = rarity
-    }
-
-    /// A named item of a given rarity, e.g. a collectible. VoiceOver reads the name, then the rarity.
-    init(verbatim: String, systemImage: String? = nil, rarity: StazaRarity) {
-        text = Text(verbatim: verbatim); self.systemImage = systemImage; tint = rarity.color; self.rarity = rarity
-        speaksRarity = true
-    }
-
     var body: some View {
         HStack(spacing: 5) {
-            if let rarity {
-                StazaRarityPips(rarity: rarity)
-            }
             if let systemImage {
                 Image(systemName: systemImage).font(.caption2.weight(.semibold)).accessibilityHidden(true)
             }
@@ -294,13 +204,6 @@ struct StazaChip: View {
         .padding(.vertical, 5)
         .background(tint.opacity(0.18), in: Capsule())
         .accessibilityElement(children: .combine)
-        .accessibilityValue(rarityValue)
-    }
-
-    /// Named items add the rarity after their name; a rarity chip already says it in its text.
-    private var rarityValue: Text {
-        guard let rarity, speaksRarity else { return Text(verbatim: "") }
-        return Text(rarity.name)
     }
 }
 
@@ -355,18 +258,6 @@ struct StazaLoadingView: View {
     }
 }
 
-extension View {
-    /// Shows a layout filled with sample content as a redacted loading placeholder: not
-    /// interactive, and one "loading" element for VoiceOver instead of the sample text.
-    func stazaLoadingPlaceholder(_ label: LocalizedStringKey) -> some View {
-        redacted(reason: .placeholder)
-            .disabled(true)
-            .allowsHitTesting(false)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text(label))
-    }
-}
-
 /// Centred icon, title, message and optional action, used for empty and error states.
 struct StazaStateView<Actions: View>: View {
     var systemImage: String
@@ -406,7 +297,7 @@ extension StazaStateView where Actions == EmptyView {
 struct StazaErrorView: View {
     let title: LocalizedStringKey
     let message: String
-    var retryTitle: LocalizedStringKey = "home.error.retry"
+    var retryTitle: LocalizedStringKey = "action.retry"
     let retry: () -> Void
 
     var body: some View {
@@ -414,47 +305,4 @@ struct StazaErrorView: View {
             Button(retryTitle, action: retry).buttonStyle(.stazaSecondary)
         }
     }
-}
-
-/// Placeholder body for tabs whose feature screens are built later.
-struct PlaceholderScreen: View {
-    let title: LocalizedStringKey
-    let systemImage: String
-
-    var body: some View {
-        ScrollView {
-            StazaStateView(systemImage: systemImage, tint: StazaColor.accent, title: Text(title), message: Text("placeholder.comingSoon"))
-                .padding(StazaSpacing.md)
-        }
-        .stazaScreen()
-    }
-}
-
-#Preview("Components") {
-    ScrollView {
-        VStack(alignment: .leading, spacing: StazaSpacing.md) {
-            SectionHeader("home.quests.header") { Text(verbatim: "All rides ›") }
-            StazaCard {
-                VStack(alignment: .leading, spacing: StazaSpacing.sm) {
-                    HeroNumber(text: "7")
-                    TrailProgress(value: 0.62, background: StazaColor.surface)
-                    StazaProgressBar(value: 0.62)
-                    MetricLine(items: ["842 m", "26.2 km/h", "5 collected"])
-                }
-            }
-            HStack { StatTile(label: "home.quests.header", value: "18.450"); StatTile(label: "home.quests.header", value: "4 days") }
-            HStack {
-                StazaChip(verbatim: "Castle Gate", systemImage: "building.columns.fill", rarity: .rare)
-                StazaChip(rarity: .epic)
-            }
-            HStack { ForEach(StazaRarity.allCases, id: \.self) { StazaChip(rarity: $0) } }
-            StazaCard(tint: StazaColor.rarityEpic) { Text(verbatim: "Turmberg Summit").font(StazaFont.headline) }
-            Button("action.addActivity", systemImage: "plus") {}.buttonStyle(.stazaPrimaryWide)
-            Button("home.error.retry") {}.buttonStyle(.stazaSecondary)
-            StazaErrorView(title: "home.error.title", message: "The network connection was lost.") {}
-        }
-        .padding(StazaSpacing.md)
-    }
-    .stazaScreen()
-    .preferredColorScheme(.dark)
 }

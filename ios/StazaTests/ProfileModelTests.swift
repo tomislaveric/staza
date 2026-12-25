@@ -18,27 +18,25 @@ final class ProfileModelTests: XCTestCase {
         return (ProfileModel(api: client, auth: auth), transport, state, store)
     }
 
-    private let profileJSON = #"{"displayName":"Ada","progress":{"totalXp":120,"level":3,"progressPercent":40},"distanceMeters":5000,"activityCount":2,"flowlineCount":1,"collectibles":{"totalCollectibles":10,"discoveredCount":4}}"#
+    private let profileJSON = #"{"displayName":"Ada","distanceMeters":5000,"activityCount":2,"collectedCount":4}"#
 
-    func testLoadFetchesProfileCapabilitiesAndPasskeys() async {
+    func testLoadFetchesProfileAndPasskeys() async {
         let (model, transport, _, _) = makeModel([
             .init(status: 200, body: profileJSON),
-            .init(status: 200, body: #"{"titles":[{"id":"t","label":"Scout"}],"badges":[]}"#),
             .init(status: 200, body: #"[{"id":"p1","name":"Phone","createdAt":"2026-01-01T00:00:00Z","lastUsedAt":null}]"#),
             .init(status: 200, body: #"{"authenticated":true,"user":{"email":"a@b.c","emailVerified":true},"devTools":true}"#)
         ])
         await model.load()
         XCTAssertEqual(model.profile?.displayName, "Ada")
-        XCTAssertEqual(model.capabilities?.titles.map(\.label), ["Scout"])
+        XCTAssertEqual(model.profile?.collectedCount, 4)
         XCTAssertEqual(model.passkeys.map(\.id), ["p1"])
         XCTAssertTrue(model.devTools)
-        XCTAssertEqual(transport.requests.map { $0.url?.path }, ["/api/player/profile", "/api/player/capabilities", "/api/auth/passkeys", "/api/auth/session"])
+        XCTAssertEqual(transport.requests.map { $0.url?.path }, ["/api/player/profile", "/api/auth/passkeys", "/api/auth/session"])
     }
 
     func testDevToolsHiddenWhenSessionOmitsFlag() async {
         let (model, _, _, _) = makeModel([
             .init(status: 200, body: profileJSON),
-            .init(status: 200, body: #"{"titles":[],"badges":[]}"#),
             .init(status: 200, body: "[]"),
             .init(status: 200, body: #"{"authenticated":true,"user":{"email":"a@b.c","emailVerified":true}}"#)
         ])

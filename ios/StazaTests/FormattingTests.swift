@@ -19,4 +19,9 @@ final class FormattingTests: XCTestCase {
         XCTAssertFalse(englishInGermany.contains("6."), englishInGermany)
         XCTAssertTrue(ActivityStyle.overlineDate(date, locale: Locale(identifier: "de_DE")).contains("Dez"))
     }
+
+    func testKilometresHaveOneDecimalBelowAHundred() {
+        XCTAssertEqual(StazaFormat.kilometres(64_230, locale: Locale(identifier: "de_DE")), "64,2 km")
+        XCTAssertEqual(StazaFormat.kilometres(137_331, locale: Locale(identifier: "en_US")), "137 km")
+    }
 }
