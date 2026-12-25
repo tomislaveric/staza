@@ -19,50 +19,87 @@ private struct AuthForm: View {
     @FocusState private var focused: Bool
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: StazaSpacing.lg) {
-                header
-
-                if model.mode == .signIn {
-                    Button { Task { await model.signInWithPasskey() } } label: {
-                        Label("auth.passkey.signIn", systemImage: "person.badge.key.fill")
+        GeometryReader { screen in
+            ScrollView {
+                VStack(spacing: StazaSpacing.md) {
+                    form.frame(minHeight: screen.size.height, alignment: .bottom)
+                    // Below the first screen, so that a developer sees what a player sees.
+                    if model.mode == .signIn && !model.devAccounts.isEmpty {
+                        devSignIn.padding([.horizontal, .bottom], StazaSpacing.md)
                     }
-                    .buttonStyle(.stazaPrimaryWide)
-                    .disabled(model.isBusy)
-                    .accessibilityIdentifier("passkeySignInButton")
-
-                    AuthDivider()
                 }
-
-                switch model.step {
-                case .enterEmail: emailStep
-                case .enterCode(let email): codeStep(email: email)
-                }
-
-                if model.notice == .noAccountFound {
-                    Text("auth.noAccountFound")
-                        .font(StazaFont.subheadline)
-                        .foregroundStyle(StazaColor.textMuted)
-                        .accessibilityIdentifier("authNotice")
-                }
-
-                if let message = model.errorMessage {
-                    AuthErrorRow(message: message)
-                        .accessibilityIdentifier("authError")
-                }
-
-                modeSwitch
-
-                if model.mode == .signIn && !model.devAccounts.isEmpty { devSignIn }
             }
-            .padding(.horizontal, StazaSpacing.md)
-            .padding(.top, StazaSpacing.xl)
-            .padding(.bottom, StazaSpacing.lg)
-            .animation(.snappy, value: model.mode)
+            .scrollBounceBehavior(.basedOnSize)
+            .scrollDismissesKeyboard(.interactively)
         }
-        .scrollDismissesKeyboard(.interactively)
+        .background(alignment: .top) {
+            // Stays where it is when the keyboard comes: the text moves over it.
+            AuthBackdrop()
+                .containerRelativeFrame(.vertical, alignment: .top) { height, _ in height * 0.44 }
+                // Below the camera, and to the right of the logo.
+                .offset(x: 44, y: 28)
+                .ignoresSafeArea()
+        }
         .stazaScreen()
         .task { await model.loadDevAccounts() }
+    }
+
+    /// Text and fields stay readable wherever they lie on the city. Reaches below the content, for pulling it up.
+    private var shade: some View {
+        VStack(spacing: 0) {
+            LinearGradient(colors: [StazaColor.canvas.opacity(0), StazaColor.canvas.opacity(0.9)], startPoint: .top, endPoint: .bottom)
+                .frame(height: 112)
+            StazaColor.canvas.opacity(0.9)
+        }
+        .padding(.bottom, -400)
+        .allowsHitTesting(false)
+    }
+
+    private var form: some View {
+        VStack(alignment: .leading, spacing: StazaSpacing.lg) {
+            header
+
+            if model.mode == .signIn {
+                Button { Task { await model.signInWithPasskey() } } label: {
+                    Label("auth.passkey.signIn", systemImage: "person.badge.key.fill")
+                }
+                .buttonStyle(StazaButtonStyle(kind: .primary, fullWidth: true, glows: model.step == .enterEmail))
+                .disabled(model.isBusy)
+                .accessibilityIdentifier("passkeySignInButton")
+
+                AuthDivider()
+            }
+
+            switch model.step {
+            case .enterEmail: emailStep
+            case .enterCode(let email): codeStep(email: email)
+            }
+
+            if model.notice == .noAccountFound {
+                Text("auth.noAccountFound")
+                    .font(StazaFont.subheadline)
+                    .foregroundStyle(StazaColor.textMuted)
+                    .accessibilityIdentifier("authNotice")
+            }
+
+            if let message = model.errorMessage {
+                AuthErrorRow(message: message)
+                    .accessibilityIdentifier("authError")
+            }
+
+            modeSwitch
+
+            Text(verbatim: LightRideBranding.credits)
+                .font(.caption2)
+                .foregroundStyle(StazaColor.textSubtle)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity)
+        }
+        .padding(.horizontal, StazaSpacing.md)
+        .padding(.top, StazaSpacing.xl)
+        .padding(.bottom, StazaSpacing.sm)
+        .background { shade }
+        .animation(.snappy, value: model.mode)
     }
 
     /// Dev sign-in, only on a developer's own computer (the simulator against localhost).
@@ -186,15 +223,16 @@ private struct AuthForm: View {
     }
 }
 
-/// The Staza S-trail mark and wordmark (`public/assets/logo-full.svg`).
+/// The S as a neon tube and the name. Drawn by `ios/design/render-brand.py`.
 private struct AuthLogoMark: View {
-    @ScaledMetric(relativeTo: .largeTitle) private var height: CGFloat = 44
+    @ScaledMetric(relativeTo: .largeTitle) private var height: CGFloat = 52
 
     var body: some View {
-        HStack(spacing: height * 0.3) {
-            StazaTrailMark()
-                .fill(StazaColor.accent)
-                .frame(width: height * StazaTrailMark.aspectRatio, height: height)
+        HStack(spacing: height * 0.04) {
+            // The picture has room for the shine around the S; the S itself starts at the edge of the text.
+            Image("StazaMark").resizable().scaledToFit().frame(height: height * 1.3)
+                .padding(.vertical, -height * 0.15)
+                .padding(.leading, -height * 0.15)
             Text(verbatim: "Staza")
                 .font(StazaFont.title.weight(.heavy))
                 .tracking(0.5)
@@ -202,39 +240,6 @@ private struct AuthLogoMark: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: "Staza"))
-    }
-}
-
-/// The S-shaped trail with a waypoint at each end, from `public/assets/favicon.svg`
-/// (80 × 80 viewBox), cropped to the drawing so it fills its frame.
-struct StazaTrailMark: Shape {
-    /// Bounds of the drawing inside the SVG viewBox: the trail's ends plus the waypoint radius.
-    private static let bounds = CGRect(x: 17, y: 10.3333, width: 46, height: 66)
-    static let aspectRatio = bounds.width / bounds.height
-
-    func path(in rect: CGRect) -> Path {
-        let scale = min(rect.width / Self.bounds.width, rect.height / Self.bounds.height)
-        let origin = CGPoint(
-            x: rect.midX - Self.bounds.width * scale / 2,
-            y: rect.midY - Self.bounds.height * scale / 2
-        )
-        func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
-            CGPoint(x: origin.x + (x - Self.bounds.minX) * scale, y: origin.y + (y - Self.bounds.minY) * scale)
-        }
-
-        var trail = Path()
-        trail.move(to: p(56.6667, 16.6667))
-        trail.addCurve(to: p(23.3333, 30), control1: p(56.6667, 16.6667), control2: p(23.3333, 16.6667))
-        trail.addCurve(to: p(56.6667, 56.6667), control1: p(23.3333, 43.3333), control2: p(56.6667, 43.3333))
-        trail.addCurve(to: p(23.3333, 70), control1: p(56.6667, 70), control2: p(23.3333, 70))
-        let stroke = trail.strokedPath(StrokeStyle(lineWidth: 5.33333 * scale, lineCap: .round))
-
-        let radius = 6.3333 * scale
-        var waypoints = Path()
-        for center in [p(56.6667, 16.6667), p(23.3333, 70)] {
-            waypoints.addEllipse(in: CGRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2))
-        }
-        return stroke.union(waypoints)
     }
 }
 
