@@ -1,7 +1,7 @@
 import Foundation
 import Observation
 
-struct PendingFitImport: Equatable, Sendable {
+struct PendingFitImport: Hashable, Sendable {
     let id = UUID()
     let fileName: String
     let fileURL: URL
@@ -17,10 +17,8 @@ final class AppContainer {
     let apiClient: APIClient
     let sessionManager: SessionManager
     let authService: AuthService
-    /// A .fit handed to the app from the share sheet / "Open in"; consumed by Add Activity.
-    var pendingImport: PendingFitImport?
-    /// A ride that was just imported and has not been shown as light ride yet.
-    var importedRide: ActivityHistoryItem?
+    /// The one full screen for new files and videos.
+    let overlay = ActivityOverlay()
     /// The ride the lit world should show; nil for the newest.
     var litWorldFocus: String?
     let lightStyles: LightStyleStore
@@ -42,12 +40,11 @@ final class AppContainer {
         authService = AuthService(api: client, session: manager, passkeys: passkeys ?? SystemPasskeyAuthorizer())
     }
 
+    /// A .fit handed to the app from the share sheet / "Open in".
     func receive(fileURL url: URL) {
         guard url.pathExtension.lowercased() == "fit" else { return }
         guard let staged = try? FitFileStaging.stage(url) else { return }
-        // A newer share replaces one that has not been picked up yet.
-        if let previous = pendingImport { FitFileStaging.discard(previous.fileURL) }
-        pendingImport = PendingFitImport(fileName: url.lastPathComponent, fileURL: staged)
+        overlay.open(.file(PendingFitImport(fileName: url.lastPathComponent, fileURL: staged)))
     }
 
     func playerDataChanged() {

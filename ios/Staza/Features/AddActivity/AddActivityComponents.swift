@@ -5,7 +5,6 @@ struct AddActivityOptionCard: View {
     let systemImage: String
     let title: LocalizedStringKey
     let caption: LocalizedStringKey
-    var isSelected = false
 
     var body: some View {
         HStack(spacing: StazaSpacing.md) {
@@ -14,7 +13,7 @@ struct AddActivityOptionCard: View {
                 Text(title).font(StazaFont.headline).foregroundStyle(StazaColor.textPrimary)
                 Text(caption)
                     .font(StazaFont.subheadline)
-                    .foregroundStyle(isSelected ? StazaColor.accent : StazaColor.textMuted)
+                    .foregroundStyle(StazaColor.textMuted)
                     .lineLimit(2)
             }
             .multilineTextAlignment(.leading)
@@ -27,7 +26,7 @@ struct AddActivityOptionCard: View {
         .padding(StazaSpacing.md)
         .frame(maxWidth: .infinity, minHeight: 88, alignment: .leading)
         .background(StazaColor.surface, in: shape)
-        .overlay(shape.strokeBorder(isSelected ? StazaColor.accent.opacity(0.6) : StazaColor.border, lineWidth: 1))
+        .overlay(shape.strokeBorder(StazaColor.border, lineWidth: 1))
         .contentShape(shape)
     }
 

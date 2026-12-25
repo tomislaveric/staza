@@ -177,22 +177,6 @@
         }
       }
     },
-    "addActivity.inspectFailed" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wir konnten die Sportart dieser Datei nicht erkennen. Bitte wähle sie vor dem Hochladen aus."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "We couldn't detect the sport of this file. Please choose it before uploading."
-          }
-        }
-      }
-    },
     "addActivity.processing" : {
       "localizations" : {
         "de" : {
@@ -205,22 +189,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Processing your activity…"
-          }
-        }
-      }
-    },
-    "addActivity.selected %@" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ausgewählt: %@"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Selected: %@"
           }
         }
       }
@@ -301,22 +269,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Import from Strava"
-          }
-        }
-      }
-    },
-    "addActivity.upload" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aktivität hochladen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Upload Activity"
           }
         }
       }

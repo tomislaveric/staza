@@ -5,9 +5,7 @@ struct ActivitiesView: View {
     @Environment(\.locale) private var locale
     @Environment(AppContainer.self) private var container
     @State private var model: ActivitiesModel?
-    @State private var openRide: ActivityHistoryItem?
     var onAddActivity: () -> Void = {}
-    var onShowWorld: (ActivityHistoryItem) -> Void = { _ in }
 
     var body: some View {
         ScrollView {
@@ -42,9 +40,6 @@ struct ActivitiesView: View {
                     .accessibilityIdentifier("addActivityButton")
             }
         }
-        .fullScreenCover(item: $openRide) { activity in
-            ActivityRideView(activity: activity) { onShowWorld(activity) }
-        }
         .task(id: container.dataRevision) {
             let model = self.model ?? ActivitiesModel(api: container.apiClient)
             self.model = model
@@ -65,7 +60,7 @@ struct ActivitiesView: View {
     }
 
     private func row(_ activity: ActivityHistoryItem) -> some View {
-        Button { openRide = activity } label: { rowCard(activity) }
+        Button { container.overlay.open(.activity(activity.id)) } label: { rowCard(activity) }
             .buttonStyle(.plain)
             .accessibilityIdentifier("activityRow")
     }

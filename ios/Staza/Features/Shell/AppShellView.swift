@@ -25,7 +25,14 @@ struct AppShellView: View {
     @State private var selection: AppTab = .world
     @Environment(AppContainer.self) private var container
     @State private var isAddingActivity = false
-    @State private var importedRide: ActivityHistoryItem?
+    /// True until the sheet is gone; only then can the overlay appear.
+    @State private var isAddSheetUp = false
+
+    /// Always the same identity, so the cover stays when one route follows another.
+    private struct Shown: Identifiable {
+        let id = "overlay"
+        let route: ActivityOverlay.Route
+    }
 
     var body: some View {
         TabView(selection: $selection) {
@@ -40,32 +47,35 @@ struct AppShellView: View {
             }
         }
         .tint(StazaColor.accent)
-        .sheet(isPresented: $isAddingActivity, onDismiss: showImportedRide) {
+        .sheet(isPresented: $isAddingActivity, onDismiss: { isAddSheetUp = false }) {
             AddActivityView()
+                .onAppear { isAddSheetUp = true }
                 .presentationBackground(StazaColor.canvas)
                 .presentationCornerRadius(StazaRadius.panel)
         }
-        // Upload, video, world: the import closes its sheet, the ride lights up, then the map shows it.
-        .onChange(of: container.importedRide) { _, ride in
-            if ride != nil { isAddingActivity = false }
+        .onChange(of: container.overlay.current) { _, route in
+            if route != nil { isAddingActivity = false }
         }
-        .fullScreenCover(item: $importedRide, onDismiss: showWorld) { ActivityRideView(activity: $0) {} }
-        .onChange(of: container.pendingImport, initial: true) { _, pending in
-            // During a light ride a shared file waits until the ride is closed.
-            if pending != nil, importedRide == nil, container.importedRide == nil { isAddingActivity = true }
+        .fullScreenCover(item: shown) { ActivityOverlayView(route: $0.route, onShowWorld: showWorld) }
+    }
+
+    private var shown: Binding<Shown?> {
+        Binding {
+            isAddingActivity || isAddSheetUp ? nil : container.overlay.current.map(Shown.init)
+        } set: {
+            if $0 == nil { closeOverlay() }
         }
     }
 
-    private func showImportedRide() {
-        guard let ride = container.importedRide else { return }
-        container.importedRide = nil
-        container.litWorldFocus = ride.id
-        importedRide = ride
+    private func closeOverlay() {
+        container.overlay.close()
+        container.playerDataChanged()
     }
 
-    private func showWorld() {
+    private func showWorld(_ activityId: String) {
+        container.litWorldFocus = activityId
         selection = .world
-        if container.pendingImport != nil { isAddingActivity = true }
+        closeOverlay()
     }
 
     @ViewBuilder
@@ -73,10 +83,7 @@ struct AppShellView: View {
         switch tab {
         case .world: LitWorldView(onAddActivity: { isAddingActivity = true })
         case .activities:
-            ActivitiesView(onAddActivity: { isAddingActivity = true }) { activity in
-                container.litWorldFocus = activity.id
-                selection = .world
-            }
+            ActivitiesView(onAddActivity: { isAddingActivity = true })
         case .profile: ProfileView()
         }
     }

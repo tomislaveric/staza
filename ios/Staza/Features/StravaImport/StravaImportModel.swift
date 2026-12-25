@@ -89,7 +89,8 @@ final class StravaImportModel {
     private(set) var state: State = .loading
     private(set) var importingID: String?
     private(set) var importError: String?
-    private(set) var imported: ActivityHistoryItem?
+    /// Id of the activity that was just imported.
+    private(set) var imported: String?
     private let api: APIClient
     private let authenticator: StravaWebAuthenticating
 
@@ -165,7 +166,7 @@ final class StravaImportModel {
         defer { importingID = nil }
         do {
             let response: ImportedActivityResponse = try await api.post("/api/integrations/strava/activities/\(activity.id)/import", as: ImportedActivityResponse.self)
-            imported = try await api.get("/api/activities/\(response.activity.id)", as: ActivityHistoryItem.self)
+            imported = response.activity.id
             await loadActivities()
         } catch {
             importError = describe(error)

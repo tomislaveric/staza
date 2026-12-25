@@ -10,10 +10,8 @@ struct StravaImportView: View {
         .navigationTitle("strava.title")
         .navigationBarTitleDisplayMode(.inline)
         .onChange(of: model?.imported) { _, imported in
-            guard let imported else { return }
-            container.playerDataChanged()
-            // The shell closes the import and shows the ride.
-            container.importedRide = imported
+            // The shell closes this sheet before the video appears.
+            if let imported { container.overlay.open(.activity(imported)) }
         }
         .task {
             if model == nil {

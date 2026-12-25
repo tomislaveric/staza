@@ -9,7 +9,6 @@ final class StravaImportModelTests: XCTestCase {
     }
 
     private let activity = #"{"id":"1001","name":"Ride","activityType":"cycling","beforeJourneyStart":false}"#
-    private let history = #"{"id":"a1","type":"cycling","title":"Ride","startedAt":"2026-01-02T08:00:00.000Z","collectedCount":0}"#
 
     private func model(_ stubs: [StubTransport.Stub], auth: Result<URL, StravaAuthError> = .failure(.cancelled)) -> (StravaImportModel, StubTransport) {
         let transport = StubTransport(stubs)
@@ -66,17 +65,16 @@ final class StravaImportModelTests: XCTestCase {
         XCTAssertEqual(cancelled.state, .disconnected(message: nil))
     }
 
-    func testImportLoadsProcessedActivity() async {
+    func testImportKeepsTheIdAndReloadsTheList() async {
         let (model, transport) = model([
             .init(status: 201, body: #"{"activity":{"id":"a1"},"inserted":true}"#),
-            .init(status: 200, body: history),
             .init(status: 200, body: #"{"activities":[]}"#)
         ])
         let item = try! JSONDecoder().decode(StravaRecentActivity.self, from: Data(activity.utf8))
         await model.importActivity(item)
-        XCTAssertEqual(model.imported?.id, "a1")
+        XCTAssertEqual(model.imported, "a1")
         XCTAssertEqual(transport.requests[0].url?.path, "/api/integrations/strava/activities/1001/import")
-        XCTAssertEqual(transport.requests[1].url?.path, "/api/activities/a1")
+        XCTAssertEqual(transport.requests[1].url?.path, "/api/integrations/strava/activities")
     }
 
     func testReconnectRequiredReturnsToDisconnected() async {
