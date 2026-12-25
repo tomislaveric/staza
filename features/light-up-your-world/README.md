@@ -18,14 +18,16 @@ server and the clients much simpler.
 
 | Area | What it shows |
 |---|---|
-| **World** | Everything the player has lit, visited places as glowing shapes, and the flashlight |
-| **Activities** | All activities; each opens its light ride, where the style is chosen and the video is shared |
-| **Collection** | Passes, castles, peaks and other places: visited ones glow, detected ones are outlines |
+| **My World** ("Meine Welt") | Everything the player has lit, visited places as glowing shapes, new activities, and the flashlight |
+| **Trails** ("Spuren") | All activities; each opens its light ride, where the style is chosen and the video is shared |
+| **Collection** ("Sammlung") | Passes, castles, peaks and other places: visited ones glow, detected ones are outlines |
+| **Profile** ("Profil") | Account, connections (Strava, later Garmin and others) and settings |
 
-Account, connections (Strava, later Garmin and others) and settings stay reachable, but are not an area of their own.
+The app starts in My World. The tab of the Collection appears together with its feature.
 
-**The loop:** an activity arrives → watch the video and choose a style → the area glows in the world → point the
-flashlight at a dark area → go there.
+**The loop:** an activity arrives → watch the video and choose a style → **share the video** → the area glows in the
+world → point the flashlight at a dark area → go there. The way from arriving to sharing:
+[new-activity-flow](../new-activity-flow/README.md).
 
 ## Places
 
@@ -146,8 +148,8 @@ Steps 3 to 8 each become their own feature with their own plan.
 3. [x] Personal highlights: find them on the server, stage them in the light ride ([personal-highlights](../personal-highlights/README.md)).
 4. [ ] Collection: visited places as shapes in the world and as an overview.
 5. [ ] Flashlight: detected places, charges, beam, glimmer.
-6. [ ] New structure of the app with World, Activities and Collection. World, Activities and Profile exist.
-7. [ ] Automatic import and push. Apply for access to Garmin's interface early, because it needs approval.
+6. [ ] New structure of the app with My World, Trails, Collection and Profile. All but the Collection exist.
+7. [ ] Automatic import and push, stage 2 of [new-activity-flow](../new-activity-flow/README.md). Apply for access to Garmin's interface early, because it needs approval.
 8. [ ] Earned and purchased styles.
 9. [ ] Test with real players, also with some who do not ride.
 10. [x] Delete area by area: web app, GoPro rendering, route planning, quests, Skill Atlas, XP and Flowlines.

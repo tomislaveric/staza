@@ -60,10 +60,9 @@ Proposed after the trial of the look and confirmed by the user, 2026-12-25:
   places, oldest first; `POST /api/activities/:id/light-style` changes the colour.
 - **iOS:** `LitWorldModel` loads, `LitWorldTiles` answers MapLibre's tile requests inside the app, `LitWorldRenderer` draws.
   `LightStyleStore` saves the colour; the last of several fast choices wins, a failure is shown in the video.
-- **Flow:** the import sets `AppContainer.importedRide`; `AppShellView` closes the sheet, shows the light ride
-  (`ImportedRideView`) and then opens the world. "See it in my world" is there from the first moment, also when a
-  ride is too short for a video.
-- **All activities** moved from the hidden Progress tab to Profile.
+- **Flow:** changed by [new-activity-flow](../new-activity-flow/README.md). Upload, video and end picture are one overlay
+  (`ActivityOverlay`); "See it in my world" is on the end picture and opens the world at that ride.
+- **All activities** have their own tab, Trails.
 - **Same light at every zoom:** a ride lights 820 m around it, no matter how far away the map is. At first the light
   was at least 64 points wide on the screen; zoomed out to Europe, one ride near Karlsruhe lit everything up to
   Zürich (found on 2026-12-25, fixed). Very far out the light is only as wide as the line of the ride.

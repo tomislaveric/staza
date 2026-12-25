@@ -2,7 +2,8 @@
 
 One simple way from a new activity to its video, to sharing it, and to the lit world.
 
-**Status:** flow approved by the user on 2026-12-25. Stage 1 is planned in detail and waits for approval. Nothing is built. Concept:
+**Status:** flow approved by the user on 2026-12-25. Stage 1 is built for iOS and checked in the
+simulator; sharing on a real iPhone is still open. Stage 2 (automatic import, notifications) is not built. Concept:
 [light-up-your-world](../light-up-your-world/README.md).
 
 ## Goal
@@ -47,8 +48,9 @@ The Collection tab appears together with the collection feature. Until then ther
   distance. No place names, because the text is visible on the lock screen.
 - A tap opens the video of that activity directly, without the card. This also works when the app was closed. If the player is signed
   out, the video opens after signing in.
-- If a video is already open, the tapped one replaces it. While a file is uploading or a video is being made for sharing, it waits
-  and opens when the player closes the overlay, so the video of the upload is not skipped.
+- If a video is already open, the tapped one replaces it. While a file is not imported yet or a video is being made for sharing, it
+  waits and opens when the player closes the overlay, so no file is lost and the video of the upload is not skipped. A file that
+  waits for its sport or has failed counts too: it stays until it is imported or closed with ✕.
 - While the app is open in the foreground, no banner appears; the card does.
 
 ### Starting the app without the notification
@@ -186,18 +188,18 @@ tests `src/persistence/activityRepository.test.ts`, `src/activitySummary.test.ts
 - `POST /api/activities/:id/opened` → `{ "opened": true }` or 404.
 - `POST /api/activities/noticed` with `{ "ids": string[] }`, 1 to 100 entries → `{ "noticed": true }`, otherwise 400.
 
-- [ ] Write the failing repository tests:
+- [x] Write the failing repository tests:
   - `"a new activity is neither noticed nor opened"`: `toMatchObject({ isNoticed: false, isOpened: false })`
   - `"opening also counts as noticed, and a second time changes nothing"`: `opened_at` in the database is the same after both calls
   - `"notices only the given activities"`: of two, only the given one has `isNoticed: true`, and both have `isOpened: false`
   - `"another player can neither open nor notice an activity"`: `markOpened` is `false`, both times stay null
   - `"activities from before the update are not new"`: run the migration's `up` on a row without times, both are true afterwards
-- [ ] Run the persistence tests; the new ones fail because the methods are missing.
-- [ ] Append migration `101_new_activities`: `noticed_at` and `opened_at`, both `TIMESTAMPTZ` and nullable; existing rows get
+- [x] Run the persistence tests; the new ones fail because the methods are missing.
+- [x] Append migration `101_new_activities`: `noticed_at` and `opened_at`, both `TIMESTAMPTZ` and nullable; existing rows get
   `created_at` in both. Implement the two methods and routes, following `setLightStyle` and its route. Add both columns to the account
   export in `auth.ts`.
-- [ ] Server tests and persistence tests pass.
-- [ ] Commit `Server: remember which activities were noticed and opened`.
+- [x] Server tests and persistence tests pass.
+- [x] Commit `Server: remember which activities were noticed and opened`.
 
 ### Task 2: the video plays once and can be sought
 
@@ -211,21 +213,21 @@ test `ios/StazaTests/LightRideTests.swift`.
   once, so that drawing resumes.
 - `func advance(now:timeline:isReady:) -> Double`, signature as today
 
-- [ ] Move clock and Metal view to the new file without a change; iOS tests pass.
-- [ ] Write the failing tests:
+- [x] Move clock and Metal view to the new file without a change; iOS tests pass.
+- [x] Write the failing tests:
   - `testClockStopsAtTheEnd`: advancing 1 s past the duration in 0.1 s steps returns exactly `timeline.duration`, `isFinished` is true,
     and further steps keep both
   - `testReplayWaitsUntilTheBeginningIsLoaded`: after the end, `replay()` with `isReady` false still returns the duration; with true
     it returns 0; `isFinished` is false from the call on
   - `testSkipToEndWaitsAndThenFinishes`: the same towards the end, `showsTitle` and `isFinished` true afterwards
   - `testTheEndPictureHasItsCity`: `plan.ids(at: timeline.duration)` is not empty for the 3 km ride of the existing stream test
-- [ ] Run them; they fail.
-- [ ] Implement with one optional target time in the clock. In `LightRideStream.update`, delete the rule that asks for the
+- [x] Run them; they fail.
+- [x] Implement with one optional target time in the clock. In `LightRideStream.update`, delete the rule that asks for the
   beginning again near the end.
-- [ ] `LightRideModel.show`: wait for `waitUntilReady(time: 0)` also when the clip is already in `clips`, because its beginning was dropped.
-- [ ] Metal view: `isPaused` also when `clock.isFinished`. While paused at the end, draw exactly one frame when the style or the
+- [x] `LightRideModel.show`: wait for `waitUntilReady(time: 0)` also when the clip is already in `clips`, because its beginning was dropped.
+- [x] Metal view: `isPaused` also when `clock.isFinished`. While paused at the end, draw exactly one frame when the style or the
   drawable size changes.
-- [ ] iOS tests pass. Commit `iOS light ride: play once and stop on the last picture`.
+- [x] iOS tests pass. Commit `iOS light ride: play once and stop on the last picture`.
 
 ### Task 3: one overlay from file to video
 
@@ -262,27 +264,27 @@ test `ios/StazaTests/LightRideTests.swift`.
 Rules: `open` replaces what is shown unless `isBusy`; then the route waits until the overlay is closed. Waiting routes are shown in
 order, without duplicates. A file that leaves the overlay without being imported is discarded from staging.
 
-- [ ] Write the failing overlay tests: `testOpenShowsAtOnce`, `testOpenReplacesAnIdleVideo`, `testWhileBusyRoutesWaitInOrder` (two files
+- [x] Write the failing overlay tests: `testOpenShowsAtOnce`, `testOpenReplacesAnIdleVideo`, `testWhileBusyRoutesWaitInOrder` (two files
   and one activity while busy; after each `close()` the next one is `current`), `testTheSameRouteWaitsOnce`,
   `testFinishImportTurnsTheUploadIntoTheVideo` (`current == .activity("a1")`, waiting routes untouched),
   `testReplacedFileIsDiscarded` (the staged file no longer exists).
-- [ ] Adapt and extend the import tests:
+- [x] Adapt and extend the import tests:
   - `testKnownSportUploadsWithoutAQuestion`: inspect returns `running` → `.imported("a1")`, the body holds `running`, exactly two requests
   - `testUnknownSportAsksBeforeUploading`: inspect returns `{}` → `.needsSport`, no import request; after `choose(.hiking)` it
     holds `hiking`
   - `testUnreadableFileFailsWithTheServersReason`: inspect returns 400 with `Bad FIT` → `.failed("Bad FIT")`, no import request
   - `testRetryKeepsKeyAndSport`: import returns 500, then 201 → both requests have the same `Idempotency-Key` and sport
-- [ ] Run them; they fail.
-- [ ] Implement both types. The extra request for the activity after the upload goes, because the overlay opens it by id.
-- [ ] `ActivityOverlayView(onShowWorld: (String) -> Void)`: for a file the phases on black in the look of today's upload card, with ✕ at the top
+- [x] Run them; they fail.
+- [x] Implement both types. The extra request for the activity after the upload goes, because the overlay opens it by id.
+- [x] `ActivityOverlayView(onShowWorld: (String) -> Void)`: for a file the phases on black in the look of today's upload card, with ✕ at the top
   right; `needsSport` shows three buttons, a tap starts the upload; `failed` shows the message and "Erneut versuchen". For an activity
   `ActivityRideView`, with the route as view identity. ✕ during an upload cancels it.
-- [ ] `AppShellView`: one `fullScreenCover` for the overlay. The "+" sheet closes first when the overlay has something to show,
+- [x] `AppShellView`: one `fullScreenCover` for the overlay. The "+" sheet closes first when the overlay has something to show,
   and the cover appears after the sheet is gone. "In meiner Welt ansehen" sets `litWorldFocus`, selects the World tab and closes. ✕
   closes and leaves the tab as it is. Closing calls `playerDataChanged()`.
-- [ ] `AddActivityView` keeps only the choice of file or Strava: a chosen file is staged and opened in the overlay; sport, progress and
+- [x] `AddActivityView` keeps only the choice of file or Strava: a chosen file is staged and opened in the overlay; sport, progress and
   upload button go. A finished Strava import and a tap in the activity list open the overlay by id.
-- [ ] Remove unused strings. iOS tests pass. Commit `iOS new activity: one overlay from the file to the video`.
+- [x] Remove unused strings. iOS tests pass. Commit `iOS new activity: one overlay from the file to the video`.
 
 ### Task 4: the app knows what is new
 
@@ -303,14 +305,14 @@ order, without duplicates. A file that leaves the overlay without being imported
 
 `ActivityHistoryItem` gets `isNoticed: Bool?` and `isOpened: Bool?`; missing means true. `AppContainer.newActivities` holds the store.
 
-- [ ] Write the failing tests: `testCardHoldsOnlyWhatWasNotNoticed`, `testOpenedLeavesCardAndDotAtOnce` (before the server
+- [x] Write the failing tests: `testCardHoldsOnlyWhatWasNotNoticed`, `testOpenedLeavesCardAndDotAtOnce` (before the server
   answers), `testSettleSendsOnlyWhatTheCardShowed` (body `{"ids":["a2","a1"]}`), `testSettledKeepsItsDot`,
   `testAFailedReportIsSentAgainWithTheNextLoad` (meanwhile the card stays away), `testFirstLoadReportsNothingNew`,
   `testFailedLoadKeepsTheCard`.
-- [ ] Run them; they fail. Implement: what was opened or settled on this device counts at once, and is sent again until the server has it.
-- [ ] The shell loads the store on every `dataRevision` and whenever the app becomes active; when `load()` returns true after becoming
+- [x] Run them; they fail. Implement: what was opened or settled on this device counts at once, and is sent again until the server has it.
+- [x] The shell loads the store on every `dataRevision` and whenever the app becomes active; when `load()` returns true after becoming
   active, it calls `playerDataChanged()`. `ActivityRideView` reports `opened` once the detail is loaded.
-- [ ] iOS tests pass. Commit `iOS new activity: know what is new and what was opened`.
+- [x] iOS tests pass. Commit `iOS new activity: know what is new and what was opened`.
 
 ### Task 5: controls and end picture
 
@@ -331,17 +333,17 @@ struct LightRideChrome: Equatable {
 | Playing, tapped or VoiceOver | ✓ | ✓ | – | – | – |
 | End | ✓ | – | ✓ | ✓ | ✓ |
 
-- [ ] Write `testChromeForEachMoment` with the table above; it fails.
-- [ ] Implement. A tap shows the controls for 4 seconds, a style choice starts the 4 seconds again, a second tap hides them. ✕ and credits are
+- [x] Write `testChromeForEachMoment` with the table above; it fails.
+- [x] Implement. A tap shows the controls for 4 seconds, a style choice starts the 4 seconds again, a second tap hides them. ✕ and credits are
   always visible.
-- [ ] End picture from top to bottom: ↻ left and ✕ right, title block, mode, styles, `.stazaPrimaryWide` "Video teilen" with the
+- [x] End picture from top to bottom: ↻ left and ✕ right, title block, mode, styles, `.stazaPrimaryWide` "Video teilen" with the
   share symbol, `.stazaSecondary` "In meiner Welt ansehen", credits. The small share symbol at the top goes.
-- [ ] ↻ calls `replay()`, "Zum Ende" calls `skipToEnd()`. A new mode plays from its start.
-- [ ] `overlay.isBusy` is true while `share.isMaking` or `share.video != nil`.
-- [ ] When the video cannot be shown, for example because the activity is too short, the message keeps the button for the world and offers no sharing.
-- [ ] Strings: `lightRide.share` → "Video teilen" / "Share video"; new `lightRide.skip` "Zum Ende" / "Skip to end" and `lightRide.replay`
+- [x] ↻ calls `replay()`, "Zum Ende" calls `skipToEnd()`. A new mode plays from its start.
+- [x] `overlay.isBusy` is true while `share.isMaking` or `share.video != nil`.
+- [x] When the video cannot be shown, for example because the activity is too short, the message keeps the button for the world and offers no sharing.
+- [x] Strings: `lightRide.share` → "Video teilen" / "Share video"; new `lightRide.skip` "Zum Ende" / "Skip to end" and `lightRide.replay`
   "Noch einmal" / "Play again".
-- [ ] iOS tests pass. Commit `iOS light ride: share from the end picture`.
+- [x] iOS tests pass. Commit `iOS light ride: share from the end picture`.
 
 ### Task 6: Spuren, card and first start
 
@@ -352,17 +354,17 @@ struct LightRideChrome: Equatable {
 `AddActivityView(start: AddActivityView.Start)` with `enum Start { case choice, file, strava }`; `file` opens the file picker at once,
 `strava` the Strava page.
 
-- [ ] Tab and page title: "Spuren" / "Trails", symbol `point.topleft.down.to.point.bottomright.curvepath`.
-- [ ] Dot in `StazaColor.accent` at rows for which `isUnopened` is true, read by VoiceOver as "Neu" / "New".
-- [ ] `NewActivityCard(activities: [ActivityHistoryItem], onOpen: () -> Void, onSettle: () -> Void)`, at the bottom of My World above the
+- [x] Tab and page title: "Spuren" / "Trails", symbol `point.topleft.down.to.point.bottomright.curvepath`.
+- [x] Dot in `StazaColor.accent` at rows for which `isUnopened` is true, read by VoiceOver as "Neu" / "New".
+- [x] `NewActivityCard(activities: [ActivityHistoryItem], onOpen: () -> Void, onSettle: () -> Void)`, at the bottom of My World above the
   credits, whatever state the map is in:
   - one: "Neue Aktivität" / "New activity", below it the distance when known, button "Ansehen" / "Watch"
   - several: "%lld neue Aktivitäten" / "%lld new activities", same button
   - a tap settles all and opens the newest; swiping sideways by more than 80 points settles; VoiceOver action "Ausblenden" / "Dismiss"
-- [ ] Empty world: main button "Strava verbinden" / "Connect Strava", second button "Datei hochladen" / "Upload a file". The card is still
+- [x] Empty world: main button "Strava verbinden" / "Connect Strava", second button "Datei hochladen" / "Upload a file". The card is still
   shown when an activity has no visible route.
-- [ ] Extend the store tests: `testOpeningTheNewestOfThreeSettlesAllAndKeepsTwoDots`.
-- [ ] iOS tests pass. Commit `iOS world: card for new activities, activities are called Spuren`.
+- [x] Extend the store tests: `testOpeningTheNewestOfThreeSettlesAllAndKeepsTwoDots`.
+- [x] iOS tests pass. Commit `iOS world: card for new activities, activities are called Spuren`.
 
 ### Task 7: the whole flow by hand, documents
 
@@ -370,9 +372,11 @@ struct LightRideChrome: Equatable {
   unreadable file, then retry; a second file shared during an upload; ✕ during processing, then the card appears; three new
   activities, card tapped and card swiped; reinstall, nothing comes back; a file shared while a sheet in Profile is open; Reduce Motion;
   VoiceOver; the largest text size on the end picture.
+  Done on 2026-12-25, mostly in German, except: VoiceOver spoken aloud, a real Strava account, and a shared file while registering
+  (the passkey sheet opens at the same moment).
 - [ ] Sharing on a real iPhone with the user, since the simulator has no Instagram or WhatsApp.
-- [ ] Update `light-up-your-world` (tabs, the loop), the flow in `lit-world`, and add this feature to the list in the root `README.md`.
-- [ ] Commit `Docs: the flow for new activities`.
+- [x] Update `light-up-your-world` (tabs, the loop), the flow in `lit-world`, and add this feature to the list in the root `README.md`.
+- [x] Commit `Docs: the flow for new activities`.
 
 ### Stage 2: arriving by itself (outline)
 
