@@ -10,6 +10,7 @@ struct ReplayView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(AppContainer.self) private var container
     @State private var model: ReplayModel?
+    @State private var showsLightRide = false
     let detail: ActivityDetail
     /// Scrolls the enclosing screen to an anchor (`mapAnchor`, `collectionAnchor`).
     var scrollTo: (String) -> Void = { _ in }
@@ -18,6 +19,7 @@ struct ReplayView: View {
         VStack(alignment: .leading, spacing: StazaSpacing.lg) {
             if let model {
                 mapPanel(model).id(Self.mapAnchor)
+                lightRideButton(model)
                 RideCollectionSection(model: model) { scrollTo(Self.mapAnchor) }
                     .id(Self.collectionAnchor)
             } else {
@@ -39,6 +41,22 @@ struct ReplayView: View {
         .onChange(of: reduceMotion) { _, value in model?.reduceMotion = value }
         .onDisappear { model?.pause() }
         .accessibilityIdentifier("activityDetailReplay")
+    }
+
+    private func lightRideButton(_ model: ReplayModel) -> some View {
+        Button {
+            model.pause()
+            showsLightRide = true
+        } label: {
+            Label("lightRide.open", systemImage: "moon.stars.fill")
+                .font(StazaFont.headline)
+                .foregroundStyle(StazaColor.onAccent)
+                .frame(maxWidth: .infinity, minHeight: 50)
+                .background(StazaColor.accent, in: RoundedRectangle(cornerRadius: StazaRadius.card, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .fullScreenCover(isPresented: $showsLightRide) { LightRideView(detail: detail) }
+        .accessibilityIdentifier("lightRideOpen")
     }
 
     private func mapPanel(_ model: ReplayModel) -> some View {
