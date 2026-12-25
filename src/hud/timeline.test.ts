@@ -30,7 +30,7 @@ describe("HUD timeline", () => {
   });
 
   it("rejects timelines with incomplete GameEvent data", async () => {
-    const directory = await mkdtemp(path.join(tmpdir(), "post-ride-ar-hud-"));
+    const directory = await mkdtemp(path.join(tmpdir(), "staza-hud-"));
     const file = path.join(directory, "timeline.json");
     await writeFile(
       file,

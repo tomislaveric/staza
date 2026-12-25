@@ -1621,5 +1621,5 @@ app.use((error: Error, request: UploadRequest, response: Response, _next: NextFu
 });
 
 app.listen(config.port, () => {
-  console.log(`Post-ride AR POC listening on port ${config.port}`);
+  console.log(`Staza listening on port ${config.port}`);
 });

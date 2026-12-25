@@ -194,7 +194,7 @@ export const validateSyncFixture = async (
 ): Promise<SyncFixtureResult> => {
   const fit = path.resolve(mediaDirectory, fixture.fit);
   const video = path.resolve(mediaDirectory, fixture.video);
-  const metadataDirectory = await mkdtemp(path.join(tmpdir(), "post-ride-ar-sync-"));
+  const metadataDirectory = await mkdtemp(path.join(tmpdir(), "staza-sync-"));
   try {
     const [track, durationSeconds, streamIndex] = await Promise.all([
       dependencies.parseFitTrack(fit),
