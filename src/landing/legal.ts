@@ -30,6 +30,9 @@ const texts: Record<LegalPage, Record<Locale, { title: string; body: string }>> 
         <h2>Kontakt</h2>
         <p>E-Mail: ${mail}</p>
 
+        <h2>Umsatzsteuer-ID</h2>
+        <p>Umsatzsteuer-Identifikationsnummer gemäß § 27a Umsatzsteuergesetz: DE263207626</p>
+
         <h2>Kartendaten</h2>
         <p>Die Filme auf dieser Website zeigen Kartendaten von <a href="https://openfreemap.org">OpenFreeMap</a>, <a href="https://www.openmaptiles.org/">© OpenMapTiles</a> und <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>. Die Route darin ist erfunden.</p>`
     },
@@ -41,6 +44,9 @@ const texts: Record<LegalPage, Record<Locale, { title: string; body: string }>> 
 
         <h2>Contact</h2>
         <p>Email: ${mail}</p>
+
+        <h2>VAT ID</h2>
+        <p>VAT identification number according to § 27a of the German VAT Act: DE263207626</p>
 
         <h2>Map data</h2>
         <p>The films on this website show map data from <a href="https://openfreemap.org">OpenFreeMap</a>, <a href="https://www.openmaptiles.org/">© OpenMapTiles</a> and <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>. The route in them is invented.</p>`
@@ -61,7 +67,7 @@ const texts: Record<LegalPage, Record<Locale, { title: string; body: string }>> 
         <p>Wenn du die Website aufrufst, überträgt dein Browser Daten an den Webserver: IP-Adresse, Datum und Uhrzeit, die aufgerufene Datei, die übertragene Datenmenge, den Status der Anfrage, die zuvor besuchte Seite sowie Browser und Betriebssystem. Der Server kann diese Daten in Protokolldateien speichern.</p>
         <p><strong>Zweck:</strong> die Seite ausliefern, Fehler finden und Angriffe abwehren.</p>
         <p><strong>Rechtsgrundlage:</strong> Art. 6 Abs. 1 lit. f DSGVO. Das berechtigte Interesse ist der sichere und fehlerfreie Betrieb der Website.</p>
-        <p><strong>Speicherdauer:</strong> Protokolldaten werden gelöscht, sobald sie für diese Zwecke nicht mehr nötig sind. Länger bleiben sie nur, wenn ein konkreter Angriff oder Missbrauch aufgeklärt werden muss.</p>
+        <p><strong>Speicherdauer:</strong> Protokolldaten werden nach 45 Tagen gelöscht. Länger bleiben sie nur, wenn ein konkreter Angriff oder Missbrauch aufgeklärt werden muss.</p>
         <p>Ohne diese Daten kann die Website nicht angezeigt werden.</p>
 
         <h2>Hosting</h2>
@@ -97,7 +103,7 @@ const texts: Record<LegalPage, Record<Locale, { title: string; body: string }>> 
         <p>When you open the website, your browser sends data to the web server: IP address, date and time, the requested file, the amount of data transferred, the status of the request, the page you came from, and your browser and operating system. The server may store this data in log files.</p>
         <p><strong>Purpose:</strong> delivering the page, finding errors and fending off attacks.</p>
         <p><strong>Legal basis:</strong> Art. 6(1)(f) GDPR. The legitimate interest is running the website securely and without errors.</p>
-        <p><strong>Retention:</strong> log data is deleted as soon as it is no longer needed for these purposes. It is kept longer only if a specific attack or misuse has to be investigated.</p>
+        <p><strong>Retention:</strong> log data is deleted after 45 days. It is kept longer only if a specific attack or misuse has to be investigated.</p>
         <p>The website cannot be shown without this data.</p>
 
         <h2>Hosting</h2>

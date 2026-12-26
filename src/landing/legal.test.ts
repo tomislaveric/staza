@@ -18,6 +18,10 @@ describe("imprint and privacy policy", () => {
     }
   });
 
+  it("name the VAT ID in the imprint and the retention of the log files in the policy", () => {
+    for (const { page, html } of pages) expect(html).toMatch(page === "imprint" ? /DE263207626/ : /45 (?:Tagen|days)/);
+  });
+
   it("leave no placeholder behind", () => {
     for (const { html } of pages) expect(html).not.toMatch(/\{\{/);
   });
