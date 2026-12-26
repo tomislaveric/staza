@@ -143,6 +143,10 @@ struct ProfileView: View {
                 ProfileRow(title: "profile.export", systemImage: "square.and.arrow.up")
             }
             .accessibilityIdentifier("exportDataButton")
+            Link(destination: PrivacyPolicy.url(for: locale)) {
+                ProfileRow(title: "privacy.policy", systemImage: "hand.raised")
+            }
+            .accessibilityIdentifier("privacyPolicyLink")
             Button(role: .destructive) { stepUpAction = .delete } label: {
                 ProfileRow(title: "profile.delete", systemImage: "trash", tint: StazaColor.danger, titleColor: StazaColor.danger)
             }

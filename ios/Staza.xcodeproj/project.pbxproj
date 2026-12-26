@@ -319,7 +319,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Staza-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = Staza;
-				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Staza shows your position on the World map.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Staza does not use your location. Apple asks for this text because the map library could.";
 				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Staza saves the videos you make to your photos.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -350,7 +350,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Staza-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = Staza;
-				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Staza shows your position on the World map.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Staza does not use your location. Apple asks for this text because the map library could.";
 				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Staza saves the videos you make to your photos.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -459,7 +459,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Staza-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = "Staza Dev";
-				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Staza shows your position on the World map.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Staza does not use your location. Apple asks for this text because the map library could.";
 				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Staza saves the videos you make to your photos.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;

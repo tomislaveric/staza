@@ -15,6 +15,7 @@ struct AuthView: View {
 }
 
 private struct AuthForm: View {
+    @Environment(\.locale) private var locale
     @Bindable var model: AuthFlowModel
     @FocusState private var focused: Bool
 
@@ -81,6 +82,12 @@ private struct AuthForm: View {
             }
 
             modeSwitch
+
+            Link("privacy.policy", destination: PrivacyPolicy.url(for: locale))
+                .font(StazaFont.footnote)
+                .foregroundStyle(StazaColor.textMuted)
+                .frame(maxWidth: .infinity)
+                .accessibilityIdentifier("privacyPolicyLink")
 
             Text(verbatim: LightRideBranding.credits)
                 .font(.caption2)

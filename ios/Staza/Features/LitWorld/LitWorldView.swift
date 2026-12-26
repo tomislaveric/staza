@@ -48,17 +48,12 @@ struct LitWorldView: View {
 
     private var empty: some View {
         StazaStateView(systemImage: "moon.stars.fill", tint: StazaColor.accent, title: Text("litWorld.empty.title"), message: Text("litWorld.empty.body")) {
-            VStack(spacing: StazaSpacing.sm) {
-                Button("litWorld.empty.strava") { onAddActivity(.strava) }
-                    // Not next to the shining button of the card.
-                    .buttonStyle(StazaButtonStyle(kind: .primary, fullWidth: true, glows: container.newActivities.card.isEmpty))
-                    .accessibilityIdentifier("litWorldAddFirst")
-                Button("litWorld.empty.file") { onAddActivity(.file) }
-                    .buttonStyle(StazaButtonStyle(kind: .secondary, fullWidth: true))
-                    .accessibilityIdentifier("litWorldUploadFile")
-            }
-            // Large text wraps the button titles.
-            .multilineTextAlignment(.center)
+            Button("litWorld.empty.file") { onAddActivity(.file) }
+                // Not next to the shining button of the card.
+                .buttonStyle(StazaButtonStyle(kind: .primary, fullWidth: true, glows: container.newActivities.card.isEmpty))
+                .accessibilityIdentifier("litWorldAddFirst")
+                // Large text wraps the title.
+                .multilineTextAlignment(.center)
         }
         .padding(.horizontal, StazaSpacing.lg)
         .accessibilityIdentifier("litWorldEmpty")
