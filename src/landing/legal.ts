@@ -161,7 +161,7 @@ const texts: Record<LegalPage, Record<Locale, { title: string; body: string }>> 
 
         <h2>Import von Garmin (geplant)</h2>
         <p>Eine Verbindung mit Garmin Connect ist geplant und noch nicht verfügbar. Zurzeit erhalten wir darüber keine Daten von Nutzern.</p>
-        <p>Geplant ist: Du verbindest dein Garmin-Konto selbst und kannst die Verbindung jederzeit trennen. Garmin schickt uns dann neue Aktivitäten, und wir verwenden sie für dieselben Zwecke wie eine Datei, die du selbst auswählst. Bevor die Verbindung startet, ergänzen wir hier die Einzelheiten.</p>
+        <p>Geplant ist: Du verbindest dein Garmin-Konto selbst und kannst die Verbindung jederzeit trennen. Garmin schickt uns dann neue Aktivitäten, und wir verwenden sie für dieselben Zwecke wie eine Datei, die du selbst auswählst. Gesundheitsdaten wie Schlaf oder Stress fragen wir nicht an. Bevor die Verbindung startet, ergänzen wir hier die Einzelheiten.</p>
 
         <h2>Mitteilungen</h2>
         <p>Wenn du Mitteilungen erlaubst, speichern wir die Gerätekennung für Mitteilungen, die Apple vergibt, die Version der App und die Sprache. Eine Mitteilung sagt dir, dass das Video einer automatisch eingetroffenen Aktivität fertig ist. Sie läuft über Apple und kann Distanz und Höhepunkt enthalten, aber keine Ortsnamen.</p>
@@ -239,7 +239,7 @@ const texts: Record<LegalPage, Record<Locale, { title: string; body: string }>> 
 
         <h2>Import from Garmin (planned)</h2>
         <p>A connection to Garmin Connect is planned and not available yet. At present we receive no user data through it.</p>
-        <p>The plan: you connect your Garmin account yourself and can disconnect it at any time. Garmin then sends us new activities, and we use them for the same purposes as a file you choose yourself. We will add the details here before the connection starts.</p>
+        <p>The plan: you connect your Garmin account yourself and can disconnect it at any time. Garmin then sends us new activities, and we use them for the same purposes as a file you choose yourself. We will not ask for health data such as sleep or stress. We will add the details here before the connection starts.</p>
 
         <h2>Notifications</h2>
         <p>If you allow notifications, we store the device identifier that Apple issues for them, the version of the app and the language. A notification tells you that the video of an activity that arrived automatically is ready. It is delivered by Apple and can contain the distance and the highlight, but no place names.</p>

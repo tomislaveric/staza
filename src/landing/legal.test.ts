@@ -39,6 +39,8 @@ describe("imprint and privacy policy", () => {
     const [english, german] = locales.map((locale) => pages.find((each) => each.page === "appPrivacy" && each.locale === locale)!.html);
     expect(english).toContain("not available yet");
     expect(german).toContain("noch nicht verfügbar");
+    expect(english).toContain("not ask for health data");
+    expect(german).toContain("Gesundheitsdaten wie Schlaf oder Stress fragen wir nicht an");
   });
 
   it("lead from the policy of the website to the policy of the app", () => {
