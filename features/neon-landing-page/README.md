@@ -88,7 +88,8 @@ Asked for by the user on 2026-12-26, who supplied name, address and email. Texts
 - The policy covers the website only: no cookies, no storage, no analytics, nothing from other hosts. Whoever adds one of these changes the policy too.
 - Host and mailbox: ALL-INKL.COM, read from the DNS records. Authority: LfDI Baden-Württemberg at its address since December 2025.
 - `noindex`, because the imprint holds a private address.
-- To be checked by the user: contract for processing on behalf with the host, retention of its log files, VAT number, legal review.
+- From the user: the host keeps its log files for 45 days (setting in its KAS; whoever changes it changes the policy too), VAT ID, no second way of contact.
+- Open for the user: contract for processing on behalf with the host, legal review.
 
 ## One address
 
