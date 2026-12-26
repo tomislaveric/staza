@@ -95,6 +95,14 @@ final class AuthServiceTests: XCTestCase {
         XCTAssertFalse(service.passkeySetupPending)
     }
 
+    func testSignInCodeThatCreatedTheAccountRequestsPasskeySetup() async throws {
+        let body = #"{"authenticated":true,"passkeySetupRequired":true,"# + credentialsJSON(access: "acc", refresh: "ref").dropFirst()
+        let (service, _, state, _) = makeService([.init(status: 200, body: body)])
+        try await service.verifyCode(email: "a@b.c", code: "123456", registering: false)
+        XCTAssertEqual(state.status, .signedIn)
+        XCTAssertTrue(service.passkeySetupPending)
+    }
+
     func testStepUpRequestsAndVerifiesCodeUsingSignedInSession() async throws {
         let store = MemoryCredentialStore(makeCredentials())
         let (service, transport, _, _) = makeService([

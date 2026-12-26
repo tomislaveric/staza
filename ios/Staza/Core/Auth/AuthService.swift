@@ -8,8 +8,6 @@ import Observation
 final class AuthService {
     enum AuthFlowError: Error, Equatable {
         case missingCredentials
-        /// The sign-in code was valid, but no account uses the address (`{"authenticated": false}`).
-        case noAccount
     }
 
     private let api: APIClient
@@ -32,15 +30,15 @@ final class AuthService {
         let _: EmptyResponse = try await api.post(path, body: EmailCodeRequest(email: email), authenticated: false)
     }
 
+    /// Signing in with an address that has no account creates one with the same code.
     func verifyCode(email: String, code: String, registering: Bool) async throws {
         let path = registering ? "/api/auth/register/verify" : "/api/auth/email-code/verify"
         let response: SignInResponse = try await api.post(
             path, body: EmailCodeVerifyRequest(email: email, code: code), authenticated: false
         )
-        if !registering, response.authenticated == false, response.credentials == nil { throw AuthFlowError.noAccount }
         guard let credentials = response.credentials else { throw AuthFlowError.missingCredentials }
         try await session.signIn(credentials: credentials, user: response.user ?? SessionUser(email: email, emailVerified: true))
-        passkeySetupPending = registering
+        passkeySetupPending = response.passkeySetupRequired ?? registering
     }
 
     // MARK: Dev sign-in

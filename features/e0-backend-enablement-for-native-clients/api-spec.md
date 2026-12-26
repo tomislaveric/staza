@@ -41,7 +41,7 @@ Send `Authorization: Bearer <accessToken>` on every authenticated request.
 | POST | `/api/auth/register/code` | none | `{ email }` | `202 { message }` |
 | POST | `/api/auth/register/verify` | none | `{ email, code }` (+ native header) | `201 { user: { email, emailVerified }, csrfToken, passkeySetupRequired, credentials }` |
 | POST | `/api/auth/email-code/request` | none | `{ email }` | `202 { message }` |
-| POST | `/api/auth/email-code/verify` | none | `{ email, code }` (+ native header) | `{ authenticated, user?, csrfToken?, credentials? }` |
+| POST | `/api/auth/email-code/verify` | none | `{ email, code }` (+ native header) | `{ authenticated, user?, csrfToken?, credentials?, passkeySetupRequired? }`; an address without an account gets one with the same code |
 | POST | `/api/auth/passkeys/login/options` | none | No body | WebAuthn options: `challenge`, `timeout`, `rpId`, `allowCredentials`, `userVerification` |
 | POST | `/api/auth/passkeys/login/verify` | none | WebAuthn `AuthenticationResponseJSON` (+ native header) | `{ user: { email, emailVerified }, csrfToken, credentials }` |
 | POST | `/api/auth/native/refresh` | none (refresh token) | `{ refreshToken }` | `{ credentials }`; `401` if invalid, expired, revoked, or replayed |

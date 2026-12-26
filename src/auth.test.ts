@@ -61,6 +61,35 @@ describeAuth("AuthService", () => {
     });
   });
 
+  const issueCode = (email: string, code: string) => pool!.query(
+    `INSERT INTO email_codes (id, email, purpose, code_hash, expires_at)
+     VALUES ($1, $2, 'login', $3, now() + interval '10 minutes')`,
+    [randomUUID(), email, codeHash(code)]
+  );
+
+  it("creates the account with the sign-in code when the address is new", async () => {
+    await issueCode("new@example.test", "123456");
+    const created = (await auth!.emailLogin("New@Example.test", "123456"))!;
+    expect(created).toMatchObject({ created: true, user: { email: "new@example.test", emailVerified: true } });
+    expect(await auth!.getSessionUser(created.credentials.accessToken)).toMatchObject({ playerId: created.user.playerId });
+
+    await issueCode("new@example.test", "654321");
+    const again = (await auth!.emailLogin("new@example.test", "654321"))!;
+    expect(again).toMatchObject({ created: false, user: { id: created.user.id, playerId: created.user.playerId } });
+  });
+
+  it("creates no account when the sign-in code is wrong", async () => {
+    await issueCode("new@example.test", "123456");
+    await expect(auth!.emailLogin("new@example.test", "000000")).rejects.toThrow("invalid or expired");
+    expect(await pool!.query("SELECT id FROM users")).toMatchObject({ rowCount: 0 });
+  });
+
+  it("does not reopen a deleted account with a sign-in code", async () => {
+    await pool!.query("INSERT INTO users (id, email, deleted_at) VALUES ($1, 'gone@example.test', now())", [randomUUID()]);
+    await issueCode("gone@example.test", "123456");
+    expect(await auth!.emailLogin("gone@example.test", "123456")).toBeUndefined();
+  });
+
   it("deletes the account and all player-owned data", async () => {
     const userId = randomUUID();
     const playerId = randomUUID();

@@ -71,6 +71,8 @@ struct SignInResponse: Decodable, Sendable {
     let authenticated: Bool?
     let user: SessionUser?
     let credentials: NativeCredentials?
+    /// The code created a new account, which has no passkey yet.
+    let passkeySetupRequired: Bool?
 }
 
 struct PasskeyRegisterResponse: Decodable, Sendable { let credentials: NativeCredentials? }
