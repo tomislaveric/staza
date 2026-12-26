@@ -35,6 +35,11 @@ export class AuthenticationError extends Error {}
 
 const ACCESS_TTL_MS = 15 * 60_000;
 const SESSION_ABSOLUTE_TTL_MS = 30 * 24 * 60 * 60_000;
+const EMAIL_CODE_PURPOSES = ["register", "login", "step_up"] as const;
+type EmailCodePurpose = typeof EMAIL_CODE_PURPOSES[number];
+const EMAIL_CODE_WINDOW_MS = 10 * 60_000;
+/** The privacy policy names this period (`src/landing/legal.ts`). */
+const SECURITY_EVENT_RETENTION_DAYS = 90;
 
 export interface SessionUser {
   id: string;
@@ -61,6 +66,7 @@ const canonicalEmail = (value: unknown): string => {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error("A valid email address is required.");
   return email;
 };
+const emailCodeScope = (purpose: EmailCodePurpose, email: string): string => `email:${purpose}:${email}`;
 const token = (): string => randomBytes(32).toString("base64url");
 const opaqueTokenHash = (value: string): string => codeHash(value);
 
@@ -125,9 +131,9 @@ export class AuthService {
     private readonly emailSender: EmailSender
   ) {}
 
-  async requestEmailCode(rawEmail: unknown, purpose: "register" | "login" | "step_up"): Promise<void> {
+  async requestEmailCode(rawEmail: unknown, purpose: EmailCodePurpose): Promise<void> {
     const email = canonicalEmail(rawEmail);
-    await this.limit(`email:${purpose}:${email}`, 5, 10 * 60_000);
+    await this.limit(emailCodeScope(purpose, email), 5, EMAIL_CODE_WINDOW_MS);
     const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
     await this.pool.query(
       `UPDATE email_codes SET used_at = now()
@@ -504,6 +510,10 @@ export class AuthService {
       if (intent.rowCount !== 1) throw new Error("The deletion confirmation is invalid or expired.");
       await client.query("UPDATE deletion_intents SET completed_at = now() WHERE id = $1", [intent.rows[0].id]);
       await client.query("DELETE FROM email_codes WHERE email = $1", [user.email]);
+      await client.query(
+        "DELETE FROM auth_rate_limits WHERE scope = ANY($1)",
+        [EMAIL_CODE_PURPOSES.map((purpose) => emailCodeScope(purpose, user.email))]
+      );
       await client.query("DELETE FROM players WHERE user_id = $1", [user.id]);
       await client.query("DELETE FROM users WHERE id = $1", [user.id]);
       await client.query("COMMIT");
@@ -513,6 +523,23 @@ export class AuthService {
     } finally {
       client.release();
     }
+  }
+
+  /**
+   * Deletes what no sign-in needs any more. A session stays until it is revoked or over (`absolute_expires_at`), however
+   * old its access credential (`expires_at`) is: its row is what recognizes a replayed refresh credential.
+   */
+  async deleteExpired(): Promise<void> {
+    await this.pool.query("DELETE FROM email_codes WHERE used_at IS NOT NULL OR expires_at <= now()");
+    await this.pool.query("DELETE FROM auth_challenges WHERE used_at IS NOT NULL OR expires_at <= now()");
+    await this.pool.query("DELETE FROM deletion_intents WHERE completed_at IS NOT NULL OR expires_at <= now()");
+    await this.pool.query("DELETE FROM sessions WHERE revoked_at IS NOT NULL OR absolute_expires_at <= now()");
+    await this.pool.query(
+      "DELETE FROM auth_rate_limits WHERE window_started_at < now() - $1 * interval '1 millisecond'", [EMAIL_CODE_WINDOW_MS]
+    );
+    await this.pool.query(
+      "DELETE FROM security_events WHERE created_at < now() - $1 * interval '1 day'", [SECURITY_EVENT_RETENTION_DAYS]
+    );
   }
 
   private origins(config: { origin: string }): string[] {
@@ -525,7 +552,7 @@ export class AuthService {
     return { rpId: "localhost", rpName: "Staza development", origin: "http://localhost:3000" };
   }
 
-  private async verifyEmailCode(email: string, value: unknown, purpose: "register" | "login" | "step_up"): Promise<void> {
+  private async verifyEmailCode(email: string, value: unknown, purpose: EmailCodePurpose): Promise<void> {
     if (typeof value !== "string" || !/^\d{6}$/.test(value)) throw new Error("The code is invalid or expired.");
     const result = await this.pool.query<{ id: string; code_hash: string; attempts: number }>(
       `SELECT id, code_hash, attempts FROM email_codes

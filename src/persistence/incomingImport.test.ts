@@ -1,5 +1,5 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
-import type { ActivitySource, PersistedActivity } from "../domain.js";
+import type { PersistedActivity } from "../domain.js";
 import { deriveActivity } from "../activity.js";
 import { processIncoming } from "../incomingActivities.js";
 import { ActivityRepository } from "./activityRepository.js";
@@ -31,6 +31,7 @@ const dependencies = () => ({
   fetchFile: async () => gpx
 });
 const add = (externalId = "1001") => inbox!.add(playerId, [{ externalId, details: {}, status: "waiting" }]);
+const activityCount = async () => (await pool!.query("SELECT id FROM activities")).rowCount;
 const status = async () => (await pool!.query("SELECT status FROM incoming_activities")).rows.map((row) => row.status);
 
 describePersistence("processIncoming with the database", () => {
@@ -64,7 +65,7 @@ describePersistence("processIncoming with the database", () => {
     const push = announcer();
     await processIncoming({ ...dependencies(), announcer: push });
 
-    expect(await activities!.getActivityCount(playerId)).toBe(1);
+    expect(await activityCount()).toBe(1);
     expect(push.announce.mock.calls.map(([player, activity]) => [player, activity.id])).toEqual([[playerId, "earlier"]]);
     expect(await status()).toEqual(["imported"]);
   });
@@ -91,15 +92,17 @@ describePersistence("processIncoming with the database", () => {
     expect(push.announce).not.toHaveBeenCalled();
   });
 
-  it.each<ActivitySource>(["fit", "strava"])("skips a ride that is already there from %s, without a notification", async (source) => {
+  it.each(["fit", "strava"])("skips a ride that is already there from %s, without a notification", async (source) => {
     await activities!.persistCompletedActivity(
-      playerId, deriveActivity("earlier", route, "cycling", {}, source), { collectibles: [], events: [] }, "other-key"
+      playerId, deriveActivity("earlier", route, "cycling", {}, "fit"), { collectibles: [], events: [] }, "other-key"
     );
+    // Activities from the time of the Strava import are still there.
+    await pool!.query("UPDATE activities SET source_type = $1", [source]);
     await add();
     const push = announcer();
     await processIncoming({ ...dependencies(), announcer: push });
 
-    expect(await activities!.getActivityCount(playerId)).toBe(1);
+    expect(await activityCount()).toBe(1);
     expect(await status()).toEqual(["skipped"]);
     expect(push.announce).not.toHaveBeenCalled();
   });

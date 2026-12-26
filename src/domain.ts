@@ -56,9 +56,8 @@ export interface CollectionEvent {
 
 export type ActivityType = "cycling" | "running" | "hiking" | "walking" | "unknown";
 
-export type ActivitySource = "fit" | "strava" | "garmin";
-
-export const STRAVA_ONBOARDING_IMPORT_LIMIT = 3;
+/** Activities stored before 2026-12-26 can also have the source "strava", whose import was removed. */
+export type ActivitySource = "fit" | "garmin";
 
 export interface Activity {
   id: string;

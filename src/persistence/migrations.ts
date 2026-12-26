@@ -233,4 +233,10 @@ export const migrations: Migration[] = [{
       );
     `);
   }
+}, {
+  // Activities imported from Strava stay, with their source: it still tells them from an upload of the same ride.
+  id: "103_remove_strava",
+  async up(client) {
+    await client.query("DROP TABLE strava_oauth_states, strava_connections");
+  }
 }];

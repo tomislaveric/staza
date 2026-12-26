@@ -4,7 +4,7 @@ import { distanceMeters } from "./geometry.js";
 /**
  * Versioned, source-independent identity of a completed activity. It is used to recognize the
  * same real-world activity imported through different sources (for example a FIT upload and the
- * Strava copy of that ride) so gameplay cannot be awarded twice.
+ * Garmin copy of that ride) so gameplay cannot be awarded twice.
  */
 export const ACTIVITY_FINGERPRINT_VERSION = 1;
 export const FINGERPRINT_ROUTE_SAMPLES = 32;

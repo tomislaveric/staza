@@ -14,8 +14,8 @@ const fingerprint = (track: TrackPoint[], type: ActivityType = "cycling") => cre
 describe("activity fingerprint", () => {
   it("matches the same activity recorded with a different sampling and small clock offset", () => {
     const fit = fingerprint(route(), "unknown");
-    const strava = fingerprint(route(120, 1_000).filter((_, index) => index % 2 === 0 || index === 119), "cycling");
-    expect(isHighConfidenceDuplicate(fit, strava)).toBe(true);
+    const garmin = fingerprint(route(120, 1_000).filter((_, index) => index % 2 === 0 || index === 119), "cycling");
+    expect(isHighConfidenceDuplicate(fit, garmin)).toBe(true);
   });
 
   it("rejects activities that differ in start time, route, distance, or type", () => {

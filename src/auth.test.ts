@@ -110,6 +110,12 @@ describeAuth("AuthService", () => {
 
     await pool!.query("INSERT INTO security_events (id, user_id, event_type, success) VALUES ($1, $2, 'login', true)", [randomUUID(), userId]);
 
+    await pool!.query(
+      `INSERT INTO auth_rate_limits (scope, count, window_started_at)
+       SELECT unnest($1::text[]), 1, now()`,
+      [[`email:register:${email}`, `email:login:${email}`, `email:step_up:${email}`, "email:login:other@example.test"]]
+    );
+
     const user = {
       id: userId,
       email,
@@ -126,6 +132,7 @@ describeAuth("AuthService", () => {
     expect(await pool!.query("SELECT id FROM activities WHERE id = $1", [activityId])).toMatchObject({ rowCount: 0 });
     expect(await pool!.query("SELECT id FROM email_codes WHERE email = $1", [email])).toMatchObject({ rowCount: 0 });
     expect(await pool!.query("SELECT id FROM security_events")).toMatchObject({ rowCount: 0 });
+    expect((await pool!.query("SELECT scope FROM auth_rate_limits")).rows).toEqual([{ scope: "email:login:other@example.test" }]);
 
     const otherPlayerId = randomUUID();
     await pool!.query("INSERT INTO players (id, display_name) VALUES ($1, 'Other')", [otherPlayerId]);
@@ -181,6 +188,69 @@ describeAuth("AuthService", () => {
     await auth!.logout(refreshed.accessToken);
     expect(await auth!.getSessionUser(refreshed.accessToken)).toBeUndefined();
     await expect(auth!.refreshSession(refreshed.refreshToken)).rejects.toThrow(AuthenticationError);
+  });
+
+  const ids = async (table: string, column = "id"): Promise<string[]> =>
+    (await pool!.query<{ value: string }>(`SELECT ${column} AS value FROM ${table} ORDER BY 1`)).rows.map(({ value }) => value);
+
+  it("cleans up codes, challenges, intents, rate limits and old security events, and keeps what still counts", async () => {
+    const userId = randomUUID();
+    await pool!.query("INSERT INTO users (id, email) VALUES ($1, 'cleanup@example.test')", [userId]);
+    const [live, used, expired] = [randomUUID(), randomUUID(), randomUUID()];
+    const rows = [[live, "5 minutes", false], [used, "5 minutes", true], [expired, "-1 minute", false]] as const;
+    for (const [id, expiresIn, isUsed] of rows) {
+      const values = [id, id, expiresIn, isUsed];
+      await pool!.query(
+        `INSERT INTO email_codes (id, email, purpose, code_hash, expires_at, used_at)
+         VALUES ($1, 'nobody@example.test', 'login', $2, now() + $3::interval, CASE WHEN $4 THEN now() END)`, values
+      );
+      await pool!.query(
+        `INSERT INTO auth_challenges (id, purpose, challenge, expires_at, used_at)
+         VALUES ($1, 'passkey_login', $2, now() + $3::interval, CASE WHEN $4 THEN now() END)`, values
+      );
+      await pool!.query(
+        `INSERT INTO deletion_intents (id, confirmation_token_hash, expires_at, completed_at, user_id)
+         VALUES ($1, $2, now() + $3::interval, CASE WHEN $4 THEN now() END, $5)`, [...values, userId]
+      );
+    }
+    await pool!.query(
+      `INSERT INTO auth_rate_limits (scope, count, window_started_at)
+       VALUES ('running', 5, now() - interval '9 minutes'), ('over', 5, now() - interval '11 minutes')`
+    );
+    const recent = randomUUID();
+    await pool!.query(
+      `INSERT INTO security_events (id, user_id, event_type, success, created_at)
+       VALUES ($1, $3, 'email_login', true, now() - interval '89 days'), ($2, $3, 'email_login', true, now() - interval '91 days')`,
+      [recent, randomUUID(), userId]
+    );
+
+    await auth!.deleteExpired();
+
+    expect(await ids("email_codes")).toEqual([live]);
+    expect(await ids("auth_challenges")).toEqual([live]);
+    expect(await ids("deletion_intents")).toEqual([live]);
+    expect(await ids("auth_rate_limits", "scope")).toEqual(["running"]);
+    expect(await ids("security_events")).toEqual([recent]);
+  });
+
+  it("cleans up ended sessions only, and a replayed refresh credential still revokes its session", async () => {
+    const revoked = await signIn("sessions@example.test");
+    await auth!.logout(revoked.accessToken);
+    const over = await signIn("sessions@example.test", "222222");
+    const overId = (await auth!.getSessionUser(over.accessToken))!.sessionId;
+    await pool!.query("UPDATE sessions SET absolute_expires_at = now() - interval '1 minute' WHERE id = $1", [overId]);
+    const lasting = await signIn("sessions@example.test", "333333");
+    const lastingId = (await auth!.getSessionUser(lasting.accessToken))!.sessionId;
+    const rotated = await auth!.refreshSession(lasting.refreshToken);
+    // The access credential has run out, the session has not.
+    await pool!.query("UPDATE sessions SET expires_at = now() - interval '1 day' WHERE id = $1", [lastingId]);
+
+    await auth!.deleteExpired();
+
+    expect(await ids("sessions")).toEqual([lastingId]);
+    await expect(auth!.refreshSession(lasting.refreshToken)).rejects.toThrow(AuthenticationError);
+    expect((await pool!.query("SELECT revoked_at IS NOT NULL AS revoked FROM sessions")).rows).toEqual([{ revoked: true }]);
+    await expect(auth!.refreshSession(rotated.refreshToken)).rejects.toThrow(AuthenticationError);
   });
 
   it("logout-all revokes every session", async () => {

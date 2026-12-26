@@ -13,7 +13,6 @@ import type {
   PlayerProfile,
   ReplaySnapshot
 } from "../domain.js";
-import { STRAVA_ONBOARDING_IMPORT_LIMIT } from "../domain.js";
 import {
   createActivityFingerprint,
   FINGERPRINT_CANDIDATE_WINDOW_MS,
@@ -68,7 +67,7 @@ const markRepeats = (result: ActivityResult, visited: ReadonlySet<string>): Acti
 });
 
 export class ActivityRepository {
-  /** `skipJourneyCutoff` is for dev stages only: activities from Strava and Garmin may predate the account. */
+  /** `skipJourneyCutoff` is for dev stages only: activities from Garmin may predate the account. */
   constructor(private readonly pool: Pool, private readonly skipJourneyCutoff = false) {}
 
   async persistCompletedActivity(
@@ -87,10 +86,6 @@ export class ActivityRepository {
         [playerId]
       );
       if (player.rowCount !== 1) throw new Error("Player does not exist.");
-      const activityCount = await client.query<{ activity_count: number }>(
-        "SELECT count(*)::int AS activity_count FROM activities WHERE player_id = $1",
-        [playerId]
-      );
 
       const existingId = importKey
         ? await this.findActivityIdByImportKeyWithClient(client, playerId, activity.source, importKey)
@@ -113,11 +108,8 @@ export class ActivityRepository {
         }
       }
 
-      // Allow Strava imports among the first three accepted activities to seed the journey.
       const journeyStartedAt = player.rows[0].created_at;
-      const isStravaOnboardingImport = activity.source === "strava"
-        && activityCount.rows[0].activity_count < STRAVA_ONBOARDING_IMPORT_LIMIT;
-      const skipsCutoff = isStravaOnboardingImport || (this.skipJourneyCutoff && activity.source !== "fit");
+      const skipsCutoff = this.skipJourneyCutoff && activity.source !== "fit";
       if (activity.startedAt < journeyStartedAt.getTime() && !skipsCutoff) {
         throw new ActivityImportRejectedError(
           "before_journey_start",
@@ -215,39 +207,6 @@ export class ActivityRepository {
     );
     if (result.rowCount !== 1) return undefined;
     return this.getActivity(playerId, result.rows[0].id);
-  }
-
-  /** Maps already-imported provider identities to their Staza activity IDs for one player and source. */
-  async listActivityIdsByImportKeys(
-    playerId: string,
-    source: ActivitySource,
-    importKeys: string[]
-  ): Promise<Map<string, string>> {
-    if (importKeys.length === 0) return new Map();
-    const result = await this.pool.query<{ id: string; source_external_id: string }>(
-      `SELECT id, source_external_id FROM activities
-       WHERE player_id = $1 AND source_type = $2 AND source_external_id = ANY($3::text[])`,
-      [playerId, source, importKeys]
-    );
-    return new Map(result.rows.map((row) => [row.source_external_id, row.id]));
-  }
-
-  /** The journey starts at account creation; earlier activities are never importable. */
-  async getJourneyStartedAt(playerId: string): Promise<Date> {
-    const result = await this.pool.query<{ created_at: Date }>(
-      "SELECT created_at FROM players WHERE id = $1",
-      [playerId]
-    );
-    if (result.rowCount !== 1) throw new Error("Player does not exist.");
-    return result.rows[0].created_at;
-  }
-
-  async getActivityCount(playerId: string): Promise<number> {
-    const result = await this.pool.query<{ activity_count: number }>(
-      "SELECT count(*)::int AS activity_count FROM activities WHERE player_id = $1",
-      [playerId]
-    );
-    return result.rows[0].activity_count;
   }
 
   async listActivities(playerId: string): Promise<ActivityHistoryItem[]> {
