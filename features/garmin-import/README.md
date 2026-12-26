@@ -346,7 +346,8 @@ export const pollGarmin: (dependencies: PollDependencies) => Promise<number>; //
 
 Gets its own detailed tasks once the documentation in Garmin's portal can be read.
 
-1. [ ] Can start at any time: a public privacy page, which the feature `neon-landing-page` leaves to the user, and the texts for the application. The user checks and submits them.
+1. [ ] Application for Starter. The texts are in [application.md](application.md), the privacy page is part of
+   [app-privacy-policy](../app-privacy-policy/README.md). Open: publish the privacy page, then the user checks and submits the form.
 2. [ ] Server: connect with OAuth 2.0, keep tokens encrypted (`TokenCipher` went with Strava; git history has it), disconnect.
 3. [ ] Server: receive Garmin's messages, answer at once, check that they are genuine as the portal describes, write into `incoming_activities`. The worker of
    task 3 does the rest.
