@@ -141,7 +141,9 @@ app.post("/api/auth/email-code/request", authLimiter, async (request, response, 
 app.post("/api/auth/email-code/verify", authLimiter, async (request, response, next) => {
   try {
     const session = await authService.emailLogin(request.body?.email, request.body?.code);
-    response.json(session ? { authenticated: true, ...sessionBody(session) } : { authenticated: false });
+    response.json(session
+      ? { authenticated: true, ...sessionBody(session), passkeySetupRequired: session.created }
+      : { authenticated: false });
   } catch (error) { next(error); }
 });
 app.post("/api/auth/passkeys/login/options", authLimiter, async (_request, response, next) => {

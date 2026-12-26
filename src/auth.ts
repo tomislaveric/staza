@@ -145,6 +145,11 @@ export class AuthService {
   async register(rawEmail: unknown, code: unknown): Promise<SessionResult> {
     const email = canonicalEmail(rawEmail);
     await this.verifyEmailCode(email, code, "register");
+    return this.openAccount(email);
+  }
+
+  /** A session for a verified address, with a new account and player where they are missing. */
+  private async openAccount(email: string): Promise<SessionResult> {
     const client = await this.pool.connect();
     try {
       await client.query("BEGIN");
@@ -185,19 +190,24 @@ export class AuthService {
     }
   }
 
-  async emailLogin(rawEmail: unknown, code: unknown): Promise<SessionResult | undefined> {
+  /**
+   * Signs in with an email code. The code proves that the address belongs to the person, so an address without an
+   * account gets one right away (`created`). Undefined for a deleted account.
+   */
+  async emailLogin(rawEmail: unknown, code: unknown): Promise<(SessionResult & { created: boolean }) | undefined> {
     const email = canonicalEmail(rawEmail);
     await this.verifyEmailCode(email, code, "login");
-    const user = await this.pool.query<{ id: string }>(
-      "SELECT id FROM users WHERE email = $1 AND deleted_at IS NULL", [email]
+    const user = await this.pool.query<{ id: string; deleted_at: Date | null }>(
+      "SELECT id, deleted_at FROM users WHERE email = $1", [email]
     );
-    if (user.rowCount !== 1) return undefined;
+    if (user.rowCount === 0) return { ...await this.openAccount(email), created: true };
+    if (user.rows[0].deleted_at) return undefined;
     await this.ensurePlayer(user.rows[0].id);
     const session = await this.createSession(user.rows[0].id);
     await this.event(user.rows[0].id, "email_login", true);
     const sessionUser = await this.getSessionUser(session.accessToken);
     if (!sessionUser) throw new Error("A player could not be created for the account.");
-    return { user: sessionUser, credentials: session };
+    return { user: sessionUser, credentials: session, created: false };
   }
 
   /**
