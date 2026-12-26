@@ -66,7 +66,9 @@ GitHub UI.
 - Syncs only the staged artifact with `rsync -az --delete` scoped to the
   validated webroot.
 - Includes a root `.htaccess` with `DirectoryIndex index.html` and directory
-  listing disabled; it is staged with mode `644`.
+  listing disabled; it is staged with mode `644`. It also redirects PROD to
+  `https://staza.world` and DEV to `https://dev.staza.world`; both need a valid
+  certificate.
 
 `rsync --delete` is destructive within the configured webroot. There is no
 automated rollback; recovery from an interrupted sync relies on a host-side

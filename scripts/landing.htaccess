@@ -1,2 +1,16 @@
 DirectoryIndex index.html
 Options -Indexes
+
+# Always HTTPS, and one address for PROD: https://staza.world. DEV gets this file too and stays on https://dev.staza.world.
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  # The host renews its certificates over plain HTTP here.
+  RewriteRule ^\.well-known/acme-challenge/ - [L]
+
+  RewriteCond %{HTTP_HOST} ^www\.staza\.world(:\d+)?$ [NC]
+  RewriteRule ^ https://staza.world%{REQUEST_URI} [R=301,L]
+
+  RewriteCond %{HTTPS}:%{HTTP:X-Forwarded-Proto} ^off:(?!https)
+  RewriteCond %{HTTP_HOST} ^(dev\.)?staza\.world(:\d+)?$ [NC]
+  RewriteRule ^ https://%1staza.world%{REQUEST_URI} [R=301,L]
+</IfModule>

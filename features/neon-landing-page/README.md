@@ -90,6 +90,11 @@ Asked for by the user on 2026-12-26, who supplied name, address and email. Texts
 - `noindex`, because the imprint holds a private address.
 - To be checked by the user: contract for processing on behalf with the host, retention of its log files, VAT number, legal review.
 
+## One address
+
+`scripts/landing.htaccess` redirects `http://staza.world`, `http://www.staza.world` and `https://www.staza.world` to `https://staza.world` (asked for on
+2026-12-26). DEV gets the same file: `http://dev.staza.world` goes to `https://dev.staza.world`, so it needs a valid certificate.
+
 ## Making the films again
 
 ```bash
