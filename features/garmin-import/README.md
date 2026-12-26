@@ -347,12 +347,13 @@ export const pollGarmin: (dependencies: PollDependencies) => Promise<number>; //
 Gets its own detailed tasks once the documentation in Garmin's portal can be read.
 
 1. [ ] Can start at any time: a public privacy page, which the feature `neon-landing-page` leaves to the user, and the texts for the application. The user checks and submits them.
-2. [ ] Server: connect with OAuth 2.0, keep tokens encrypted with `TokenCipher`, disconnect.
+2. [ ] Server: connect with OAuth 2.0, keep tokens encrypted (`TokenCipher` went with Strava; git history has it), disconnect.
 3. [ ] Server: receive Garmin's messages, answer at once, check that they are genuine as the portal describes, write into `incoming_activities`. The worker of
    task 3 does the rest.
 4. [ ] iOS: "Garmin verbinden" in Profile and in the empty world, then ask for notifications. Name Garmin as the source as its brand rules demand, and
    clarify whether that includes the shared video.
-5. [ ] Remove Strava from app, server and settings. Decide then what happens to activities already imported from it.
+5. [x] Remove Strava from app, server and settings. Done on 2026-12-26 at the user's request, see
+   [sign-in-data-retention](../sign-in-data-retention/README.md#strava). Activities already imported from it stay.
 6. [ ] Remove the personal key and its poller.
 
 ## Acceptance criteria

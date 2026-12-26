@@ -11,6 +11,7 @@ import { deriveActivity } from "./activity.js";
 import { createActivityProcessor } from "./activityProcessing.js";
 import { summarizeActivities } from "./activitySummary.js";
 import { AuthService, AuthenticationError, EmailSender, type SessionResult, type SessionUser } from "./auth.js";
+import { startAuthCleanup } from "./authCleanup.js";
 import { config } from "./config.js";
 import { isLocalDevRequest } from "./devSignIn.js";
 import type { ActivityImportResult, ActivityType } from "./domain.js";
@@ -27,14 +28,9 @@ import { IncomingActivityRepository } from "./persistence/incomingActivityReposi
 import { migrate } from "./persistence/migrate.js";
 import { PushDeviceRepository } from "./persistence/pushDeviceRepository.js";
 import { resetPlayerData } from "./persistence/resetPlayerData.js";
-import { StravaConnectionRepository } from "./persistence/stravaConnectionRepository.js";
 import { Announcer } from "./push/announcer.js";
 import { ApnsClient } from "./push/apns.js";
 import { parseDeviceRegistration } from "./push/deviceRegistration.js";
-import { StravaClient } from "./strava/client.js";
-import { StravaError } from "./strava/errors.js";
-import { StravaService } from "./strava/service.js";
-import { TokenCipher } from "./strava/tokenCipher.js";
 import { declaredSport, parseImportSport, parseTrackFile } from "./trackFile.js";
 
 interface AppRequest extends Request {
@@ -65,17 +61,6 @@ const authService = new AuthService(databasePool, {
   production: config.nodeEnv === "production"
 }, new EmailSender(config.nodeEnv === "production", smtpConfig));
 const processActivity = createActivityProcessor(new CollectibleRepository(databasePool), config.worldQueryPaddingMeters);
-const stravaService = config.strava
-  ? new StravaService(
-      new StravaClient(config.strava),
-      new StravaConnectionRepository(databasePool, new TokenCipher(config.strava.tokenEncryptionKey)),
-      activityRepository,
-      processActivity,
-      config.devTools ? 30 : config.strava.recentActivityLimit,
-      config.devTools
-    )
-  : undefined;
-
 
 // Uploaded files only wait here until they are read.
 const uploadTrack = multer({
@@ -255,57 +240,6 @@ app.post("/api/account/delete", requireUser, async (request: AppRequest, respons
     response.status(204).end();
   } catch (error) { next(error); }
 });
-const stravaLimiter = rateLimit({
-  windowMs: 15 * 60_000,
-  limit: 30,
-  standardHeaders: "draft-7",
-  legacyHeaders: false,
-  keyGenerator: (request) => (request as AppRequest).user?.playerId ?? "anonymous"
-});
-const requireStrava = (_request: Request, _response: Response, next: NextFunction): void => {
-  next(stravaService ? undefined : new StravaError("strava_disabled"));
-};
-app.get("/api/integrations/strava", requireUser, async (request: AppRequest, response, next) => {
-  try {
-    if (!stravaService) {
-      response.json({ enabled: false, status: "disconnected" });
-      return;
-    }
-    response.json({ enabled: true, recentLimit: stravaService.limit, ...(await stravaService.status(request.user!.playerId)) });
-  } catch (error) { next(error); }
-});
-app.post("/api/integrations/strava/authorize", requireUser, requireStrava, stravaLimiter, async (request: AppRequest, response, next) => {
-  try {
-    response.json({ authorizationUrl: await stravaService!.startAuthorization(request.user!.playerId, request.user!.sessionId) });
-  } catch (error) { next(error); }
-});
-// Strava returns to a system browser without a session. It only hands the code back to the app,
-// which completes the link with its own session (see /native/complete).
-app.get("/api/integrations/strava/callback", requireStrava, async (request, response, next) => {
-  try {
-    response.set("Cache-Control", "no-store").redirect(303, await stravaService!.callbackRedirect(request.query));
-  } catch (error) { next(error); }
-});
-app.post("/api/integrations/strava/native/complete", requireUser, requireStrava, stravaLimiter, async (request: AppRequest, response, next) => {
-  try {
-    const { state, code, scope, error } = request.body ?? {};
-    response.set("Cache-Control", "no-store").json(await stravaService!.completeAuthorization(request.user!, { state, code, scope, error }));
-  } catch (error) { next(error); }
-});
-app.delete("/api/integrations/strava", requireUser, requireStrava, async (request: AppRequest, response, next) => {
-  try { response.json(await stravaService!.disconnect(request.user!.playerId)); } catch (error) { next(error); }
-});
-app.get("/api/integrations/strava/activities", requireUser, requireStrava, stravaLimiter, async (request: AppRequest, response, next) => {
-  try {
-    response.set("Cache-Control", "no-store").json(await stravaService!.listRecent(request.user!.playerId));
-  } catch (error) { next(error); }
-});
-app.post("/api/integrations/strava/activities/:id/import", requireUser, requireStrava, stravaLimiter, async (request: AppRequest, response, next) => {
-  try {
-    const result = await stravaService!.importActivity(request.user!.playerId, String(request.params.id));
-    response.status(result.inserted ? 201 : 200).json(result);
-  } catch (error) { next(error); }
-});
 
 const sendWellKnown = (document: () => unknown) => (_request: Request, response: Response): void => {
   response.type("application/json").set("Cache-Control", "public, max-age=300").send(JSON.stringify(document()));
@@ -450,12 +384,6 @@ app.use((error: Error, _request: Request, response: Response, _next: NextFunctio
     response.status(401).json({ error: error.message });
     return;
   }
-  if (error instanceof StravaError) {
-    if (error.status >= 500) console.error("Strava request failed:", error.code);
-    if (error.retryAfterSeconds !== undefined) response.set("Retry-After", String(error.retryAfterSeconds));
-    response.status(error.status).json({ error: error.message, code: error.code });
-    return;
-  }
   if (error instanceof ActivityImportRejectedError) {
     response.status(409).json({ error: error.message, code: error.code, ...error.details });
     return;
@@ -470,6 +398,8 @@ app.use((error: Error, _request: Request, response: Response, _next: NextFunctio
 app.listen(config.port, () => {
   console.log(`Staza listening on port ${config.port}`);
 });
+
+startAuthCleanup(() => authService.deleteExpired());
 
 if (config.garminPersonal) {
   const { apiKey, playerEmail, pollSeconds } = config.garminPersonal;

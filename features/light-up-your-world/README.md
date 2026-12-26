@@ -21,7 +21,7 @@ server and the clients much simpler.
 | **My World** ("Meine Welt") | Everything the player has lit, visited places as glowing shapes, new activities, and the flashlight |
 | **Trails** ("Spuren") | All activities; each opens its light ride, where the style is chosen and the video is shared |
 | **Collection** ("Sammlung") | Passes, castles, peaks and other places: visited ones glow, detected ones are outlines |
-| **Profile** ("Profil") | Account, connections (Strava, later Garmin and others) and settings |
+| **Profile** ("Profil") | Account, connections (later Garmin and others) and settings |
 
 The app starts in My World. The tab of the Collection appears together with its feature.
 
@@ -104,7 +104,7 @@ Part of the concept the user asked to write down. Numbers are starting values, t
 The server no longer renders anything. It has five jobs:
 
 1. Account: sign-in, export, deletion.
-2. Import: file upload, Strava, later Garmin and others.
+2. Import: file upload, later Garmin and others.
 3. Processing: from a file to track, collected places and personal highlights. It stays on the server, because the catalogue is there,
    it is written once for iOS and Android, and it runs while the app is closed.
 4. Storage: activities, styles, visited and detected places, charges, purchased styles.
@@ -113,7 +113,7 @@ The server no longer renders anything. It has five jobs:
 The device draws the light ride, the world and the exported video.
 
 - **Automatic import exists only for one's own Garmin account, on DEV and locally.** The job that imports, device tokens
-  and push are built. Needed for everyone: receiving notices from Garmin. Strava imports are still started by hand.
+  and push are built. Needed for everyone: receiving notices from Garmin. Strava was removed on 2026-12-26.
 - **Undiscovered places never reach the app as a list.** The server answers a use of the flashlight with the places in the beam,
   without names. Otherwise the app would hold all secrets. Today `GET /api/world` returns the full catalogue.
 - **The data for personal highlights is there:** track points carry time and position, and height when the source has it. Without height

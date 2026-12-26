@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Large tappable option card used for the upload and Strava import choices.
+/// Large tappable option card used for the upload.
 struct AddActivityOptionCard: View {
     let systemImage: String
     let title: LocalizedStringKey
@@ -48,7 +48,6 @@ struct AddActivityCardButtonStyle: ButtonStyle {
 #Preview {
     VStack(spacing: StazaSpacing.md) {
         AddActivityOptionCard(systemImage: "doc.badge.plus", title: "addActivity.fit.title", caption: "addActivity.hint")
-        AddActivityOptionCard(systemImage: "arrow.down.circle", title: "addActivity.strava", caption: "strava.connect.hint")
     }
     .padding(StazaSpacing.md)
     .stazaScreen()

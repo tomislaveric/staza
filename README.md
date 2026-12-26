@@ -11,6 +11,10 @@ Staza is a free, mobile-only app: iOS first, Android later. The plan, the decisi
 
 ## Features
 
+- [App privacy policy](features/app-privacy-policy/README.md) — what the app and its server process, as public pages in German and
+  English, and the gaps found on the way.
+- [App Store privacy](features/app-store-privacy/README.md) — links to the policy in the iOS app, the privacy manifest and the answers for
+  the App Store privacy labels.
 - [Garmin import](features/garmin-import/README.md) — new activities arrive from Garmin by themselves and a notification opens their
   video. Built for one's own account on DEV; a real iPhone and Garmin for everyone are open.
 - [Light ride replay](features/light-ride-replay/README.md) — the video: the real city lights up behind the player, in a
@@ -25,6 +29,8 @@ Staza is a free, mobile-only app: iOS first, Android later. The plan, the decisi
 - [Personal highlights](features/personal-highlights/README.md) — every activity gets its own high point (milestone,
   record or best stretch), celebrated in the video where it happened.
 - [Remove the old game](features/remove-old-game/README.md) — what was deleted, and why the database starts over.
+- [Sign-in data retention](features/sign-in-data-retention/README.md) — what is left of a sign-in is deleted by itself, and a
+  deleted account leaves its email address nowhere. Strava is gone from app and server.
 
 [`features/`](features/) also holds the plans of the parts underneath: accounts, imports, deployment and the landing page.
 
@@ -41,7 +47,7 @@ npm run dev
 ```
 
 The server listens on `http://localhost:3000`. It reads an optional `.env` in the project root; `.env.example` lists the
-settings, including those for the Strava import, the notifications and the own Garmin account.
+settings, including those for the notifications and the own Garmin account.
 
 A database from the former game has to be reset once: `npm run reset:database -- --delete-everything`. This deletes every
 account and activity in it; the imported places stay.
@@ -80,9 +86,6 @@ The endpoints behind the video, the world, the import and the notifications. All
 - `GET /api/world/lit` — everything the player has lit: simplified tracks, light style and collected places, oldest first.
   Tracks include the area around home, so never show them to others.
 - `GET /api/player/profile` — name, distance, number of activities and of different places.
-- `GET /api/integrations/strava` — whether the Strava import is available and connected. `POST …/strava/authorize`
-  connects, `DELETE …/strava` disconnects; activities already imported stay.
-- `GET /api/integrations/strava/activities` — recent activities with GPS; `POST …/strava/activities/:id/import` imports one.
 - `PUT /api/push/device` — body `{ token, bundleId, locale }`; registers the iPhone for notifications.
 
 On DEV and locally the server can also fetch new activities from one's own Garmin account, without a request: it asks every

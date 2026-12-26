@@ -14,7 +14,7 @@ should understand within seconds what Staza is now and look forward to the app.
 
 | Part of this feature | Not part of it |
 |---|---|
-| Content, design and animations of `public/landing`, English and German | Privacy policy of the app: it needs its own before the release and for the Garmin application |
+| Content, design and animations of `public/landing`, English and German | Privacy policy of the app: see [app-privacy-policy](../app-privacy-policy/README.md) |
 | Imprint and privacy policy of the website | |
 | New logo and icon for the web | App Store link, waiting list, cookies, analytics |
 | Films made by the app itself | Changes to the app |
@@ -89,7 +89,7 @@ Asked for by the user on 2026-12-26, who supplied name, address and email. Texts
 - Host and mailbox: ALL-INKL.COM, read from the DNS records. Authority: LfDI Baden-Württemberg at its address since December 2025.
 - `noindex`, because the imprint holds a private address.
 - From the user: the host keeps its log files for 45 days (setting in its KAS; whoever changes it changes the policy too), VAT ID, no second way of contact.
-- Open for the user: contract for processing on behalf with the host, legal review.
+- The contract for processing on behalf with the host exists (user, 2026-12-26). Open for the user: legal review.
 
 ## One address
 

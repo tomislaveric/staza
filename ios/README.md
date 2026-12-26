@@ -11,7 +11,7 @@ Native SwiftUI app shell. Open `Staza.xcodeproj` in Xcode 16+.
 - `Staza/App` – entry point and composition root (`AppContainer`)
 - `Staza/Features` – feature screens: `Shell` (`TabView` with world, activities and profile), `LitWorld` (the dark world
   with everything the player has lit), `Activities` (list and `LightRide`, the video), `AddActivity` (FIT and GPX files),
-  `StravaImport`, `Auth` and `Profile`
+  `Auth` and `Profile`
 - `Staza/Core/Networking` – async/await `APIClient`, `TokenProvider` boundary
 - `Staza/Core/Auth` – Keychain credentials, `SessionManager`, observable `AuthState`
 - `Staza/Core/Formatting` – locale-aware number/date/distance formatting
@@ -35,11 +35,8 @@ Native SwiftUI app shell. Open `Staza.xcodeproj` in Xcode 16+.
 The `STAZA_API_BASE_URL` environment variable overrides the server, but only when Xcode
 launches the app; archived builds never see it.
 
-## URL scheme and document types
+## Document types
 
-- **Strava:** `ASWebAuthenticationSession` uses the `staza` callback scheme (`staza://strava`). The
-  scheme does not need to be registered in `Info.plist`. The app finishes linking with
-  `POST /api/integrations/strava/native/complete`.
 - **`.fit` files:** `Staza-Info.plist` declares the imported type `world.staza.app.fit`
   (extension `fit`, MIME `application/vnd.ant.fit`) and a viewer document type. Files from
   open-with and the share sheet arrive through `onOpenURL` and are staged by `AppContainer.receive`.

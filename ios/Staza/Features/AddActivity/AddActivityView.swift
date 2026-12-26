@@ -5,11 +5,11 @@ extension UTType {
     static let fitFile = UTType("world.staza.app.fit") ?? UTType(filenameExtension: "fit") ?? .data
 }
 
-/// The choice between a file and Strava. Either way goes on in the overlay, for which the shell closes this sheet.
+/// Adding an activity from a file. It goes on in the overlay, for which the shell closes this sheet.
 struct AddActivityView: View {
-    /// Where the sheet begins: at the choice, or already one step further.
-    enum Start: Hashable, Identifiable {
-        case choice, file, strava
+    /// Where the sheet begins: at the choice, or with the file picker already open.
+    enum Start: Identifiable {
+        case choice, file
         var id: Self { self }
     }
 
@@ -17,19 +17,16 @@ struct AddActivityView: View {
     @Environment(AppContainer.self) private var container
     @State private var isPicking = false
     @State private var failure: String?
-    @State private var path: [Start]
     /// Only the first appearance opens the picker; after cancelling it the choice stays.
     @State private var opensPicker: Bool
 
     init(start: Start = .choice) {
-        _path = State(initialValue: start == .strava ? [.strava] : [])
         _opensPicker = State(initialValue: start == .file)
     }
 
     var body: some View {
-        NavigationStack(path: $path) {
+        NavigationStack {
             choices
-                .navigationDestination(for: Start.self) { _ in StravaImportView() }
                 .onAppear {
                     guard opensPicker else { return }
                     opensPicker = false
@@ -55,12 +52,6 @@ struct AddActivityView: View {
                 .buttonStyle(AddActivityCardButtonStyle())
                 .accessibilityHint(Text("addActivity.choose"))
                 .accessibilityIdentifier("chooseFitButton")
-
-                NavigationLink(value: Start.strava) {
-                    AddActivityOptionCard(systemImage: "arrow.down.circle", title: "addActivity.strava", caption: "strava.connect.hint")
-                }
-                .buttonStyle(AddActivityCardButtonStyle())
-                .accessibilityIdentifier("stravaImportLink")
 
                 if let failure {
                     StazaCard(tint: StazaColor.danger) {
