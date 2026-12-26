@@ -433,22 +433,6 @@
         }
       }
     },
-    "auth.noAccountFound" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Für diese E-Mail wurde kein Konto gefunden. Erstelle mit einem neuen Bestätigungscode ein Konto."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No account was found for this email. Create one with a new verification code."
-          }
-        }
-      }
-    },
     "auth.or" : {
       "localizations" : {
         "de" : {

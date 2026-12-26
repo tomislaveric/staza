@@ -75,13 +75,6 @@ private struct AuthForm: View {
             case .enterCode(let email): codeStep(email: email)
             }
 
-            if model.notice == .noAccountFound {
-                Text("auth.noAccountFound")
-                    .font(StazaFont.subheadline)
-                    .foregroundStyle(StazaColor.textMuted)
-                    .accessibilityIdentifier("authNotice")
-            }
-
             if let message = model.errorMessage {
                 AuthErrorRow(message: message)
                     .accessibilityIdentifier("authError")
