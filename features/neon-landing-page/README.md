@@ -2,7 +2,7 @@
 
 A new landing page in the look of the app: light in the dark, simple, animated.
 
-**Status:** design approved by the user on 2026-12-25, built on the branch `neon-landing-page`. Open: deployment, imprint and privacy policy. Look: [neon-look](../neon-look/README.md). Concept:
+**Status:** design approved by the user on 2026-12-25, live on staza.world since 2026-12-26. Imprint and privacy policy added on 2026-12-26. Look: [neon-look](../neon-look/README.md). Concept:
 [light-up-your-world](../light-up-your-world/README.md).
 
 ## Goal
@@ -14,7 +14,8 @@ should understand within seconds what Staza is now and look forward to the app.
 
 | Part of this feature | Not part of it |
 |---|---|
-| Content, design and animations of `public/landing`, English and German | Imprint and privacy policy: the user has to supply the content |
+| Content, design and animations of `public/landing`, English and German | Privacy policy of the app: it needs its own before the release and for the Garmin application |
+| Imprint and privacy policy of the website | |
 | New logo and icon for the web | App Store link, waiting list, cookies, analytics |
 | Films made by the app itself | Changes to the app |
 
@@ -78,6 +79,16 @@ the phone shows the real video.
 
 Checked on 2026-12-25: built-in browser at 320, 375, 768 and 1440 px, Safari in the iPhone simulator with and without Reduce Motion. The page without
 JavaScript and Reduce Motion on a tablet were checked with adapted copies. Not checked: Firefox, a real iPhone.
+
+## Imprint and privacy policy
+
+Asked for by the user on 2026-12-26, who supplied name, address and email. Texts: `src/landing/legal.ts`, template: `public/landing/legal.html`. German at
+`/de/impressum/` and `/de/datenschutz/`, English at `/imprint/` and `/privacy/`, linked in every footer. German is binding.
+
+- The policy covers the website only: no cookies, no storage, no analytics, nothing from other hosts. Whoever adds one of these changes the policy too.
+- Host and mailbox: ALL-INKL.COM, read from the DNS records. Authority: LfDI Baden-Württemberg at its address since December 2025.
+- `noindex`, because the imprint holds a private address.
+- To be checked by the user: contract for processing on behalf with the host, retention of its log files, VAT number, legal review.
 
 ## Making the films again
 

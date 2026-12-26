@@ -61,14 +61,27 @@ const main = async () => {
     path.join(repositoryRoot, "src", "landing", "locales.ts")
   );
 
+  const { fillLegalTemplate, legalPages, legalPaths } = await import(
+    path.join(repositoryRoot, "src", "landing", "legal.ts")
+  );
+
   const template = await readFile(path.join(landingSource, "index.html"), "utf8");
+  const legalTemplate = await readFile(path.join(landingSource, "legal.html"), "utf8");
+  const documents = locales.flatMap(({ locale, relativePath }) => [
+    { locale, relativePath, source: template },
+    ...legalPages.map((page) => ({
+      locale,
+      relativePath: path.join(legalPaths[page][locale].slice(1), "index.html"),
+      source: fillLegalTemplate(legalTemplate, page, locale)
+    }))
+  ]);
 
   const staging = await resolveStagingDirectory(process.argv[2] ?? process.env.LANDING_STAGING_DIR);
 
   // Render each locale and verify it is fully localized before staging.
   const renderedDocuments = [];
-  for (const { locale, relativePath } of locales) {
-    const rendered = translateLandingTemplate(template, locale);
+  for (const { locale, relativePath, source } of documents) {
+    const rendered = translateLandingTemplate(source, locale);
     assertNoUnresolvedPlaceholders(rendered, locale);
     const destination = path.join(staging, relativePath);
     await mkdir(path.dirname(destination), { recursive: true });
@@ -77,12 +90,12 @@ const main = async () => {
   }
 
   // Stage the landing supporting files (styles, scripts, assets/).
-  // Exclude the template index.html: the localized pages are rendered to the
-  // staging root and the raw template still contains placeholders.
-  const templateDocument = path.join(landingSource, "index.html");
+  // Exclude the templates: the localized pages are rendered to the
+  // staging root and the raw templates still contain placeholders.
+  const templateDocuments = ["index.html", "legal.html"].map((name) => path.join(landingSource, name));
   await cp(landingSource, path.join(staging, "landing"), {
     recursive: true,
-    filter: (source) => path.resolve(source) !== templateDocument
+    filter: (source) => !templateDocuments.includes(path.resolve(source))
   });
 
   // Stage only the shared assets explicitly referenced by the template.

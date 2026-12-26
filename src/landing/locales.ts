@@ -36,6 +36,9 @@ export const en = {
   "landing.torch.done": "All found. Now go there.",
   "landing.end.title": "Your world is still dark.",
   "landing.end.text": "Your first activity changes that.",
+  "landing.footer.legal": "Legal",
+  "landing.footer.imprint": "Imprint",
+  "landing.footer.privacy": "Privacy",
   "landing.footer.credits": "Map data in the films:"
 } as const;
 
@@ -78,6 +81,9 @@ export const de: Record<LandingCopyKey, string> = {
   "landing.torch.done": "Alle gefunden. Jetzt fahr hin.",
   "landing.end.title": "Deine Welt ist noch dunkel.",
   "landing.end.text": "Deine erste Aktivität ändert das.",
+  "landing.footer.legal": "Rechtliches",
+  "landing.footer.imprint": "Impressum",
+  "landing.footer.privacy": "Datenschutz",
   "landing.footer.credits": "Kartendaten in den Filmen:"
 };
 
@@ -97,7 +103,10 @@ export const translateLandingTemplate = (template: string, locale: LandingLocale
     "landing.url": urls[locale],
     "landing.url.en": urls.en,
     "landing.url.de": urls.de,
-    "landing.path": locale === "de" ? "/de/" : "/"
+    "landing.path": locale === "de" ? "/de/" : "/",
+    // As in `legalPaths`. Imported there it would need an extension that Node and TypeScript spell differently.
+    "landing.path.imprint": locale === "de" ? "/de/impressum/" : "/imprint/",
+    "landing.path.privacy": locale === "de" ? "/de/datenschutz/" : "/privacy/"
   };
   return template
     .replace(/\{\{landing\.current\.(en|de)\}\}/g, (_match, language: string) => (language === locale ? 'aria-current="page"' : ""))
