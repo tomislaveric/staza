@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="{{landing.locale}}">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>{{landing.legal.title}} – Staza</title>
+    <!-- Reachable from every page, but a private address does not have to be in search results. -->
+    <meta name="robots" content="noindex" />
+    <link rel="canonical" href="https://staza.world{{landing.legal.path}}" />
+    <link rel="alternate" hreflang="en" href="https://staza.world{{landing.legal.path.en}}" />
+    <link rel="alternate" hreflang="de" href="https://staza.world{{landing.legal.path.de}}" />
+    <meta name="theme-color" content="#08090B" />
+    <meta name="color-scheme" content="dark" />
+    <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/landing/landing.css" />
+  </head>
+  <body>
+    <a class="skip" href="#main">{{landing.skip}}</a>
+
+    <header class="top">
+      <a class="top__home" href="{{landing.path}}" aria-label="{{landing.home}}">
+        <img src="/assets/logo-full.svg" width="122" height="56" alt="Staza" />
+      </a>
+      <nav class="languages" aria-label="{{landing.language.label}}">
+        <a href="{{landing.legal.path.de}}" lang="de" hreflang="de" aria-label="{{landing.language.german}}" {{landing.current.de}}>DE</a>
+        <a href="{{landing.legal.path.en}}" lang="en" hreflang="en" aria-label="{{landing.language.english}}" {{landing.current.en}}>EN</a>
+      </nav>
+    </header>
+
+    <main class="legal" id="main">
+      <h1>{{landing.legal.title}}</h1>
+      <div class="legal__text">{{landing.legal.body}}
+      </div>
+    </main>
+
+    <footer class="foot">
+      <nav aria-label="{{landing.footer.legal}}">
+        <a href="{{landing.path.imprint}}">{{landing.footer.imprint}}</a>
+        <a href="{{landing.path.privacy}}">{{landing.footer.privacy}}</a>
+      </nav>
+    </footer>
+  </body>
+</html>
