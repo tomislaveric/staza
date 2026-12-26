@@ -16,7 +16,7 @@ Staza is a free, mobile-only app: iOS first, Android later. The plan, the decisi
 - [App Store privacy](features/app-store-privacy/README.md) — links to the policy in the iOS app, the privacy manifest and the answers for
   the App Store privacy labels.
 - [Garmin import](features/garmin-import/README.md) — new activities arrive from Garmin by themselves and a notification opens their
-  video. Built for one's own account on DEV; a real iPhone and Garmin for everyone are open.
+  video. Built for one's own account on DEV; Garmin for everyone is open.
 - [Light ride replay](features/light-ride-replay/README.md) — the video: the real city lights up behind the player, in a
   selectable light style, and can be shared.
 - [Light up your world](features/light-up-your-world/README.md) — the overall concept, including the collection and the

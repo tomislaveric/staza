@@ -62,8 +62,8 @@ environment. Required variables:
 
 ### Notifications and Garmin
 
-On DEV these six go into `/opt/staza/dev/.env`; the DEV Compose file passes them to the app. The PROD Compose file does not
-pass them yet. After a change run `up -d` (see [Manual commands](#manual-commands)): `restart app` does not read `.env` again.
+On DEV these six go into `/opt/staza/dev/.env`; both Compose files pass them to the app. The
+personal Garmin key does not belong on PROD. After a change run `up -d` (see [Manual commands](#manual-commands)): `restart app` does not read `.env` again.
 
 | Variable | Purpose |
 | --- | --- |

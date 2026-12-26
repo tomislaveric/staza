@@ -2,7 +2,7 @@
 
 An activity uploaded to Garmin Connect arrives in Staza by itself, and the iPhone says so when its video is ready.
 
-**Status:** tasks 1 to 5 are built (see [Results](#results)); a real iPhone and stage 2 are open. Replaces stage 2 of
+**Status:** stage 1 is built, merged and running on DEV (see [Results](#results)); some checks and stage 2 are open. Replaces stage 2 of
 [new-activity-flow](../new-activity-flow/README.md). Concept: [light-up-your-world](../light-up-your-world/README.md).
 
 > **For agentic workers:** REQUIRED SUB-SKILL: use superpowers:subagent-driven-development or superpowers:executing-plans to
@@ -336,11 +336,11 @@ export const pollGarmin: (dependencies: PollDependencies) => Promise<number>; //
 
 ### Task 6: the whole way, documents
 
-- [ ] The user creates the push key and sets it locally. On a real iPhone with `Staza Dev`: record a short walk, sync, lock the phone → one notification → tap →
-  video. Also: sign out, then a new activity → no notification; the same ride uploaded as a file before → no second one.
-- [ ] `ops/app/README.md`: the six settings, how to create and renew both keys. Root `README.md`: the new route and the import. `CLAUDE.md`: Garmin and push in "From file to light".
-- [ ] Tick off step 7 of `light-up-your-world` as far as it is done, results here. Commit `Docs: Garmin and notifications`.
-- [ ] Merging into `main` deploys to DEV: only after the user says so. Before that the user sets the six values in `/opt/staza/dev/.env`.
+- [x] The user creates the push key and sets it locally and on DEV. A notification arrives on a real iPhone with `Staza Dev`.
+- [ ] On the real iPhone: tap on a locked phone → video. Also: sign out, then a new activity → no notification; the same ride uploaded as a file before → no second one.
+- [x] `ops/app/README.md`: the six settings, how to create and renew both keys. Root `README.md`: the new route and the import. `CLAUDE.md`: Garmin and push in "From file to light".
+- [x] Tick off step 7 of `light-up-your-world` as far as it is done, results here. Commit `Docs: Garmin and notifications`.
+- [x] Merging into `main` deploys to DEV: only after the user says so. Before that the user sets the six values in `/opt/staza/dev/.env`.
 
 ### Stage 2: Garmin for everyone (outline)
 
@@ -380,5 +380,6 @@ Gets its own detailed tasks once the documentation in Garmin's portal can be rea
   background and over an open sheet. In the foreground there is no banner.
 - Taps while signed out and during an upload were not tried in the simulator; only unit tests cover them.
 
-Open: a real iPhone with `Staza Dev` from TestFlight, a freshly recorded activity, signing out, a tap while signed out and during
-an upload, and a ride uploaded as a file before.
+2026-12-26, on DEV: merged and deployed by the user; the notification arrived on the user's real iPhone.
+
+Open: signing out, a tap while signed out and during an upload, and a ride uploaded as a file before.

@@ -151,8 +151,8 @@ Steps 3 to 8 each become their own feature with their own plan.
 5. [ ] Flashlight: detected places, charges, beam, glimmer.
 6. [ ] New structure of the app with My World, Trails, Collection and Profile. All but the Collection exist.
 7. [ ] Automatic import and push, with Garmin instead of Strava (decided by the user, 2026-12-25). Plan:
-   [garmin-import](../garmin-import/README.md). Stage 1 (own Garmin account, notifications) is built and checked on a
-   simulator. Open: a real iPhone, and Garmin for everyone (stage 2). Apply for access to Garmin's interface early, because
+   [garmin-import](../garmin-import/README.md). Stage 1 (own Garmin account, notifications) is built and runs on
+   DEV with a real iPhone. Open: Garmin for everyone (stage 2). Apply for access to Garmin's interface early, because
    it needs approval.
 8. [ ] Earned and purchased styles.
 9. [ ] Test with real players, also with some who do not ride.
